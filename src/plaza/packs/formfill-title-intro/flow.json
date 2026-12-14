@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "id": "formfill-title-intro",
+  "name": "3D Title Intro",
+  "zhName": "材质塑字动态片头",
+  "badge": "INTRO",
+  "category": "film",
+  "author": "Craft Flow Official",
+  "version": "1.0.0",
+  "description": "输入片头英文/中文大字与物理材质，先用 Form Fill 雕塑出高质感立体字，再自动渲染电影级推镜动态 MP4 片头（可选一键叠加 Lyria 3.5 片头配乐）。",
+  "runtime": "declarative",
+  "inputs": [
+    {
+      "id": "text",
+      "label": "片头大字文字",
+      "type": "text",
+      "required": true,
+      "default": "CRAFT",
+      "placeholder": "建议 2–8 个大字，如 FLOW / STUDIO / 山河"
+    },
+    {
+      "id": "material",
+      "label": "雕塑物体 / 物理材质",
+      "type": "select",
+      "default": "molten translucent amber glass with glowing internal caustics and brass reflections",
+      "options": [
+        { "value": "molten translucent amber glass with glowing internal caustics and brass reflections", "label": "熔融琥珀玻璃 · 焦散折射" },
+        { "value": "glossy ripe red heirloom tomatoes with fresh water droplets", "label": "多汁鲜红番茄 · 水珠微距" },
+        { "value": "hand-painted cobalt blue and cream Ming porcelain ceramic with fine glaze crackle", "label": "青花釉面瓷器 · 温润冰裂" },
+        { "value": "brushed liquid titanium chrome with vermilion neon rim highlights", "label": "液态拉丝钛金 · 朱红边缘光" }
+      ]
+    },
+    {
+      "id": "motion",
+      "label": "片头镜头运动",
+      "type": "select",
+      "default": "dolly-in",
+      "options": [
+        { "value": "dolly-in", "label": "电影推镜 Zoom In" },
+        { "value": "zoom-out", "label": "气势拉远 Reveal" },
+        { "value": "pan-horizontal", "label": "水平横摇 Pan" }
+      ]
+    },
+    {
+      "id": "addMusic",
+      "label": "同步配一段 Lyria 3.5 电影感片头音乐",
+      "type": "boolean",
+      "default": false
+    }
+  ],
+  "steps": [
+    {
+      "id": "sculpt",
+      "action": "nb3.formfill",
+      "args": {
+        "text": "{{inputs.text}}",
+        "material": "{{inputs.material}}",
+        "backgroundMode": "studio-dark",
+        "aspectRatio": "16:9",
+        "imageSize": "2K"
+      }
+    },
+    {
+      "id": "intro_clip",
+      "action": "video.generate",
+      "args": {
+        "provider": "kinetic",
+        "startImagePath": "{{steps.sculpt.path}}",
+        "aspectRatio": "16:9",
+        "durationSeconds": 4,
+        "motion": "{{inputs.motion}}",
+        "prompt": "Cinematic title reveal of {{inputs.text}}"
+      }
+    },
+    {
+      "id": "intro_bgm",
+      "action": "audio.music",
+      "when": "{{inputs.addMusic}}",
+      "args": {
+        "prompt": "Short punchy modern cinematic brand intro sting, deep warm analog synth bass and crisp atmospheric shimmer, 100 BPM",
+        "mood": "cinematic modern",
+        "bpm": 100
+      }
+    },
+    {
+      "id": "intro_final",
+      "action": "timeline.render",
+      "when": "{{inputs.addMusic}}",
+      "args": {
+        "clips": [
+          {
+            "label": "Title · {{inputs.text}}",
+            "path": "{{steps.intro_clip.path}}",
+            "durationSec": 4
+          }
+        ],
+        "bgmPath": "{{steps.intro_bgm.path}}",
+        "bgmVolume": 0.5
+      }
+    }
+  ],
+  "nextModule": "video"
+}

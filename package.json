@@ -1,0 +1,20 @@
+{
+  "name": "craft-flow",
+  "version": "0.2.0",
+  "description": "Antigravity MCP App creative studio powered by Gemini Nano Banana 3 — Image Extract (RGBA layers + 3D Explode view + per-layer AI edit/upscale/polish) and Editable Layered SVG Workbench, architected for future Video/2.5D/Audio modules.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
+    "@modelcontextprotocol/sdk": "^1.25.0",
+    "@xmldom/xmldom": "^0.9.12",
+    "zod": "^4.2.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

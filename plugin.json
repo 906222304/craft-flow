@@ -1,0 +1,16 @@
+{
+  "name": "craft-flow",
+  "displayName": "Craft Flow",
+  "version": "0.2.0",
+  "description": "Complete 12-module AI-Native Google Flow creative studio inside Antigravity — Nano Banana 3 (Image Extract + 2K/4K/8K Upscale + Outpaint/Crop, Editable Layered SVG, 2.5D Parallax MP4, Collage, Stickers, Image Brush, Form Fill, 2D↔3D Blueprint), Gemini Omni 1.2 Flash native AI Video (3-15s + stereo audio, Frames/Ingredients-to-Video, multi-turn Extend & Conversational Edit) + Kinetic/Veo, Lyria 3.5 BGM + Gemini 3.8 TTS, trimmable Scene Builder Timeline, and Open Workflow Plaza.",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "Fini Yang",
+    "url": "https://finiyang.com"
+  },
+  "suggestedPrompts": [
+    "Open this image in Craft Flow to extract 4 RGBA layers, explode in 3D, and export a 2.5D parallax MP4",
+    "Generate an editable layered SVG cover in Craft Flow, or build die-cut transparent stickers / sculpted Form Fill typography",
+    "Create a Gemini Omni 1.2 Flash video clip with native stereo audio, score with Lyria 3.5, and burn timed captions in Scene Builder"
+  ]
+}
