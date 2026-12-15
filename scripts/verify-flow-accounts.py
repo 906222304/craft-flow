@@ -129,6 +129,41 @@ def verify(browser, uri, fixture, screenshots):
     quote(page, "新账号的图片")
     finish(page, "status", "quote", "macAccounts", "macAccounts", "macSwitch", "quote")
 
+    # The launcher's source textarea used to restore account A's prompt
+    # after switching to B, closing the modal and opening it again.
+    for source in ("image", "video"):
+        page = load()
+        if source == "video":
+            page.locator("#btn-close-modal").click()
+            page.locator("[data-module=video]").first.click()
+            page.locator("#btn-open-flow").click()
+        field = page.locator("textarea[data-flow-compose]")
+        expect(field).to_have_attribute("data-flow-compose", source)
+        page.locator("#flow-draft").fill(DRAFT)
+        expect(field).to_have_value(DRAFT)
+        menu(page)
+        entry(page, SECOND).click()
+        expect(page.locator(CURRENT)).to_contain_text(SECOND)
+        page.locator("#btn-close-modal").click()
+        expect(field).to_have_value("")
+        page.locator("#btn-open-flow").click()
+        expect(page.locator(CURRENT)).to_contain_text(SECOND)
+        expect(page.locator("#flow-draft")).to_have_value("")
+        expect(page.locator("#flow-confirm")).to_be_disabled()
+        status = ["status"] * (2 if source == "video" else 1)
+        finish(page, *status, "macAccounts", "macSwitch", "status")
+
+    # Forgetting a connection also discards the visible Flow prompt.
+    page = load()
+    page.locator("#flow-draft").fill(DRAFT)
+    page.locator("[data-studio=disconnect]").click()
+    expect(page.locator("[data-mac-open=macStart]")).to_be_enabled()
+    page.locator("#btn-close-modal").click()
+    expect(page.locator("#cf-intake-prompt")).to_have_value("")
+    page.locator("#btn-open-flow").click()
+    expect(page.locator("#flow-draft")).to_have_value("")
+    finish(page, "status", "disconnect", "status")
+
     # Cancelling preserves the original draft, but invalidates its price.
     page = load()
     quote(page)

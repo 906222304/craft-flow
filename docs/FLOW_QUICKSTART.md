@@ -1,6 +1,6 @@
-# Craft Flow · Mac 测试版快速上手
+# Craft Flow · Mac 版快速上手
 
-在 Antigravity 里用自己的 Google Flow 积分生图、生视频。首次在常用 Chrome 登录，之后在插件里查价、确认生成和取回作品。这条路径无需 API Key、Chrome 扩展或单独安装 Node.js。
+在 Antigravity 里用自己的 Google Flow 积分生图、生视频。首次在常用 Chrome 登录，之后在插件里查价、确认生成和取回作品。这条路径无需 API Key、Chrome 扩展或单独安装 Node.js。官网改版或权限受限时，可从 Google Flow 下载原件，拖入插件。
 
 English instructions are in the “English · Mac quick start” section below.
 
@@ -21,11 +21,13 @@ English instructions are in the “English · Mac quick start” section below.
 
 4. 打开 Antigravity 左侧的 Plugins，选择 Craft Flow，再点顶部的 Google Flow。找不到插件时，先确认没有多套一层文件夹。仍未显示时，保存工作，等其他任务完成后再重新打开 Antigravity。
 
+升级后，请等当前任务结束，在 Customizations → Installed → Craft Flow → MCP 中重启 **studio**，关闭旧面板再打开。无需重启其他插件。
+
 ## 连接你的 Google Flow
 
 macOS 的「辅助功能」允许 Antigravity 控制其他应用。Craft Flow 使用它操作 Chrome 的 Flow 网页、核对账号和积分、取回作品。若同意，点「打开辅助功能设置」，在「系统设置 → 隐私与安全性 → 辅助功能」里开启 Antigravity。列表中没有时，点「+」从「应用程序」添加。返回插件后会自动检查，也可以点「重新检查」。不授权时仍能在官网生成、下载后拖入原件。
 
-根据你的情况选择入口。
+建议使用简体中文或英文的 Chrome 和 Flow 界面。其他语言下，插件可能无法识别网页按钮。根据你的情况选择入口。
 
 - **已有项目**　在 Chrome 打开目标项目的素材库，把它放在其他 Chrome 窗口前面，回插件点「连接当前项目」。再次使用时也可点「继续上次项目」。
 - **首次登录**　点「用 Google 账号登录 Flow」，在 Chrome 亲自选账号、完成 Google 验证和「开始使用」等提示。登录本身不会新建项目。
@@ -42,7 +44,7 @@ macOS 的「辅助功能」允许 Antigravity 控制其他应用。Craft Flow �
 3. 准备生成时，请核对账号、项目、参数和积分，在两分钟内点一次「确认生成」。实际扣点由 Google Flow 结算。提交期间请勿同时编辑官网项目。
 4. 保持面板和 Chrome 开启，让 Chrome 把原件存入系统「下载」文件夹。系统若询问下载或文件访问权限，请自行确认。面板约每 6 秒检查一次进度，最多检查 30 分钟。插件会尝试把原图加入图层，把 MP4 加入时间线。
 
-**哪些功能另收费？** Google Flow 面板使用当前连接账号的积分。自动拆层、Omni API 和部分工作流使用另行配置的服务，按该服务计费。聊天里的视频工具不会自动使用 Flow 积分。剪辑和导出可能需要 FFmpeg。
+**哪些功能另收费？** Google Flow 面板使用当前连接账号的积分。自动拆层、Omni API 和部分工作流使用另行配置的服务，按该服务计费。聊天里的视频工具不使用 Flow 积分。剪辑和导出可能需要 FFmpeg。
 
 ## 换一个 Gmail
 
@@ -58,6 +60,8 @@ macOS 的「辅助功能」允许 Antigravity 控制其他应用。Craft Flow �
 - **提交后 7 天内**　暂停、自动检查到期、插件服务重启或取回失败后，可在原工程点「查找已生成的作品」。需要能访问原账号和原项目。查找不扣积分，不会重新生成或自动下载。
 - **找回原件**　若还在排队，可稍后再查。项目已关闭时，点「打开原项目」，等素材库加载后回插件点「刷新作品」。核对标题和类型，选中要取回的结果，再点「取回原图」或「取回原片」。
 - **手动导入**　官网界面变化、标题重名、下载位置不同或超过 7 天，都可能影响取回。可从官网下载原件，拖入面板或点「导入作品」。支持 PNG、JPEG、WebP 图片（最大 6 MB）和 MP4 视频（最大 128 MB）。
+
+若生成时尚未建本地工程，取回前请先留在原页面。没有原工程可切回时，请在原 Flow 项目下载原件，拖入插件，核对导入成功后再清除本机记录。
 
 本机一次只保留一笔待检查记录，完成取回后才能再次生成或切换账号。若已手动导入或不再需要找回，点「放弃取回」，再点「清除本机记录」。这不会取消官网任务。要稍后再查，请选「保留记录」。
 
@@ -82,7 +86,7 @@ Google 登录和验证由你在 Chrome 完成。插件从 Flow 网页读取当�
 
 ## English · Mac quick start
 
-Use your own Google Flow credits to create images and videos in Craft Flow. This Mac beta needs Antigravity App 2.34.0 or later, regular Google Chrome and [a personal Google account eligible for Flow](https://support.google.com/flow/answer/16353333?hl=en). You don’t need an API key, Chrome extension or separate Node.js installation for this workflow.
+Use your own Google Flow credits to create images and videos in Craft Flow. You’ll need Antigravity App 2.34.0 or later, regular Google Chrome and [a personal Google account eligible for Flow](https://support.google.com/flow/answer/16353333?hl=en). You don’t need an API key, Chrome extension or separate Node.js installation for this workflow. If site changes or permission settings interrupt the connection, download the original from Flow and drag it into Craft Flow.
 
 ### Install once
 
@@ -99,6 +103,8 @@ If upgrading, finish any pending imports and move the old craft-flow folder outs
 
 4. Open Plugins → Craft Flow → Google Flow in Antigravity. If it’s missing, check for an extra nested folder. If necessary, save your work and let running tasks finish before reopening Antigravity.
 
+After upgrading, wait for active jobs to finish. Restart **studio** under Customizations → Installed → Craft Flow → MCP and reopen the panel. For best results, use Chrome and Flow in English or Simplified Chinese. Controls in other languages may go unrecognized.
+
 ### Connect your account
 
 Mac Accessibility access lets Antigravity control other apps. Craft Flow uses it to operate the Flow page in Chrome, check credits and retrieve work. If you agree, choose **Open Accessibility settings** and enable Antigravity in System Settings → Privacy & Security → Accessibility. Use + to add it from Applications if needed. Return to the panel and choose **Check again** if prompted. Without access, you can still generate on the website and drop in a downloaded original.
@@ -114,11 +120,11 @@ Check your email, project and balance. If the balance is missing, choose **Check
 ### Start with a free price check
 
 1. Select **Image** or **Video** and enter a prompt such as “A mint-green paper boat drifting on a lake at dawn.”
-2. Choose **Check credits**. This sets the model and output count to one. You can stop here without submitting anything.
+2. Choose **Check credits**. This selects the model and a single output. You can stop here without submitting a job or spending credits.
 3. To generate, review the account, project, settings and cost. Choose **Confirm generation** once within two minutes. Google Flow charges the credits. Avoid editing the online project during submission.
 4. Keep Chrome and the panel open. Save originals to your Mac’s Downloads folder and review any permission prompts. Craft Flow checks progress about every 6 seconds for up to 30 minutes. It tries to import the original image as a layer or the MP4 as a timeline clip.
 
-**Other costs** — Automated layer extraction, Omni API and some workflows use separately billed services. The chat video tool does not automatically use Flow credits. Editing or exporting may require FFmpeg.
+**Other costs** — Automated layer extraction, Omni API and some workflows use separately billed services. The chat video tool does not use Flow credits. Editing or exporting may require FFmpeg.
 
 ### Switch accounts
 
@@ -134,6 +140,8 @@ Check your local project, the Flow website and Downloads first. **Never generate
 - **For manual import**, download from Flow and drag into the panel or choose **Import media**. This also works after 7 days or if site changes, duplicate titles or a custom download folder prevent retrieval. PNG, JPEG and WebP files up to 6 MB and MP4 files up to 128 MB are supported.
 
 This Mac keeps one pending record at a time. Finish importing before generating again or switching accounts. If you have imported manually or no longer need recovery, choose **Stop recovery** and confirm **Clear local record**. This does not cancel the job on Flow. Choose **Keep record** to check later.
+
+If you started without a local project, wait for the import before opening a project. If you cannot return to the original local project, download the original from Flow and drag it into the plugin. Verify the import before clearing the local record.
 
 ### Troubleshooting
 

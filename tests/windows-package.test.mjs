@@ -88,6 +88,7 @@ test("Windows preview includes only the selected x64 helpers and Windows instruc
   const checks=read("docs/WINDOWS_VERIFY.md");
   checkWindowsGuide(guide);
   checkWindowsGuide(plain,{plain:true});
+  assert.ok(guide.startsWith("# Craft Flow · Windows x64 预览版 "+version+"\n"));
   assert.equal(guide.replaceAll("`",""),plain);
   assert.equal(guide.split("](docs/WINDOWS_VERIFY.md)").length,3);
   assert.equal(checks.split("](../README.md)").length,3);

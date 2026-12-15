@@ -1,4 +1,4 @@
-// Build the files for one GitHub prerelease. No GitHub writes or account access.
+// Build the files for the Mac release. No GitHub writes or account access.
 // npm run package:release -- OUTPUT_DIR demo-photo.jpg demo-clip.mp4
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -22,11 +22,13 @@ mkdirSync(dest, {recursive:true});
 const tmp = mkdtempSync(join(dest, ".craft-flow-"));
 try {
   const mac = run("/bin/bash", ["scripts/package-membership.sh",tmp]);
-  const win = run(process.execPath, ["scripts/package-windows.mjs",tmp]);
   const demo = run(process.execPath, ["scripts/build-membership-page.mjs",mac,photo,clip]);
-  const files = [mac,win,demo];
-  const expected = ["Craft-Flow-"+version+"-Mac.zip","Craft-Flow-"+version+"-Windows-x64-preview.zip","Craft-Flow-Mac.html"];
+  const files = [mac,demo];
+  const expected = ["Craft-Flow-"+version+"-Mac.zip","Craft-Flow-Mac.html"];
   assert.deepEqual(files.map(f=>basename(f)),expected);
+  for (const file of ["plugin.json","docs/FLOW_QUICKSTART.md","docs/flow-demo.html.in","README.md","docs/README.zh-CN.md"]) {
+    assert.doesNotMatch(source(file),/Mac(?:OS)? (?:beta|测试版)|下载测试版|Download beta ZIP/i, "Stale Mac beta label in "+file);
+  }
   const demoText = readFileSync(demo,"utf8");
   const payload = demoText.match(/data:application\/zip;base64,([a-z0-9+/=]+)"/i)?.[1];
   assert.ok(payload && readFileSync(mac).equals(Buffer.from(payload,"base64")), "Embedded installer mismatch");
@@ -34,6 +36,7 @@ try {
   const releases = "https://github.com/ZSeven-W/craft-flow/releases/";
   for (const guide of ["README.md","docs/README.zh-CN.md"]) {
     const text = source(guide);
+    assert.ok(!text.includes(releases+"download/"+tag+"/Craft-Flow-"+version+"-Windows"), "Publish Windows previews separately");
     assert.ok(text.includes(releases+"tag/"+tag+")"),"Check release tag in "+guide);
     for (const filename of expected) {
       assert.ok(text.includes(releases+"download/"+tag+"/"+filename+")"),"Check "+filename+" link in "+guide);

@@ -64,7 +64,8 @@ function releaseBytes(name,source) {
   // The repository keeps both guides in docs/. The ZIP promotes the quick
   // start to the root and supplies a plain-text copy for File Explorer.
   if (source==="docs/WINDOWS_QUICKSTART.md") {
-    const guide=text.replaceAll("](./WINDOWS_VERIFY.md)","](docs/WINDOWS_VERIFY.md)");
+    const guide=text.replace(/^(# Craft Flow · Windows x64 预览版 )\d+\.\d+\.\d+$/m, (_,title)=>title+version)
+      .replaceAll("](./WINDOWS_VERIFY.md)","](docs/WINDOWS_VERIFY.md)");
     return Buffer.from(name==="00-START-HERE.txt" ? guide.replaceAll("`","") : guide);
   }
   if (name==="docs/WINDOWS_VERIFY.md") {

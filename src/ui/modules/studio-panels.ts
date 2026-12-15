@@ -1448,7 +1448,7 @@ function renderVideoView({ state, esc, icons }: PanelHost): string {
               : ""
           }
 
-          <textarea id="inp-vid-prompt" class="cf-prompt-textarea" rows="2" ${isFlow ? 'data-flow-compose="video" maxlength="5000"' : ""} aria-label="${t("视频提示词", "Video prompt")}" placeholder="${esc(promptPlaceholder)}">${esc(state.vidPrompt || "")}</textarea>
+          <textarea id="inp-vid-prompt" class="cf-prompt-textarea" rows="2" ${isFlow ? 'data-flow-compose="video" maxlength="5000"' : ""} aria-label="${t("视频提示词", "Video prompt")}" placeholder="${esc(promptPlaceholder)}">${esc(isFlow ? state.flowDrafts.video : state.vidPrompt || "")}</textarea>
 
           ${isFlow ? flowAction("video", false, latest?.provider === "Google Flow") : `
           ${
@@ -1614,7 +1614,9 @@ function bindVideoEvents(host: PanelHost) {
     state.vidUseIngredients = (e.target as HTMLInputElement).checked;
   });
   document.getElementById("inp-vid-prompt")?.addEventListener("input", (e) => {
-    state.vidPrompt = (e.target as HTMLTextAreaElement).value;
+    const field = e.target as HTMLTextAreaElement;
+    if (field.dataset.flowCompose === "video") state.flowDrafts.video = field.value;
+    else state.vidPrompt = field.value;
   });
   document.getElementById("inp-vid-start")?.addEventListener("input", (e) => {
     state.vidStartPath = (e.target as HTMLInputElement).value;

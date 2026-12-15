@@ -206,7 +206,7 @@ interface MockBridge {
 // ============================================================================
 
 const mockBridge: MockBridge | null = (window as any).__CRAFT_FLOW_MOCK__ || null;
-const mcpApp = mockBridge ? null : new App({ name: "Craft Flow", version: "0.3.5" }, {});
+const mcpApp = mockBridge ? null : new App({ name: "Craft Flow", version: "0.3.6" }, {});
 
 const state = {
   ready: false,
@@ -279,6 +279,7 @@ const state = {
   stagedImageName: null as string | null,
   intakePrompt: "",
   flowOutput: "image" as "image" | "video",
+  flowDrafts: { image: "", video: "" },
   localPickerOpen: false,
   extractLayerCount: 4,
   extractImageSize: "1K" as "1K" | "2K",
@@ -839,6 +840,7 @@ function hydrateFromPayload(payload: any, opts?: { preserveMode?: boolean; allow
         if (au?.path) state.imageCache.delete(au.path);
       }
     }
+    if (!sameProject) state.flowDrafts.image = state.flowDrafts.video = "";
     state.project = proj;
     savedSeq = editSeq;
     dirtySvgSeq = 0;
@@ -3160,6 +3162,14 @@ const studio = flowStudioPanel({
   escape: esc,
   visible: () => state.modal?.kind === "flowStudio",
   redraw: redrawFlowStudio,
+  clearFlowPrompts: () => {
+    // Redrawing the modal leaves the launcher's textarea mounted underneath.
+    // Only clear Flow inputs. API and local editing drafts are independent.
+    state.flowDrafts.image = state.flowDrafts.video = "";
+    document.querySelectorAll<HTMLTextAreaElement>("textarea[data-flow-compose]").forEach(input => {
+      input.value = "";
+    });
+  },
   project: () => state.project?.id,
   complete: async args => {
     const direct = args.action === "generate" && String(args.linkId).startsWith("mac-");
@@ -3609,7 +3619,7 @@ function renderEmptyStage(): string {
                 ? t("可选拆解提示：例如「把落地灯、蓝色沙发、圆桌和背景墙分别拆出独立图层」…", "Optional split hint: e.g. 'separate camera, amber prism, coffee cup, and walnut desk into distinct layers'…")
                 : t("或直接输入画面描述，由 Nano Banana 3 边生成边拆成多层 RGBA…", "Or describe a scene directly — Nano Banana 3 generates and splits it into RGBA layers…")
             }"
-          >${esc(state.intakePrompt)}</textarea>
+          >${esc(flowFirst ? state.flowDrafts[output] : state.intakePrompt)}</textarea>
 
           ${flowAction(output, state.apiStatus.configured)}
           <div class="cf-prompt-controls" ${state.apiStatus.configured ? "" : 'style="display:none"'}>
@@ -5405,7 +5415,10 @@ function bindIntakeEvents() {
   });
 
   document.getElementById("cf-intake-prompt")?.addEventListener("input", (e) => {
-    state.intakePrompt = (e.target as HTMLTextAreaElement).value;
+    const field = e.target as HTMLTextAreaElement;
+    const mode = field.dataset.flowCompose;
+    if (mode === "image" || mode === "video") state.flowDrafts[mode] = field.value;
+    else state.intakePrompt = field.value;
   });
 
   document.getElementById("sel-extract-count")?.addEventListener("change", (e) => {

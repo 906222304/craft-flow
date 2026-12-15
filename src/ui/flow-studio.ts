@@ -23,6 +23,7 @@ export type FlowHost = {
   project: () => string | undefined;
   visible: () => boolean;
   redraw: () => void;
+  clearFlowPrompts: () => void;
   complete: (args: Record<string, unknown>) => Promise<void>;
 };
 
@@ -48,6 +49,11 @@ export function flowStudioPanel(host: FlowHost) {
     const items = connection.library?.[mode];
     return items?.find(item=>item.title===selection[mode]) || items?.[0];
   }
+  function clearAccountDrafts() {
+    drafts.image = drafts.video = "";
+    draftOwner = undefined;
+    host.clearFlowPrompts();
+  }
   function updateConnection(result: typeof connection, switching = false) {
     if (result.desktop) windows = result.desktop === "windows";
     if (result.linkId !== connection.linkId) selection.image = selection.video = "";
@@ -56,7 +62,7 @@ export function flowStudioPanel(host: FlowHost) {
       // Never put the previous account's text into a new account's composer.
       // Keep the initial prompt while signing in, and preserve it on cancel.
       if ((owner && draftOwner && owner !== draftOwner) || (switching && (!owner || owner !== draftOwner))) {
-        drafts.image = drafts.video = "";
+        clearAccountDrafts();
       }
       if (owner) draftOwner = owner;
     }
@@ -629,8 +635,7 @@ export function flowStudioPanel(host: FlowHost) {
         !res.recovery?.otherProject && (!connection.expires || connection.expires === res.expires);
       if (res.linkId !== connection.linkId || !res.originals) autoDownload = false;
       if (action === "disconnect" || action === "macForget") {
-        drafts.image = drafts.video = "";
-        draftOwner = undefined;
+        clearAccountDrafts();
       }
       if (action === "quote" && (res.linkId !== args.linkId || (connection.account?.email && res.account?.email !== connection.account.email))) {
         throw new Error(t("Flow 账号或项目已变化，请检查连接后重新查看积分。","Your Flow account or project changed. Check the connection and request a new quote."));
@@ -705,7 +710,7 @@ export function flowStudioPanel(host: FlowHost) {
       <button type="button" class="cf-btn" data-cancel-end-recovery ${disabled}>${t("保留记录","Keep record")}</button>
       <button type="button" class="cf-btn cf-btn-ghost" data-confirm-end-recovery ${disabled}>${t("清除本机记录","Clear local record")}</button>
     </div>`;
-    const help = different ? t("请切回原来的本地工程，再查找作品。","Switch back to the original local project to check for results.")
+    const help = different ? t("请切回原来的本地工程，再查找作品。如果当时没有本地工程，或工程已删除，请到原 Flow 项目下载原件并拖入这里。确认导入后再清除本机记录，无需重新生成。","Switch back to the original local project to check for results. If there was no local project or it was deleted, download the original from Flow and drop it here. Verify the import before clearing the local record. Do not generate again.")
       : tooLate ? t("已超过 7 天，请在 Flow 原项目中下载作品，再拖入这里。","After 7 days, download the result from Flow and drop it here.")
       : openedOriginal ? t("请确认 Chrome 已显示原项目的素材库，再刷新作品。","Once the original project’s library appears in Chrome, refresh results here.")
       : review?.needsOpen ? t("未找到原项目。请打开原项目，等素材库显示后再刷新。","Open the original project, wait for its library, then refresh here.")
@@ -759,7 +764,7 @@ export function flowStudioPanel(host: FlowHost) {
         <strong>${mode==="image" ? t("等待 Flow 图片","Waiting for your image") : t("等待 Flow 视频","Waiting for your video")}${title ? " · "+esc(title) : ""}</strong>
         <p class="cf-flow-ready" role="status" data-track-state>${esc(trackingStage(tracking))}</p>
         <p class="mono" data-track-clock>${esc(trackingClock(tracking))}</p>
-        <p>${t("作品完成后会自动取回。请保留 Chrome 项目标签页。关闭面板会暂停检查，提交后 30 分钟内可继续。","Your result will be imported automatically. Keep the project tab open in Chrome. Closing this panel pauses checks. Resume within 30 minutes of submission.")}</p>
+        <p>${t("完成后将尝试自动取回。请保留 Chrome 项目标签页。关闭面板会暂停检查，提交后 30 分钟内可继续。","Craft Flow will try to import your result. Keep the project tab open in Chrome. Closing this panel pauses checks. Resume within 30 minutes of submission.")}</p>
         <p>${t("请取回作品后再切换账号，以免取错项目。","Import the result before switching accounts to keep it in the right project.")}</p>
         <button type="button" class="cf-chip" data-pause-tracking>${t("暂停检查","Pause checks")}</button>
       </div></div>`;

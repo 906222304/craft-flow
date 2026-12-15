@@ -29051,13 +29051,18 @@ container holding the app. Specify either width or maxWidth, and either height o
       const items = connection.library?.[mode];
       return items?.find((item) => item.title === selection[mode]) || items?.[0];
     }
+    function clearAccountDrafts() {
+      drafts.image = drafts.video = "";
+      draftOwner = void 0;
+      host.clearFlowPrompts();
+    }
     function updateConnection(result, switching = false) {
       if (result.desktop) windows = result.desktop === "windows";
       if (result.linkId !== connection.linkId) selection.image = selection.video = "";
       if (result.connected && result.direct) {
         const owner = !result.accountRequired ? result.account?.email : void 0;
         if (owner && draftOwner && owner !== draftOwner || switching && (!owner || owner !== draftOwner)) {
-          drafts.image = drafts.video = "";
+          clearAccountDrafts();
         }
         if (owner) draftOwner = owner;
       }
@@ -29599,8 +29604,7 @@ container holding the app. Specify either width or maxWidth, and either height o
         const sameReceipt = res.linkId === connection.linkId && res.recovery?.mode === mode && !res.recovery?.otherProject && (!connection.expires || connection.expires === res.expires);
         if (res.linkId !== connection.linkId || !res.originals) autoDownload = false;
         if (action === "disconnect" || action === "macForget") {
-          drafts.image = drafts.video = "";
-          draftOwner = void 0;
+          clearAccountDrafts();
         }
         if (action === "quote" && (res.linkId !== args.linkId || connection.account?.email && res.account?.email !== connection.account.email)) {
           throw new Error(t("Flow \u8D26\u53F7\u6216\u9879\u76EE\u5DF2\u53D8\u5316\uFF0C\u8BF7\u68C0\u67E5\u8FDE\u63A5\u540E\u91CD\u65B0\u67E5\u770B\u79EF\u5206\u3002", "Your Flow account or project changed. Check the connection and request a new quote."));
@@ -29671,7 +29675,7 @@ container holding the app. Specify either width or maxWidth, and either height o
       <button type="button" class="cf-btn" data-cancel-end-recovery ${disabled}>${t("\u4FDD\u7559\u8BB0\u5F55", "Keep record")}</button>
       <button type="button" class="cf-btn cf-btn-ghost" data-confirm-end-recovery ${disabled}>${t("\u6E05\u9664\u672C\u673A\u8BB0\u5F55", "Clear local record")}</button>
     </div>`;
-      const help = different ? t("\u8BF7\u5207\u56DE\u539F\u6765\u7684\u672C\u5730\u5DE5\u7A0B\uFF0C\u518D\u67E5\u627E\u4F5C\u54C1\u3002", "Switch back to the original local project to check for results.") : tooLate ? t("\u5DF2\u8D85\u8FC7 7 \u5929\uFF0C\u8BF7\u5728 Flow \u539F\u9879\u76EE\u4E2D\u4E0B\u8F7D\u4F5C\u54C1\uFF0C\u518D\u62D6\u5165\u8FD9\u91CC\u3002", "After 7 days, download the result from Flow and drop it here.") : openedOriginal ? t("\u8BF7\u786E\u8BA4 Chrome \u5DF2\u663E\u793A\u539F\u9879\u76EE\u7684\u7D20\u6750\u5E93\uFF0C\u518D\u5237\u65B0\u4F5C\u54C1\u3002", "Once the original project\u2019s library appears in Chrome, refresh results here.") : review?.needsOpen ? t("\u672A\u627E\u5230\u539F\u9879\u76EE\u3002\u8BF7\u6253\u5F00\u539F\u9879\u76EE\uFF0C\u7B49\u7D20\u6750\u5E93\u663E\u793A\u540E\u518D\u5237\u65B0\u3002", "Open the original project, wait for its library, then refresh here.") : review?.pending ? t("Flow \u4ECD\u5728\u751F\u6210\u3002\u7A0D\u540E\u5237\u65B0\u4F5C\u54C1\uFF0C\u65E0\u9700\u91CD\u65B0\u63D0\u4EA4\u3002", "Flow is still working. Refresh later without resubmitting.") : review && !review.items.length ? t("\u6682\u672A\u627E\u5230\u65B0\u4F5C\u54C1\u3002\u7A0D\u540E\u5237\u65B0\uFF0C\u6216\u6253\u5F00\u539F\u9879\u76EE\u6838\u5BF9\u7ED3\u679C\u3002", "No new results found yet. Refresh later or check the original project.") : review ? t("\u8BF7\u6838\u5BF9\u4F5C\u54C1\u6807\u9898\u540E\u518D\u53D6\u56DE\u3002", "Check the title before importing.") : expired ? t("\u5DF2\u8D85\u8FC7 30 \u5206\u949F\uFF0C\u81EA\u52A8\u68C0\u67E5\u5DF2\u7ED3\u675F\u3002\u63D0\u4EA4\u540E 7 \u5929\u5185\u4ECD\u53EF\u67E5\u627E\u4F5C\u54C1\uFF0C\u65E0\u9700\u91CD\u65B0\u751F\u6210\u3002", "The 30-minute automatic check has ended. Find results for 7 days after submission without creating again.") : resumable ? t("\u63D0\u4EA4\u540E 30 \u5206\u949F\u5185\u53EF\u7EE7\u7EED\u81EA\u52A8\u68C0\u67E5\uFF0C7 \u5929\u5185\u53EF\u624B\u52A8\u67E5\u627E\u3002\u4E0D\u4F1A\u91CD\u590D\u6263\u5206\u3002", "Resume automatic checks within 30 minutes or find results manually for 7 days. No new charge.") : t("\u63D0\u4EA4\u540E 7 \u5929\u5185\u53EF\u4EE5\u67E5\u627E\u4F5C\u54C1\u3002\u67E5\u627E\u4E0D\u4F1A\u91CD\u65B0\u751F\u6210\u6216\u6263\u5206\u3002", "Find results for 7 days after submission without creating again or spending credits.");
+      const help = different ? t("\u8BF7\u5207\u56DE\u539F\u6765\u7684\u672C\u5730\u5DE5\u7A0B\uFF0C\u518D\u67E5\u627E\u4F5C\u54C1\u3002\u5982\u679C\u5F53\u65F6\u6CA1\u6709\u672C\u5730\u5DE5\u7A0B\uFF0C\u6216\u5DE5\u7A0B\u5DF2\u5220\u9664\uFF0C\u8BF7\u5230\u539F Flow \u9879\u76EE\u4E0B\u8F7D\u539F\u4EF6\u5E76\u62D6\u5165\u8FD9\u91CC\u3002\u786E\u8BA4\u5BFC\u5165\u540E\u518D\u6E05\u9664\u672C\u673A\u8BB0\u5F55\uFF0C\u65E0\u9700\u91CD\u65B0\u751F\u6210\u3002", "Switch back to the original local project to check for results. If there was no local project or it was deleted, download the original from Flow and drop it here. Verify the import before clearing the local record. Do not generate again.") : tooLate ? t("\u5DF2\u8D85\u8FC7 7 \u5929\uFF0C\u8BF7\u5728 Flow \u539F\u9879\u76EE\u4E2D\u4E0B\u8F7D\u4F5C\u54C1\uFF0C\u518D\u62D6\u5165\u8FD9\u91CC\u3002", "After 7 days, download the result from Flow and drop it here.") : openedOriginal ? t("\u8BF7\u786E\u8BA4 Chrome \u5DF2\u663E\u793A\u539F\u9879\u76EE\u7684\u7D20\u6750\u5E93\uFF0C\u518D\u5237\u65B0\u4F5C\u54C1\u3002", "Once the original project\u2019s library appears in Chrome, refresh results here.") : review?.needsOpen ? t("\u672A\u627E\u5230\u539F\u9879\u76EE\u3002\u8BF7\u6253\u5F00\u539F\u9879\u76EE\uFF0C\u7B49\u7D20\u6750\u5E93\u663E\u793A\u540E\u518D\u5237\u65B0\u3002", "Open the original project, wait for its library, then refresh here.") : review?.pending ? t("Flow \u4ECD\u5728\u751F\u6210\u3002\u7A0D\u540E\u5237\u65B0\u4F5C\u54C1\uFF0C\u65E0\u9700\u91CD\u65B0\u63D0\u4EA4\u3002", "Flow is still working. Refresh later without resubmitting.") : review && !review.items.length ? t("\u6682\u672A\u627E\u5230\u65B0\u4F5C\u54C1\u3002\u7A0D\u540E\u5237\u65B0\uFF0C\u6216\u6253\u5F00\u539F\u9879\u76EE\u6838\u5BF9\u7ED3\u679C\u3002", "No new results found yet. Refresh later or check the original project.") : review ? t("\u8BF7\u6838\u5BF9\u4F5C\u54C1\u6807\u9898\u540E\u518D\u53D6\u56DE\u3002", "Check the title before importing.") : expired ? t("\u5DF2\u8D85\u8FC7 30 \u5206\u949F\uFF0C\u81EA\u52A8\u68C0\u67E5\u5DF2\u7ED3\u675F\u3002\u63D0\u4EA4\u540E 7 \u5929\u5185\u4ECD\u53EF\u67E5\u627E\u4F5C\u54C1\uFF0C\u65E0\u9700\u91CD\u65B0\u751F\u6210\u3002", "The 30-minute automatic check has ended. Find results for 7 days after submission without creating again.") : resumable ? t("\u63D0\u4EA4\u540E 30 \u5206\u949F\u5185\u53EF\u7EE7\u7EED\u81EA\u52A8\u68C0\u67E5\uFF0C7 \u5929\u5185\u53EF\u624B\u52A8\u67E5\u627E\u3002\u4E0D\u4F1A\u91CD\u590D\u6263\u5206\u3002", "Resume automatic checks within 30 minutes or find results manually for 7 days. No new charge.") : t("\u63D0\u4EA4\u540E 7 \u5929\u5185\u53EF\u4EE5\u67E5\u627E\u4F5C\u54C1\u3002\u67E5\u627E\u4E0D\u4F1A\u91CD\u65B0\u751F\u6210\u6216\u6263\u5206\u3002", "Find results for 7 days after submission without creating again or spending credits.");
       const items = different || tooLate || review?.needsOpen ? [] : review?.items || [];
       const selected = items.find((item) => item.index === reviewIndex);
       return `<div class="cf-flow-connect cf-flow-review">
@@ -29713,7 +29717,7 @@ container holding the app. Specify either width or maxWidth, and either height o
         <strong>${mode === "image" ? t("\u7B49\u5F85 Flow \u56FE\u7247", "Waiting for your image") : t("\u7B49\u5F85 Flow \u89C6\u9891", "Waiting for your video")}${title ? " \xB7 " + esc3(title) : ""}</strong>
         <p class="cf-flow-ready" role="status" data-track-state>${esc3(trackingStage(tracking))}</p>
         <p class="mono" data-track-clock>${esc3(trackingClock(tracking))}</p>
-        <p>${t("\u4F5C\u54C1\u5B8C\u6210\u540E\u4F1A\u81EA\u52A8\u53D6\u56DE\u3002\u8BF7\u4FDD\u7559 Chrome \u9879\u76EE\u6807\u7B7E\u9875\u3002\u5173\u95ED\u9762\u677F\u4F1A\u6682\u505C\u68C0\u67E5\uFF0C\u63D0\u4EA4\u540E 30 \u5206\u949F\u5185\u53EF\u7EE7\u7EED\u3002", "Your result will be imported automatically. Keep the project tab open in Chrome. Closing this panel pauses checks. Resume within 30 minutes of submission.")}</p>
+        <p>${t("\u5B8C\u6210\u540E\u5C06\u5C1D\u8BD5\u81EA\u52A8\u53D6\u56DE\u3002\u8BF7\u4FDD\u7559 Chrome \u9879\u76EE\u6807\u7B7E\u9875\u3002\u5173\u95ED\u9762\u677F\u4F1A\u6682\u505C\u68C0\u67E5\uFF0C\u63D0\u4EA4\u540E 30 \u5206\u949F\u5185\u53EF\u7EE7\u7EED\u3002", "Craft Flow will try to import your result. Keep the project tab open in Chrome. Closing this panel pauses checks. Resume within 30 minutes of submission.")}</p>
         <p>${t("\u8BF7\u53D6\u56DE\u4F5C\u54C1\u540E\u518D\u5207\u6362\u8D26\u53F7\uFF0C\u4EE5\u514D\u53D6\u9519\u9879\u76EE\u3002", "Import the result before switching accounts to keep it in the right project.")}</p>
         <button type="button" class="cf-chip" data-pause-tracking>${t("\u6682\u505C\u68C0\u67E5", "Pause checks")}</button>
       </div></div>`;
@@ -32384,7 +32388,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
             </div>
           ` : ""}
 
-          <textarea id="inp-vid-prompt" class="cf-prompt-textarea" rows="2" ${isFlow ? 'data-flow-compose="video" maxlength="5000"' : ""} aria-label="${t("\u89C6\u9891\u63D0\u793A\u8BCD", "Video prompt")}" placeholder="${esc3(promptPlaceholder)}">${esc3(state2.vidPrompt || "")}</textarea>
+          <textarea id="inp-vid-prompt" class="cf-prompt-textarea" rows="2" ${isFlow ? 'data-flow-compose="video" maxlength="5000"' : ""} aria-label="${t("\u89C6\u9891\u63D0\u793A\u8BCD", "Video prompt")}" placeholder="${esc3(promptPlaceholder)}">${esc3(isFlow ? state2.flowDrafts.video : state2.vidPrompt || "")}</textarea>
 
           ${isFlow ? flowAction("video", false, latest?.provider === "Google Flow") : `
           ${provider === "veo" && !state2.apiStatus?.veoConfigured ? `<div style="font-size:11.5px;color:var(--cf-text-2);background:var(--cf-raised);border:1px solid var(--cf-line);border-radius:8px;padding:8px 10px;">
@@ -32516,7 +32520,9 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
       state2.vidUseIngredients = e.target.checked;
     });
     document.getElementById("inp-vid-prompt")?.addEventListener("input", (e) => {
-      state2.vidPrompt = e.target.value;
+      const field = e.target;
+      if (field.dataset.flowCompose === "video") state2.flowDrafts.video = field.value;
+      else state2.vidPrompt = field.value;
     });
     document.getElementById("inp-vid-start")?.addEventListener("input", (e) => {
       state2.vidStartPath = e.target.value;
@@ -33090,7 +33096,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
 
   // src/ui/app.ts
   var mockBridge = window.__CRAFT_FLOW_MOCK__ || null;
-  var mcpApp = mockBridge ? null : new l({ name: "Craft Flow", version: "0.3.5" }, {});
+  var mcpApp = mockBridge ? null : new l({ name: "Craft Flow", version: "0.3.6" }, {});
   var state = {
     ready: false,
     canMessage: false,
@@ -33160,6 +33166,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
     stagedImageName: null,
     intakePrompt: "",
     flowOutput: "image",
+    flowDrafts: { image: "", video: "" },
     localPickerOpen: false,
     extractLayerCount: 4,
     extractImageSize: "1K",
@@ -33702,6 +33709,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
           if (au?.path) state.imageCache.delete(au.path);
         }
       }
+      if (!sameProject) state.flowDrafts.image = state.flowDrafts.video = "";
       state.project = proj;
       savedSeq = editSeq;
       dirtySvgSeq = 0;
@@ -35670,6 +35678,12 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
     escape: esc2,
     visible: () => state.modal?.kind === "flowStudio",
     redraw: redrawFlowStudio,
+    clearFlowPrompts: () => {
+      state.flowDrafts.image = state.flowDrafts.video = "";
+      document.querySelectorAll("textarea[data-flow-compose]").forEach((input2) => {
+        input2.value = "";
+      });
+    },
     project: () => state.project?.id,
     complete: async (args) => {
       const direct = args.action === "generate" && String(args.linkId).startsWith("mac-");
@@ -36031,7 +36045,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       "\u4F8B\u5982\uFF1A\u7C73\u767D\u7EB8\u7EB9\u6781\u7B80\u6742\u5FD7\u5C01\u9762\uFF0C\u6731\u7EA2\u5706\u6708\u4E0E\u58A8\u9ED1\u51E0\u4F55\u5C71\u5F71\uFF0C\u6807\u9898 CRAFT FLOW\uFF0C\u526F\u6807\u9898 LAYER STUDIO\u2026",
       "e.g. Minimal editorial magazine cover on dark slate with vermilion accent bar, headline CRAFT FLOW, subtitle LAYER STUDIO\u2026"
     ) : state.stagedImagePath ? t("\u53EF\u9009\u62C6\u89E3\u63D0\u793A\uFF1A\u4F8B\u5982\u300C\u628A\u843D\u5730\u706F\u3001\u84DD\u8272\u6C99\u53D1\u3001\u5706\u684C\u548C\u80CC\u666F\u5899\u5206\u522B\u62C6\u51FA\u72EC\u7ACB\u56FE\u5C42\u300D\u2026", "Optional split hint: e.g. 'separate camera, amber prism, coffee cup, and walnut desk into distinct layers'\u2026") : t("\u6216\u76F4\u63A5\u8F93\u5165\u753B\u9762\u63CF\u8FF0\uFF0C\u7531 Nano Banana 3 \u8FB9\u751F\u6210\u8FB9\u62C6\u6210\u591A\u5C42 RGBA\u2026", "Or describe a scene directly \u2014 Nano Banana 3 generates and splits it into RGBA layers\u2026")}"
-          >${esc2(state.intakePrompt)}</textarea>
+          >${esc2(flowFirst ? state.flowDrafts[output2] : state.intakePrompt)}</textarea>
 
           ${flowAction(output2, state.apiStatus.configured)}
           <div class="cf-prompt-controls" ${state.apiStatus.configured ? "" : 'style="display:none"'}>
@@ -37565,7 +37579,10 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       render();
     });
     document.getElementById("cf-intake-prompt")?.addEventListener("input", (e) => {
-      state.intakePrompt = e.target.value;
+      const field = e.target;
+      const mode = field.dataset.flowCompose;
+      if (mode === "image" || mode === "video") state.flowDrafts[mode] = field.value;
+      else state.intakePrompt = field.value;
     });
     document.getElementById("sel-extract-count")?.addEventListener("change", (e) => {
       state.extractLayerCount = Number(e.target.value);

@@ -2,7 +2,8 @@
 name: craft-flow
 description: >-
   Open Craft Flow in Antigravity to create images and videos with Google Flow
-  credits. The user signs in, checks the price and confirms in the panel.
+  credits. The user signs in through Chrome, then checks the price and
+  confirms generation in the panel.
   Also supports local layers, SVG editing, timeline clips and workflow packs.
   Optional API tools for image extraction, audio and video use separate billing.
 ---
@@ -42,6 +43,13 @@ and reconnect with **Connect current project**. Use **Check connection**
 to refresh the email and balance from Flow’s **Account details**. Never
 infer identity or credits from a URL, the optional profile or API settings.
 Resolve pending recovery before switching. Switching clears the old quote.
+
+For a connection test, have the user select **Image** or **Video**, enter
+a prompt and choose **Check credits**. This selects a model and a single
+output without submitting a job or spending credits. Stop at the quote.
+After switching accounts, check the new email and project and get a fresh
+quote. Only the user should choose **Confirm generation**, once within
+two minutes of the quote, after reviewing the settings and cost.
 
 Closing the panel or waiting 5 minutes pauses sign-in checks. In the same
 plugin process, choose **Continue sign-in** or **Continue connecting**

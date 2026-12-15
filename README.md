@@ -4,24 +4,24 @@
 
 **Create images and videos in Antigravity with your own Google Flow credits.** Sign in to Google in your usual Chrome window. Write a prompt, check the price and confirm in Craft Flow. Imported images become layers and videos become timeline clips. No API key or Chrome extension is required for this workflow.
 
-**[Download the Mac beta](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.5/Craft-Flow-0.3.5-Mac.zip)** · [Mac setup](docs/FLOW_QUICKSTART.md) · [Windows x64 preview guide](docs/WINDOWS_QUICKSTART.md) · [Release and checksums](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.3.5)
+**[Download Craft Flow 0.3.6 for Mac](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.6/Craft-Flow-0.3.6-Mac.zip)** · [Mac setup](docs/FLOW_QUICKSTART.md) · [Windows x64 preview guide](docs/WINDOWS_QUICKSTART.md) · [Mac release and checksums](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.3.6)
 
 ![A blue paper sailboat and the Google Flow price check in Craft Flow. The account and price are examples.](docs/hero-preview.png)
 
-## Install 0.3.5
+## Choose your installer
 
 Use [Antigravity App 2.34.0 or later](https://antigravity.google/docs/mcp-apps/), regular Google Chrome and an [eligible Google Flow account](https://support.google.com/flow/answer/16353333?hl=en). Google requires a verified age of at least 18 and a supported region. Some features require a subscription. The IDE and CLI alone do not display the interactive panel.
 
 | Platform | Installer | Before you start |
 | --- | --- | --- |
-| Mac | [Download beta ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.5/Craft-Flow-0.3.5-Mac.zip) · [Setup and removal](docs/FLOW_QUICKSTART.md) | Connecting Chrome requires Accessibility access for Antigravity. The app can use its bundled Node.js. |
-| Windows x64 | [Download preview ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.5/Craft-Flow-0.3.5-Windows-x64-preview.zip) · [Setup](docs/WINDOWS_QUICKSTART.md) · [Checklist](docs/WINDOWS_VERIFY.md) | Testing only. Both helpers are unsigned. Live sign-in, credit spending and automatic imports need Windows device testing. If blocked, stop and keep security protections enabled. |
+| Mac | [Download 0.3.6 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.6/Craft-Flow-0.3.6-Mac.zip) · [Setup and removal](docs/FLOW_QUICKSTART.md) | Connecting Chrome requires Accessibility access for Antigravity. The app can use its bundled Node.js. English or Simplified Chinese works best for Chrome and Flow controls. |
+| Windows x64 | [Download 0.3.5 preview ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.5/Craft-Flow-0.3.5-Windows-x64-preview.zip) · [Setup](docs/WINDOWS_QUICKSTART.md) · [Checklist](docs/WINDOWS_VERIFY.md) | Testing only. Both helpers are unsigned. Live sign-in, credit spending and automatic imports need Windows device testing. If blocked, stop and keep security protections enabled. |
 
-1. Extract the ZIP for your platform. Locate the entire `craft-flow` folder containing `plugin.json`. Before upgrading, finish pending imports and back up the old folder outside the plugins directory.
+1. Extract the ZIP for your platform. Locate the entire `craft-flow` folder containing `plugin.json`. Before upgrading, finish pending imports and back up the old folder outside the plugins directory. Keep your existing plugin data directory.
 2. On Mac, press **⇧⌘G** in Finder and paste `~/.gemini/config/plugins/`. On Windows, paste `%USERPROFILE%\.gemini\config\plugins\` into File Explorer. Create any missing folders.
-3. Copy the whole `craft-flow` folder there. Avoid nesting two copies. In Antigravity, open **Plugins → Craft Flow → Google Flow**.
+3. Copy the whole `craft-flow` folder there. Avoid nesting two copies. In Antigravity, open **Plugins → Craft Flow → Google Flow**. After an upgrade, wait for jobs to finish, restart Craft Flow’s **studio** service and reopen the panel.
 
-[Download the offline Mac demo](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.5/Craft-Flow-Mac.html) and open it in your browser to see a sample image and a separate eight-second video with sound. The demo includes a Chinese setup walkthrough.
+[Download the offline Mac demo](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.6/Craft-Flow-Mac.html) and open it in your browser to see a sample image and a separate eight-second video with sound. The demo includes a Chinese setup walkthrough.
 
 ## Check a price without spending credits
 

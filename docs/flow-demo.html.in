@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; media-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Craft Flow · Mac 测试版</title>
+<title>Craft Flow · Mac 版 {{version}}</title>
 <style>
 :root{color-scheme:light;--paper:#f9f8f2;--ink:#142d29;--soft:#475f59;--line:#cad3c8;--accent:#ec512d;--mono:"SF Mono",Menlo,monospace}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.68 "Avenir Next","PingFang SC","Microsoft Yahei",sans-serif}
@@ -41,10 +41,10 @@ footer{padding:23px 0 34px;border-top:1px solid var(--line);gap:8px;flex-wrap:wr
 <nav><a href="#install">安装步骤</a><a href="#questions">常见问题</a></nav></header>
 <main>
 <section class="hero">
-<div><div class="legend">Antigravity 插件 · Mac 测试版</div>
+<div><div class="legend">Antigravity 插件 · Mac 正式版</div>
 <h1>用你的 Flow 积分<br>生图，也生视频</h1>
 <p class="lead">在 Craft Flow 写提示词，先看积分，再确认生成。取回的图片加入图层，视频加入时间线。无需 API Key，也无需另装 Chrome 扩展。</p>
-<div class="actions"><a class="zip" download="{{filename}}" href="data:application/zip;base64,{{zip}}"><svg aria-hidden="true" width="19" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v11M5 8l5 5 5-5M2 13v4h16v-4"/></svg>下载 Mac 测试版</a><a href="#install">如何安装 ↓</a></div>
+<div class="actions"><a class="zip" download="{{filename}}" href="data:application/zip;base64,{{zip}}"><svg aria-hidden="true" width="19" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v11M5 8l5 5 5-5M2 13v4h16v-4"/></svg>下载 Mac 版 ZIP</a><a href="#install">如何安装 ↓</a></div>
 <p class="note">ZIP · {{size}} KB　需使用 Chrome，首次需允许辅助功能权限。</p>
 </div>
 <figure>
@@ -56,7 +56,7 @@ footer{padding:23px 0 34px;border-top:1px solid var(--line);gap:8px;flex-wrap:wr
 </figure>
 </section>
 <section class="guide" id="install">
-<div class="install-info"><div class="left"><h2>第一次使用</h2><p>准备好 Mac、Antigravity App 2.34 或更新版、普通版 Chrome，以及能使用 Google Flow 的个人 Google 账号。</p><a href="https://antigravity.google/docs/plugins/" target="_blank" rel="noreferrer">Antigravity 安装说明 ↗</a></div>
+<div class="install-info"><div class="left"><h2>第一次使用</h2><p>准备好 Mac、Antigravity App 2.34.0 或更新版、普通版 Chrome，以及能使用 Google Flow 的个人 Google 账号。</p><a href="https://antigravity.google/docs/plugins/" target="_blank" rel="noreferrer">Antigravity 安装说明 ↗</a></div>
 <div class="tour">
 <div class="tabbar"><button aria-pressed="true" id="see-price">查看报价</button><button aria-pressed="false" id="see-accounts">切换账号</button></div>
 <img id="price" alt="插件中查看生图报价，点击确认生成才会提交" src="data:image/png;base64,{{price}}">
@@ -65,15 +65,15 @@ footer{padding:23px 0 34px;border-top:1px solid var(--line);gap:8px;flex-wrap:wr
 <ol>
 <li><h3>把插件放进 Antigravity</h3><p>双击下载的 ZIP 解压。复制下方路径，在访达中按 ⌘N 新开窗口，再按 ⇧⌘G，粘贴路径并回车。</p>
 <div class="path"><code id="path">~/.gemini/config/plugins/</code><button id="copy">复制路径</button></div>
-<p>将解压后包含 <code>plugin.json</code> 的整个 <code>craft-flow</code> 文件夹拖进刚打开的目录。更新前请先把旧版移到目录外备份。</p></li>
-<li><h3>在常用 Chrome 中登录 Google</h3><p>打开 Antigravity 的 Plugins → Craft Flow → Google Flow。按提示在 Mac 的「隐私与安全性 → 辅助功能」中允许 Antigravity。点「用 Google 账号登录 Flow」，亲自完成 Google 验证。若已登录，在 Chrome 最前面的窗口打开该账号的 Flow 首页，再点「使用当前 Flow 窗口」。核对官网头像和权益后点「确认账号并新建项目」，按提示完成首次引导。也可选择「连接当前项目」。</p></li>
-<li><h3>核对积分，生成第一份作品</h3><p>在插件里核对邮箱、项目名和余额。若未显示余额，点「检查连接」刷新，或在官网头像下查看。选择「生图」或「生视频」，写下画面，点「查看所需积分」。只想试用，到这里即可停下。要生成时，核对参数和价格，在两分钟内点一次「确认生成」。保持面板打开，在 Chrome 选中项目标签页，窗口不要最小化。使用系统「下载」文件夹。插件会检查进度，识别到本次作品后尝试取回原件。</p></li>
+<p>将解压后包含 <code>plugin.json</code> 的整个 <code>craft-flow</code> 文件夹拖进刚打开的目录。升级前请先取回待处理的作品，把旧版移到目录外备份。</p></li>
+<li><h3>在常用 Chrome 中登录 Google</h3><p>打开 Antigravity 的 Plugins → Craft Flow → Google Flow。按提示在 Mac 的「隐私与安全性 → 辅助功能」中允许 Antigravity。点「用 Google 账号登录 Flow」，亲自完成 Google 验证。若已登录，在 Chrome 最前面的窗口打开该账号的 Flow 首页，再点「使用当前 Flow 窗口」。已有项目时，打开目标项目的素材库，回插件点「连接当前项目」。需要新项目时，先核对官网头像和权益，再点一次「确认账号并新建项目」，按提示完成首次引导。</p></li>
+<li><h3>先查价，不花积分</h3><p>在插件里核对邮箱、项目名和余额。若未显示余额，点「检查连接」刷新，或在官网头像下查看。选择「生图」或「生视频」，写下画面，点「查看所需积分」。查价不会提交生成，只想测试连接可停在这里。要生成时，核对参数和价格，在两分钟内点一次「确认生成」。保持面板打开，在 Chrome 选中项目标签页，窗口不要最小化。使用系统「下载」文件夹。插件会检查进度，识别到本次作品后尝试取回原件。</p></li>
 </ol>
 </section>
 <section class="guide" id="questions">
-<div class="left"><h2>开始前，了解这些</h2><p>Craft Flow 是独立插件，与 Google 无隶属关系。此版本通过 Chrome 中可见的网页控件操作 Flow。官网界面更新可能影响连接。</p></div>
+<div class="left"><h2>开始前，了解这些</h2><p>Craft Flow 是独立插件，与 Google 无隶属关系。此版本通过 Chrome 中可见的网页控件操作 Flow。官网改版或权限受限时，可从官网下载原件，拖入插件。</p></div>
 <div>
-<details><summary>每次生成会扣多少积分？</summary><p>本页两个示例分别生成，图片报价 0 积分，视频报价 8 积分。具体以你的账号和所选设置在官网显示的价格为准。查价不会提交生成。请先核对正在使用的 Google 账号。</p></details>
+<details><summary>每次生成会扣多少积分？</summary><p>本页原图和视频是此前分别生成的作品，当时图片报价 0 积分，视频报价 8 积分。具体以你的账号和所选设置在官网显示的价格为准。查价不会提交生成。请先核对正在使用的 Google 账号。</p></details>
 <details><summary>还需要 API Key 吗？</summary><p>Google Flow 面板里的生图和生视频只用所选账号的 Flow 积分。自动拆层、Omni API、配乐等功能需要单独配置服务，按服务计费。聊天工具 generate_video 不使用会员积分。</p></details>
 <details><summary>两个 Gmail 怎么切换？</summary><p>在 Google Flow 面板点「切换账号」，选择能核实的账号。把不同账号的 Flow 项目各放在一个 Chrome 窗口里，保持项目标签页选中，之后就能直接在插件里切换。点「刷新列表」可更新账号。若记住的项目已关，点「在 Chrome 打开」，等插件重新核对账号。</p><p>没看到想用的账号？点「添加账号」，在 Chrome 中亲自切换或登录，打开目标项目的素材库，再点「连接当前项目」。切换后核对邮箱、项目和余额，重新查看所需积分。若有待取回作品，请先处理。切换不影响个人资料或独立计费的 API 设置。</p></details>
 <details><summary>为什么需要 Mac 辅助功能权限？</summary><p>这项系统权限允许 Antigravity 控制其他应用。Craft Flow 用它查看 Chrome 中 Flow 的「账号详情」、核对邮箱和积分、操作生成按钮并下载作品。也可以拒绝权限，手动把下载的作品拖入插件。登录验证由你完成，提交时提示词会发送给 Google Flow。</p></details>

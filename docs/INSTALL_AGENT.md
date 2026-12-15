@@ -6,8 +6,8 @@
 
 | Platform | Setup |
 | --- | --- |
-| macOS beta | [Mac 安装与使用 · Mac quick start](FLOW_QUICKSTART.md). The user must grant Antigravity Accessibility access to control Chrome. Manual import remains available without it. |
-| Windows x64 preview | [Windows 安装与使用 · Windows quick start](WINDOWS_QUICKSTART.md) and [device checks](WINDOWS_VERIFY.md). Use the Windows ZIP under a standard user account. Its native helpers are unsigned. Live sign-in, credit spending and automatic return still need Windows device testing. |
+| [macOS 0.3.6](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.3.6) | [Mac 安装与使用 · Mac quick start](FLOW_QUICKSTART.md). The user must grant Antigravity Accessibility access to control Chrome. Manual import remains available without it. |
+| [Windows x64 preview 0.3.5](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.3.5) | [Windows 安装与使用 · Windows quick start](WINDOWS_QUICKSTART.md) and [device checks](WINDOWS_VERIFY.md). Use the Windows ZIP under a standard user account. Its native helpers are unsigned. Live sign-in, credit spending and automatic return still need Windows device testing. |
 
 Use the [release assets](https://github.com/ZSeven-W/craft-flow/releases) for the intended version and platform. Check the asset name and published checksum, when available. Skip the automatically generated source archives for a normal install. If the matching package is missing, report that and keep the current installation intact.
 
@@ -89,17 +89,21 @@ CRAFT_FLOW_GOOGLE_CLIENT_FILE="/private/path/to/desktop.json" bash ./install.sh
 
 The installer stores the client ID and secret once in `~/.gemini/antigravity/plugin_data/craft-flow/google-client.json` with mode `0600`. It will not replace a different client. Upgrades reuse this configuration. If the host overrides `PLUGIN_DATA`, provision the file in that directory. Never include this file or `google-session.json` in a public release. Without the client file, local tools and the separately configured AI providers continue to work.
 
-## Build and verify a prerelease
+## Build and verify a Mac release
 
-On the Mac build host, install the locked dependencies with `npm ci`. Use Zig 0.15.2 to cross-compile the two x64 helpers from `native/windows`. The preview packages keep the generic Node command so that Antigravity App can resolve its bundled runtime. Use Python Playwright and Chrome for the local UI checks.
+On the Mac build host, install the locked dependencies with `npm ci`. The Mac package uses the generic Node command so that Antigravity App can resolve its bundled runtime. Use Python Playwright and Chrome for the local UI checks.
 
 ```bash
-npm run build:windows
+npm run build
 CRAFT_FLOW_REQUIRE_BUNDLED_NODE=1 npm test
-npm run package:release -- .tmp/release sample.jpg sample.mp4
+CRAFT_FLOW_REQUIRE_BUNDLED_NODE=1 npm run package:release -- .tmp/release sample.jpg sample.mp4
 (cd .tmp/release && shasum -a 256 -c SHA256.txt)
 ```
 
 The sample arguments refer to the approved 2720 × 1530 paper boat JPEG and the separate 640 × 360 eight-second MP4 with sound. Use only material cleared for distribution. The demo embeds the original samples and the complete Mac ZIP. To reuse those samples from a previous local demo page, extract the JPEG and MP4 data URLs without executing its scripts. If you change either sample, update the demo captions, dimensions and price examples accordingly. To regenerate the bilingual cover art from the offline panel, use `python3 scripts/render-readme.py sample.jpg`.
 
-Packaging checks both ZIPs in temporary folders, the embedded download and the links in both READMEs. It does not publish anything or verify real Windows sign-in. For an individual build, run `npm run package:mac -- .tmp/mac` or `npm run package:windows -- .tmp/windows` after compiling the corresponding components.
+The Mac release contains the Mac ZIP, its offline demo and SHA256.txt. Packaging verifies the installer, embedded download and both README links locally. Use a separate directory for each release. For the Mac ZIP alone, run `npm run package:mac -- .tmp/mac`.
+
+### Windows x64 preview builds
+
+The published Windows preview stays on its own release tag until hardware checks and distribution are resolved. Use Zig 0.15.2 to cross-compile the two x64 helpers from `native/windows` with `npm run build:windows`, then run `npm run package:windows -- .tmp/windows`. This produces a local preview for the current source version. Run the [Windows device checks](WINDOWS_VERIFY.md) on Windows before considering a stable build.

@@ -80,6 +80,10 @@ function fixture(modules) {
         q.accounts[q.active].available=true;
         return connected();
       }
+      if (action==="disconnect" && linkId===connected().linkId) {
+        q.active=-1;
+        return connected();
+      }
       if (projectId!==project.id) return unexpected("Lost local project in "+action);
       if (action==="status" && q.taskId) return {mac:"ready",connected:false,
         paused:{taskId:q.taskId,switching:true,remembered:q.next!=null,created:false}};

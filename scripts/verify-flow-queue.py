@@ -196,6 +196,9 @@ def verify(browser, uri, fixture, screenshots=False):
 
     for blocked in (dict(other=True), dict(uncertain=True)):
         page = load(mode="video", **blocked)
+        if blocked.get("other"):
+            expect(page.locator(".cf-flow-review")).to_contain_text("没有本地工程")
+            expect(page.locator("[data-flow-pick]").last).to_be_enabled()
         manual(page, ["status"], disabled=bool(blocked.get("other")))
 
     # Switch the active bootstrap project while a ready response is in flight.

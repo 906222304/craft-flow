@@ -4,24 +4,24 @@
 
 **在 Antigravity 里用自己的 Google Flow 积分生图、生视频。** 在常用 Chrome 中登录 Google 后，回到 Craft Flow 写提示词、看报价、确认生成。取回的图片进入图层，视频进入时间线。这个流程无需 API Key，也无需另装 Chrome 扩展。
 
-**[下载 Mac 测试版](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.5/Craft-Flow-0.3.5-Mac.zip)** · [Mac 安装说明](FLOW_QUICKSTART.md) · [Windows x64 预览说明](WINDOWS_QUICKSTART.md) · [版本与校验值](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.3.5)
+**[下载 Mac 正式版 0.3.6](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.6/Craft-Flow-0.3.6-Mac.zip)** · [Mac 安装说明](FLOW_QUICKSTART.md) · [Windows x64 预览说明](WINDOWS_QUICKSTART.md) · [Mac 发布说明与校验值](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.3.6)
 
 ![海边的蓝色纸船和 Craft Flow 的 Google Flow 查价面板。账号与报价为示例。](hero-preview-zh.png)
 
-## 安装 0.3.5
+## 选择适合你的安装包
 
 需要 [Antigravity App 2.34.0 或更新版](https://antigravity.google/docs/mcp-apps/)、普通版 Google Chrome 和[可使用 Google Flow 的账号](https://support.google.com/flow/answer/16353333?hl=zh-Hans)。Google 要求年满 18 岁、通过年龄验证且所在地区受支持。部分功能需要订阅。单独使用 IDE 或命令行看不到创作面板。
 
 | 平台 | 选择安装包 | 使用前请留意 |
 | --- | --- | --- |
-| Mac | [下载测试版 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.5/Craft-Flow-0.3.5-Mac.zip) · [安装与卸载](FLOW_QUICKSTART.md) | 连接 Chrome 需要为 Antigravity 开启辅助功能权限。可使用 App 自带的 Node.js。 |
-| Windows x64 | [下载预览版 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.5/Craft-Flow-0.3.5-Windows-x64-preview.zip) · [安装](WINDOWS_QUICKSTART.md) · [测试清单](WINDOWS_VERIFY.md) | 仅供测试。两个原生组件尚未签名，真实登录、扣点与自动取回待 Windows 真机验证。系统拦截时请停止，保留安全设置。 |
+| Mac | [下载 0.3.6 正式版 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.6/Craft-Flow-0.3.6-Mac.zip) · [安装与卸载](FLOW_QUICKSTART.md) | 连接 Chrome 需要为 Antigravity 开启辅助功能权限。可使用 App 自带的 Node.js。建议将 Chrome 和 Flow 界面设为简体中文或英文。 |
+| Windows x64 | [下载 0.3.5 预览版 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.5/Craft-Flow-0.3.5-Windows-x64-preview.zip) · [安装](WINDOWS_QUICKSTART.md) · [测试清单](WINDOWS_VERIFY.md) | 仅供测试。两个原生组件尚未签名，真实登录、扣点与自动取回待 Windows 真机验证。系统拦截时请停止，保留安全设置。 |
 
-1. 解压对应平台的 ZIP，找到含有 `plugin.json` 的整个 `craft-flow` 文件夹。升级前先取回待处理作品，把旧版文件夹移出插件目录备份。
+1. 解压对应平台的 ZIP，找到含有 `plugin.json` 的整个 `craft-flow` 文件夹。升级前先取回待处理作品，把旧版文件夹移出插件目录备份。保留原有的插件数据目录。
 2. 在 Mac 访达按 **⇧⌘G**，粘贴 `~/.gemini/config/plugins/`。在 Windows 资源管理器地址栏粘贴 `%USERPROFILE%\.gemini\config\plugins\`。缺少的目录可以逐级创建。
-3. 把整个 `craft-flow` 文件夹放进去，确认只有一层同名目录。打开 Antigravity 的 **Plugins → Craft Flow → Google Flow**。
+3. 把整个 `craft-flow` 文件夹放进去，确认只有一层同名目录。打开 Antigravity 的 **Plugins → Craft Flow → Google Flow**。升级后等任务结束再重启 Craft Flow 的 **studio** 服务，重新打开面板。
 
-想先看看效果？[下载 Mac 离线演示页](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.5/Craft-Flow-Mac.html)，用浏览器打开，可切换查看实测原图和 8 秒有声视频，并复制安装路径。两份作品分别生成。
+想先看看效果？[下载 Mac 离线演示页](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.6/Craft-Flow-Mac.html)，用浏览器打开，可切换查看实测原图和 8 秒有声视频，并复制安装路径。两份作品分别生成。
 
 ## 第一次先查价，不花积分
 
