@@ -4596,3 +4596,147 @@ test("B32: Google OAuth (Vertex AI ADC) keyless auth — generateContent, Omni I
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
 });
+
+test("Google account is app-only, with no user or token material in studio and model state", async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cf-identity-mcp-"));
+  const client = new McpStdioClient(SERVER_BUNDLE, ["--data-dir", dir], {
+    HOME: dir,
+    GEMINI_API_KEY: "", GOOGLE_API_KEY: "", GOOGLE_APPLICATION_CREDENTIALS: "",
+  });
+  t.after(() => { client.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  await client.init();
+  const { tools } = await client.request("tools/list");
+  assert.deepEqual(tools.find(tool => tool.name === "studio_google_account")._meta.ui.visibility, ["app"]);
+  const unconfigured = await client.callTool("studio_google_account", { action: "status" });
+  assert.deepEqual(unconfigured.structuredContent, { state: "not_configured" });
+  fs.writeFileSync(path.join(dir, "google-client.json"), JSON.stringify({
+    installed: { client_id: "local-identity-test.apps.googleusercontent.com", client_secret: "local-client-only" },
+  }));
+  const status = await client.callTool("studio_google_account", { action: "status" });
+  assert.deepEqual(status.structuredContent, { state: "signed_out" });
+  const fake = JSON.stringify({ email: "unverified@example.com", refreshToken: "do-not-echo", clientId: "different" });
+  fs.writeFileSync(path.join(dir, "google-session.json"), fake);
+  const res = await client.callTool("studio_google_account", { action: "status" });
+  assert.equal(res.isError, true);
+  assert.equal(res.structuredContent.errorCode, "GOOGLE_STORAGE_FAILED");
+  for (const name of ["studio_bootstrap", "open_studio", "get_studio_state"]) {
+    const view = await client.callTool(name);
+    assert.ok(!view.isError);
+    assert.equal(view.structuredContent.apiStatus.configured, false);
+    assert.doesNotMatch(JSON.stringify(view), /unverified@example|do-not-echo|google-session|local-identity-test|local-client-only/);
+  }
+  assert.doesNotMatch(JSON.stringify(res), /unverified@example|do-not-echo/);
+});
+
+test("Flow website launches without configuration and downloads import locally without invoking a provider", async t => {
+  const { openGoogleFlow } = await import("../src/engines/google-flow.mjs");
+  const urls = [];
+  assert.deepEqual(await openGoogleFlow(async url => urls.push(url)), { opened: true });
+  assert.deepEqual(urls, ["https://flow.google.com/"]);
+  await assert.rejects(openGoogleFlow(async () => { throw new Error("private"); }), /https:\/\/flow.google.com/);
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cf-web-flow-"));
+  const client = new McpStdioClient(SERVER_BUNDLE, ["--data-dir", dir], {
+    HOME: dir, GEMINI_API_KEY: "", GOOGLE_API_KEY: "", GOOGLE_APPLICATION_CREDENTIALS: "",
+  });
+  t.after(() => { client.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  await client.init();
+  const { tools } = await client.request("tools/list");
+  assert.deepEqual(tools.find(tool => tool.name === "studio_google_flow")._meta.ui.visibility, ["app"]);
+  const run = args => client.callTool("studio_google_flow", args);
+  const fail = await run({ action: "image", dataUrl: "data:image/png;base64,eHl6" });
+  assert.equal(fail.isError, true);
+  const png = makeSamplePng(path.join(dir, "download.png"));
+  const added = await run({ action: "image", dataUrl: "data:image/png;base64," + png.toString("base64") });
+  assert.ok(!added.isError, added.content[0].text);
+  const { project, layer } = added.structuredContent;
+  assert.equal(project.layers.length, 1);
+  assert.deepEqual(fs.readFileSync(layer.path), png);
+  assert.equal((await run({ action: "upload", total: 3, offset: 0, chunk: "eHl6" })).isError, true);
+  const { ffmpegPath, ffprobePath } = getRuntimeHealth();
+  if (!ffmpegPath || !ffprobePath) return;
+  const file = path.join(dir, "download.mp4");
+  execFileSync(ffmpegPath, ["-v", "error", "-f", "lavfi", "-i", "color=c=blue:s=96x64:d=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", file]);
+  const mp4 = fs.readFileSync(file);
+  const upload = { action: "upload", projectId: project.id, total: mp4.length };
+  if (process.platform === "darwin") {
+    const { probeFlowVideo } = await import("../src/engines/google-flow.mjs");
+    const native = await probeFlowVideo(file, {});
+    assert.deepEqual(native, {width:96, height:64, durationSec:1, audio:false});
+    await assert.rejects(probeFlowVideo(path.join(dir, "download.png"), {}));
+  }
+  const first = () => run({ ...upload, offset: 0, chunk: mp4.subarray(0, 256).toString("base64") });
+  const firstTry = (await first()).structuredContent.transferId;
+  const rest = { ...upload, transferId: firstTry, offset: 256, chunk: mp4.subarray(256).toString("base64") };
+  assert.equal((await run({ ...rest, offset: 251 })).isError, true);
+  assert.equal((await run({ ...rest, projectId: "wrong" })).isError, true);
+  await run({ action: "cancel", transferId: firstTry });
+  assert.equal((await run(rest)).isError, true);
+  const next = (await first()).structuredContent.transferId;
+  const done = await run({ ...rest, transferId: next });
+  assert.ok(!done.isError, done.content[0].text);
+  const { clip, project: updated } = done.structuredContent;
+  assert.equal(updated.id, project.id);
+  assert.equal(updated.layers[0].id, layer.id);
+  assert.equal(updated.mode, project.mode);
+  assert.equal(updated.videoClips[0].path, updated.timeline.clips[0].path);
+  assert.equal(clip.durationSec, 1);
+  assert.deepEqual(fs.readFileSync(clip.path), mp4);
+  assert.equal((await run({ ...rest, transferId: next })).isError, true);
+  const empty = await client.callTool("studio_create_project", { mode:"extract" });
+  assert.ok(!empty.isError,empty.content[0].text);
+  const fresh = empty.structuredContent?.project || empty.structuredContent?.activeProject;
+  assert.ok(fresh && fresh.id !== project.id);
+  const videoOnly = await run({ ...upload, projectId:fresh.id, offset:0, chunk:mp4.toString("base64") });
+  assert.equal(videoOnly.structuredContent?.project.mode,"video");
+  assert.ok(!fs.existsSync(path.join(dir, "google-session.json")));
+});
+
+test("Side-pane Flow round trip imports the exact approved image and MP4 into one project without credentials", async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cf-assist-"));
+  const client = new McpStdioClient(SERVER_BUNDLE, ["--data-dir", dir], {
+    HOME: dir, GEMINI_API_KEY: "", GOOGLE_API_KEY: "", GOOGLE_APPLICATION_CREDENTIALS: "",
+  });
+  t.after(() => { client.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  await client.init();
+  const { tools } = await client.request("tools/list");
+  assert.deepEqual(tools.find(tool => tool.name === "flow_browser_task")._meta.ui.visibility, ["model"]);
+  const downloads = path.join(dir, "Downloads");
+  fs.mkdirSync(downloads);
+  const projectUrl = "https://flow.google.com/project/12345678-abcd-abcd-1111-123456789abc";
+  const call = async (name, args) => {
+    const res = await client.callTool(name, args);
+    assert.ok(!res.isError, res.content[0].text);
+    return res.structuredContent;
+  };
+  let projectId;
+  for (const mode of ["image","video"]) {
+    const video = mode === "video";
+    const {ffmpegPath, ffprobePath} = getRuntimeHealth();
+    if (video && !(ffmpegPath && ffprobePath)) continue;
+    const prompt = "A tiny boat at sea";
+    const app = (action, extra) => call("studio_google_flow",{action,projectId,mode,...extra});
+    const {taskId} = await app("browserStart",{prompt});
+    const agent = (action, extra) => call("flow_browser_task",{action,taskId, ...extra});
+    const quote = {mode, credits:video?8:0, count:1, details:"Visible model and settings", projectUrl};
+    assert.equal((await agent("inspect")).phase,"checking");
+    await agent("quote",{...quote,title:"Boat project"});
+    const {quoteId} = await app("browserStatus",{taskId});
+    await app("browserConfirm",{taskId,quoteId,prompt,credits:quote.credits,projectUrl});
+    assert.equal((await agent("claim",quote)).prompt,prompt);
+    await new Promise(resolve=>setTimeout(resolve,20));
+    const filename = "Boat_01234567 (1)." + (video?"mp4":"png");
+    const file = path.join(downloads,filename);
+    if (video) execFileSync(ffmpegPath, ["-v","error","-f","lavfi","-i","color=c=blue:s=96x64:d=1","-c:v","libx264","-pix_fmt","yuv420p",file]);
+    else makeSamplePng(file);
+    await agent("downloaded",{filename,title:"Boat",projectUrl});
+    assert.equal((await app("browserStatus",{taskId})).phase, "downloaded");
+    const result = await app("browserReceive",{taskId});
+    if (!projectId) projectId = result.project.id;
+    assert.equal(result.project.id,projectId);
+    assert.equal(result.project.layers.length,1);
+    assert.deepEqual(fs.readFileSync(video ? result.project.timeline.clips[0].path : result.layer.path), fs.readFileSync(file));
+    assert.equal((await client.callTool("studio_google_flow",{action:"browserReceive",projectId,mode,taskId})).isError,true);
+  }
+  assert.ok(!fs.existsSync(path.join(dir,"google-session.json")));
+});

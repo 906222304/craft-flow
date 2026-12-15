@@ -6,6 +6,7 @@
 
 import { renderFlowsView, bindFlowsEvents } from "./flows-panel";
 import { t, isEn } from "../i18n";
+import { flowAction } from "../google-flow";
 
 export interface PanelHost {
   state: any;
@@ -1366,7 +1367,9 @@ function renderVideoView({ state, esc, icons }: PanelHost): string {
   const clips = proj?.videoClips || [];
   const latest = clips[clips.length - 1] || null;
   const latestUrl = latest ? state.imageCache.get(latest.path) : null;
-  const provider = state.vidProvider === "veo" ? "veo" : state.vidProvider === "kinetic" ? "kinetic" : "omni";
+  const provider = state.vidProvider === "kinetic" ? "kinetic" : state.vidProvider === "flow" ? "flow"
+    : state.vidProvider === "veo" ? "veo" : state.apiStatus?.configured ? "omni" : "flow";
+  const isFlow = provider === "flow";
   const operation =
     provider === "omni" && (state.vidOperation === "extend" || state.vidOperation === "edit")
       ? state.vidOperation
@@ -1382,7 +1385,8 @@ function renderVideoView({ state, esc, icons }: PanelHost): string {
   const isOmni = provider === "omni";
   const isModifyOp = isOmni && (operation === "extend" || operation === "edit");
   const promptPlaceholder =
-    operation === "extend"
+    isFlow ? t("描述画面、动作、运镜和声音…", "Describe the scene, motion, camera and sound…")
+    : operation === "extend"
       ? t(
           "续写下一段动作（可留空自动顺延）：例如「镜头继续向前推进穿过云雾，远处暖金色灯塔亮起，海风声渐强」…",
           "Continue the shot (leave blank to auto-continue): e.g., camera pushes forward through mist as a warm lighthouse glows ahead, ocean wind rising…"
@@ -1410,18 +1414,19 @@ function renderVideoView({ state, esc, icons }: PanelHost): string {
     <div class="cf-module-shell">
       <div class="cf-module-main">
         <div class="cf-card">
-          <div class="cf-card-head">
+          <div class="cf-card-head cf-video-head">
             <div>
-              <h3 class="cf-card-title">${t("Video Studio · Gemini Omni 1.2 Flash 原生视频工坊", "Video Studio · Gemini Omni 1.2 Flash")}</h3>
-              <p class="cf-card-sub">${t(
-                `默认直连官方 <strong>Gemini Omni 1.2 Flash</strong>（标准 <span class="mono">GEMINI_API_KEY</span> 一键可用）：3–15s 真 AI 视频与<strong>原生立体声音效</strong>、首尾帧插值、最多 6 张参考库生视频、多轮续写（Extend）与对话改视频（Edit）；另保留零成本本地 Kinetic 与自定义 Veo 网关。`,
-                `Powered by <strong>Gemini Omni 1.2 Flash</strong> (works out of the box with <span class="mono">GEMINI_API_KEY</span>): 3–15s AI video with <strong>native stereo audio</strong>, start/end frames, up to 6 Ingredients, Extend, and Conversational Edit — plus free local Kinetic and custom Veo.`
-              )}</p>
+              <h3 class="cf-card-title">${t("视频工坊", "Video Studio")}</h3>
+              <p class="cf-card-sub">${isFlow
+                ? t("使用自己的 Google Flow 会员积分，取回的视频会加入时间线。", "Use your Google Flow credits. Imported clips appear on your timeline.")
+                : isOmni ? t("Omni API 支持 3–15 秒视频、首尾帧与续写。按所选 API 服务计费。", "Omni API supports 3–15s clips, keyframes and extensions. API billing applies.")
+                : provider === "kinetic" ? t("本机渲染，无需联网。", "Local rendering works offline.") : t("使用单独配置的 Veo 服务。", "Uses the configured Veo service.")}</p>
             </div>
-            <div class="cf-seg">
-              <button class="cf-seg-btn ${provider === "omni" ? "is-active" : ""}" data-vid-prov="omni">Omni 1.2 Flash</button>
+            <div class="cf-seg" style="flex-wrap:wrap;max-width:100%">
+              <button class="cf-seg-btn ${isFlow ? "is-active" : ""}" data-vid-prov="flow">Google Flow</button>
+              ${state.apiStatus?.configured ? `<button class="cf-seg-btn ${isOmni ? "is-active" : ""}" data-vid-prov="omni">Omni API</button>` : ""}
               <button class="cf-seg-btn ${provider === "kinetic" ? "is-active" : ""}" data-vid-prov="kinetic">${t("Kinetic 本地", "Kinetic Local")}</button>
-              <button class="cf-seg-btn ${provider === "veo" ? "is-active" : ""}" data-vid-prov="veo">${state.apiStatus?.effectiveAuthMode === "vertex_adc" ? "Veo 3.1 GA (Vertex)" : t("自定义 Veo", "Custom Veo")}</button>
+              ${state.apiStatus?.veoConfigured || state.apiStatus?.configured ? `<button class="cf-seg-btn ${provider === "veo" ? "is-active" : ""}" data-vid-prov="veo">${state.apiStatus?.effectiveAuthMode === "vertex_adc" ? "Veo 3.1 GA (Vertex)" : t("自定义 Veo", "Custom Veo")}</button>` : ""}
             </div>
           </div>
 
@@ -1443,14 +1448,15 @@ function renderVideoView({ state, esc, icons }: PanelHost): string {
               : ""
           }
 
-          <textarea id="inp-vid-prompt" class="cf-prompt-textarea" rows="2" placeholder="${esc(promptPlaceholder)}">${esc(state.vidPrompt || "")}</textarea>
+          <textarea id="inp-vid-prompt" class="cf-prompt-textarea" rows="2" ${isFlow ? 'data-flow-compose="video" maxlength="5000"' : ""} aria-label="${t("视频提示词", "Video prompt")}" placeholder="${esc(promptPlaceholder)}">${esc(state.vidPrompt || "")}</textarea>
 
+          ${isFlow ? flowAction("video", false, latest?.provider === "Google Flow") : `
           ${
             provider === "veo" && !state.apiStatus?.veoConfigured
               ? `<div style="font-size:11.5px;color:var(--cf-text-2);background:var(--cf-raised);border:1px solid var(--cf-line);border-radius:8px;padding:8px 10px;">
                    ${t(
-                     `提示：Gemini Developer API 已下线旧版 <span class="mono">veo-3.1-*-preview</span>。建议直接切回 <strong>Omni 1.2 Flash</strong>，或在右上角「API 设置」切到 <strong>Google OAuth (Vertex AI)</strong> 原生解锁官方 <strong>Veo 3.1 GA</strong>（<span class="mono">veo-3.1-generate-001</span>）。`,
-                     `Note: Gemini Developer API retired legacy <span class="mono">veo-3.1-*-preview</span>. Switch back to <strong>Omni 1.2 Flash</strong>, or enable <strong>Google OAuth (Vertex AI)</strong> in API Settings to unlock official <strong>Veo 3.1 GA</strong> (<span class="mono">veo-3.1-generate-001</span>).`
+                     `提示：Gemini Developer API 已下线旧版 <span class="mono">veo-3.1-*-preview</span>。建议直接切回 <strong>Omni 1.2 Flash</strong>，或在右上角「AI 生成服务」切到 <strong>Vertex AI (ADC)</strong> 原生解锁官方 <strong>Veo 3.1 GA</strong>（<span class="mono">veo-3.1-generate-001</span>）。`,
+                     `Note: Gemini Developer API retired legacy <span class="mono">veo-3.1-*-preview</span>. Switch back to <strong>Omni 1.2 Flash</strong>, or enable <strong>Vertex AI (ADC)</strong> in AI generation settings to unlock official <strong>Veo 3.1 GA</strong> (<span class="mono">veo-3.1-generate-001</span>).`
                    )}
                  </div>`
               : ""
@@ -1544,6 +1550,8 @@ function renderVideoView({ state, esc, icons }: PanelHost): string {
             <button class="cf-btn cf-btn-primary" id="btn-vid-run">${icons.spark} ${actionLabel}</button>
           </div>
 
+          `}
+
           ${
             latest
               ? (() => {
@@ -1560,11 +1568,14 @@ function renderVideoView({ state, esc, icons }: PanelHost): string {
                       }</div>`;
                   return `${fallbackHtml}
                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                   <span class="mono" style="font-size:11px;color:var(--cf-text-2);word-break:break-all;">[${esc(latest.provider)}${latest.resolution ? ` · ${esc(latest.resolution)}` : ""}${latest.hasNativeAudio ? t(" · 原声", " · Audio") : ""}] ${esc(latest.path)}</span>
+                   <details class="cf-clip-info">
+                     <summary>${esc(latest.provider)}${latest.resolution ? ` · ${esc(latest.resolution)}` : ""}${Number.isFinite(latest.durationSec) ? " · " + Number(latest.durationSec.toFixed(1)) + t(" 秒","s") : ""}${latest.hasNativeAudio ? t(" · 原声", " · Audio") : ""}</summary>
+                     <span class="mono">${esc(latest.path)}</span>
+                   </details>
                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                     <button class="cf-chip" id="btn-vid-quick-extend">${t("续写延长 →", "Extend →")}</button>
-                     <button class="cf-chip" id="btn-vid-quick-edit">${t("对话精修 →", "Edit Clip →")}</button>
-                     <button class="cf-btn" id="btn-vid-goto-tl">${t("前往 Scene Builder →", "Open Scene Builder →")}</button>
+                     ${!isFlow && state.apiStatus?.configured ? `<button class="cf-chip" id="btn-vid-quick-extend">${t("续写延长 →", "Extend →")}</button>
+                     <button class="cf-chip" id="btn-vid-quick-edit">${t("对话精修 →", "Edit Clip →")}</button>` : ""}
+                     <button class="cf-btn" id="btn-vid-goto-tl">${t("查看时间线 →", "Open timeline →")}</button>
                    </div>
                  </div>`;
                 })()

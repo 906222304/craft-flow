@@ -1,4 +1,7 @@
 import { App, applyDocumentTheme, applyHostStyleVariables } from "@modelcontextprotocol/ext-apps";
+import { flowStudioPanel } from "./flow-studio";
+import { accountControls, googleIcon } from "./google-account";
+import { bindGoogleFlow, flowAction, flowHeader, importFlowFile } from "./google-flow";
 import {
   renderSpecializedModule,
   bindSpecializedModule,
@@ -192,6 +195,7 @@ interface SvgNodeTransform {
 type CompareMode = "layers" | "polished" | "split";
 
 interface MockBridge {
+  sendMessage?: (params: any) => Promise<{isError?:boolean}>;
   callServerTool: (name: string, args?: Record<string, unknown>) => Promise<any>;
   capabilities?: { message?: boolean; updateModelContext?: boolean };
   theme?: "dark" | "light";
@@ -202,7 +206,7 @@ interface MockBridge {
 // ============================================================================
 
 const mockBridge: MockBridge | null = (window as any).__CRAFT_FLOW_MOCK__ || null;
-const mcpApp = mockBridge ? null : new App({ name: "Craft Flow", version: "0.2.0" }, {});
+const mcpApp = mockBridge ? null : new App({ name: "Craft Flow", version: "0.3.5" }, {});
 
 const state = {
   ready: false,
@@ -274,6 +278,8 @@ const state = {
   stagedImagePath: null as string | null,
   stagedImageName: null as string | null,
   intakePrompt: "",
+  flowOutput: "image" as "image" | "video",
+  localPickerOpen: false,
   extractLayerCount: 4,
   extractImageSize: "1K" as "1K" | "2K",
   extractAspectRatio: "auto",
@@ -354,7 +360,7 @@ const state = {
   bpSelectedId: null as string | null,
   bpShowOrig: false,
   bpPrompt: "",
-  vidProvider: "omni",
+  vidProvider: "flow",
   vidOperation: "generate",
   vidResolution: "720p",
   vidAspectRatio: "16:9",
@@ -382,6 +388,8 @@ const state = {
   modal: null as
     | null
     | { kind: "settings" }
+    | { kind: "account" }
+    | { kind: "flowStudio" }
     | { kind: "export" }
     | { kind: "roadmap"; moduleId: string }
     | { kind: "intake" }
@@ -438,6 +446,7 @@ function safeAsyncRender() {
 // ============================================================================
 
 const NON_FLUSH_TOOLS = new Set([
+  "studio_google_account",
   "studio_save_project",
   "studio_check_rev",
   "studio_load_asset",
@@ -462,12 +471,17 @@ async function callTool<T = any>(
   opts?: { timeoutMs?: number; signal?: AbortSignal }
 ): Promise<T> {
   // Flush any pending unsaved UI edits BEFORE invoking mutating server tools so server sees latest transforms!
-  if (!NON_FLUSH_TOOLS.has(name) && state.project && (editSeq > savedSeq || saveTimer || state.conflictServerProject)) {
+  const flowImport = name === "studio_google_flow" && (args.action === "macImport" || args.action === "macCollect");
+  const flowLaunch = name === "studio_google_flow" && !flowImport && (String(args.action).startsWith("mac") ||
+    ["open", "cancel", "status", "disconnect", "quote", "browserStatus", "browserStop"].includes(String(args.action)));
+  if (!flowLaunch && !NON_FLUSH_TOOLS.has(name) && state.project && (editSeq > savedSeq || saveTimer || state.conflictServerProject)) {
     const flushed = await flushPendingSave();
     if (!flushed) {
       throw new Error(t("当前工程有未保存修改或版本冲突，请先在顶栏处理冲突/重试保存后再继续操作。", "This project has unsaved changes or a revision conflict. Resolve or retry saving in the top bar first."));
     }
   }
+  if (flowImport && state.project?.id !== args.projectId)
+    throw new Error(t("请切回原工程后再取回作品。", "Return to the original project to import this result."));
   const estimatedFrameBytes = new TextEncoder().encode(
     JSON.stringify({ jsonrpc: "2.0", id: 0, method: "tools/call", params: { name, arguments: args } })
   ).length;
@@ -501,7 +515,7 @@ async function callTool<T = any>(
       }
     },
   };
-  const sig = opts?.signal ?? (isLongOp ? activeAbortController?.signal : undefined);
+  const sig = opts?.signal ?? (isLongOp && !flowLaunch && name !== "studio_google_account" ? activeAbortController?.signal : undefined);
   if (sig) reqOpts.signal = sig;
 
   const res: any = await mcpApp.callServerTool({ name, arguments: args }, reqOpts);
@@ -3118,18 +3132,131 @@ function bindRailTooltips() {
   });
 }
 
+const google = accountControls(
+  (action) => callTool("studio_google_account", { action }, { timeoutMs: 195_000 }),
+  esc,
+  (visible) => {
+    if (state.modal && state.modal.kind !== "account" && !(visible && state.modal.kind === "settings")) return;
+    state.modal = visible ? { kind: "account" } : null;
+    renderModal();
+    if (visible) bindModalEvents();
+  },
+  (message) => showToast(message, "info")
+);
+
+function redrawFlowStudio() {
+  renderModal();
+  bindModalEvents();
+}
+const studio = flowStudioPanel({
+  canAsk: () => state.canMessage && !!(mockBridge?.sendMessage || mcpApp),
+  ask: async text => {
+    const sender = mockBridge || mcpApp;
+    if (!state.canMessage || !sender?.sendMessage) throw new Error("No conversation");
+    const result = await sender.sendMessage({role: "user", content: [{type:"text", text}]});
+    if (result?.isError) throw new Error("Message was declined");
+  },
+  call: args => callTool("studio_google_flow", args),
+  escape: esc,
+  visible: () => state.modal?.kind === "flowStudio",
+  redraw: redrawFlowStudio,
+  project: () => state.project?.id,
+  complete: async args => {
+    const direct = args.action === "generate" && String(args.linkId).startsWith("mac-");
+    const importing = args.action === "macImport" || args.action === "macCollect";
+    if (state.busy || state.project?.id !== args.projectId) {
+      if (importing && state.modal?.kind === "flowStudio") studio.recover();
+      return;
+    }
+    state.modal = null;
+    const video = args.mode === "video";
+    const retrieving = importing || args.action === "latest" || args.action === "browserReceive";
+    setBusy(retrieving ? t("取回 Flow 作品","Retrieve from Flow") : video ? t("Flow 正在生视频","Creating video in Flow") : t("Flow 正在生图","Creating image in Flow"),
+      retrieving
+        ? t("正在核对并取回作品…","Checking and importing the selected media…")
+        : t("正在核对设置并等待官网结果。请勿重复提交。","Checking settings and waiting for Flow. Please don't submit again."));
+    try {
+      const result = await callTool("studio_google_flow", direct ? {...args, trackInPanel:true} : args, {timeoutMs: 610_000, signal:activeAbortController!.signal});
+      if (direct && result.tracking === true) {
+        if (state.project?.id !== args.projectId) {
+          showToast(t("生成已提交，回到原工程可继续检查。","Submitted. Resume tracking in the original project."),"info");
+          return;
+        }
+        state.modal = {kind:"flowStudio"};
+        if (!activeAbortController || activeAbortController.signal.aborted) studio.recover(true);
+        else studio.startTracking(result);
+        return;
+      }
+      if (state.project?.id !== args.projectId) {
+        showToast(t("已导入原工程。","Imported into the original project."),"info");
+        return;
+      }
+      if (result.clip) state.vidSourceClipId = result.clip.id;
+      hydrateFromPayload({...result, requestedMode: video ? "video" : "extract"});
+      studio.imported();
+      showToast(video ? t("Flow 视频已加入时间线","Flow clip added to timeline") : t("Flow 图片已加入图层","Flow image added as a layer"),"accent");
+    } catch (e: any) {
+      const stopped = !activeAbortController || activeAbortController.signal.aborted;
+      if ((!stopped || direct || importing) && state.project?.id === args.projectId) {
+        state.modal = { kind: "flowStudio" };
+        if (importing) studio.recover(false, stopped ? undefined : e.message, true);
+        else if (stopped || (direct && (e.structuredContent?.errorCode === "FLOW_UNCERTAIN" || e.message?.startsWith("[FLOW_UNCERTAIN]")))) studio.recover(true);
+        else if (e.structuredContent?.errorCode === "FLOW_RECOVER" || e.message?.startsWith("[FLOW_RECOVER]")) studio.recover();
+        else if (e.structuredContent?.errorCode === "FLOW_REVIEW" || e.message?.startsWith("[FLOW_REVIEW]")) await studio.refresh();
+        else studio.showFailure(e.message || t("未取回作品，请检查 Flow。","Check Flow for your result."));
+      }
+    } finally { clearBusy(); }
+  }
+});
+let flowPreview = "";
+async function importFlowDownload(file: File) {
+  if (state.busy) return;
+  const projectId = state.project?.id;
+  if (state.modal?.kind === "intake" || state.modal?.kind === "flowStudio") state.modal = null;
+  setBusy(t("导入 Flow 作品", "Import Flow media"), file.name);
+  const signal = activeAbortController!.signal;
+  try {
+    const result = await importFlowFile(file, (args) => {
+      if (args.action !== "cancel" && state.project?.id !== projectId) throw new Error(t("工程已切换，请重新选择文件。", "Project changed. Choose the file again."));
+      return callTool("studio_google_flow", { ...args, projectId }, { signal: args.action === "cancel" ? undefined : signal });
+    }, signal);
+    if (state.project?.id !== projectId) return;
+    if (result.clip) {
+      state.vidSourceClipId = result.clip.id;
+      if (file.size > 6_800_000) {
+        if (flowPreview) {
+          URL.revokeObjectURL(state.imageCache.get(flowPreview) || "");
+          state.imageCache.delete(flowPreview);
+        }
+        flowPreview = result.clip.path;
+        state.imageCache.set(flowPreview, URL.createObjectURL(file));
+      }
+    }
+    studio.imported();
+    hydrateFromPayload({ ...result, requestedMode: result.clip ? "video" : "extract" });
+    showToast(result.clip ? t("已将视频加入时间线", "Added the clip to your timeline") : t("已将图片加入图层", "Added the image as a layer"), "accent");
+  } catch (e: any) {
+    if (!signal.aborted) showToast(e.message || t("导入失败", "Import failed"), "error");
+  } finally {
+    clearBusy();
+  }
+}
+
+function isFlowComposer() {
+  return (state.activeModule === "extract" && !state.project?.layers.length && !state.apiStatus.configured)
+    || (state.activeModule === "video" && state.vidProvider === "flow");
+}
+
 function renderApiMissingBanner(): string {
-  if (state.apiStatus.configured) return "";
+  if (state.apiStatus.configured || isFlowComposer()) return "";
   return `
     <div class="cf-api-banner">
       <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-        <span class="cf-dot-status is-unset"></span>
         <span style="font-size:12px;color:var(--cf-text-1);">${t(
-          "尚未配置 <strong>GEMINI_API_KEY</strong> 或 <strong>Google OAuth (Vertex ADC)</strong>（AI 生成类功能将无法运行，本地查看/编辑与纯本地视差仍可用）",
-          "Neither <strong>GEMINI_API_KEY</strong> nor <strong>Google OAuth (Vertex ADC)</strong> is configured (AI generation is disabled; local canvas editing and 2.5D parallax still work)."
+          "使用自己的 Google Flow 积分生图、生视频，无需 API Key。",
+          "Create images and videos with your Google Flow credits. No API key needed."
         )}</span>
       </div>
-      <button class="cf-btn cf-btn-primary" id="btn-banner-open-key" style="height:26px;padding:0 12px;font-size:11px;white-space:nowrap;">${t("配置 Key / 登录", "Configure Auth")}</button>
     </div>
   `;
 }
@@ -3252,11 +3379,11 @@ function renderHeader(): string {
             ? `<button class="cf-chip is-active" id="btn-retry-save" title="${esc(state.saveErrorMsg || t("点击重试保存", "Click to retry saving"))}" style="border-color:rgba(232,84,50,0.65);color:var(--cf-accent-hover);">${t("未保存 · 重试", "Unsaved · Retry")}</button>`
             : ""
         }
-        <button class="cf-api-pill" id="btn-api-settings" title="${t("配置 Gemini API Key 或 Google OAuth (Vertex AI ADC)", "Configure Gemini API Key or Google OAuth (Vertex AI ADC)")}">
-          <span class="cf-dot-status ${apiReady ? "is-ready" : "is-unset"}"></span>
-          <span>${apiReady ? (state.apiStatus.effectiveAuthMode === "vertex_adc" ? t("OAuth 就绪", "OAuth Ready") : t("API 就绪", "API Ready")) : t("配置 Key / 登录", "Setup Auth")}</span>
-          <span class="cf-api-source mono">· ${esc(state.apiStatus.source)}</span>
+        <button class="cf-api-pill" id="btn-api-settings" title="${apiReady ? t("生成服务设置", "AI generation settings") + " · " + esc(state.apiStatus.source) : t("可选的 API 设置。使用 Google Flow 时可跳过。", "Optional API settings. Google Flow works without these.")}">
+          ${apiReady ? '<span class="cf-dot-status is-ready"></span>' : ""}
+          <span>${apiReady ? (state.apiStatus.effectiveAuthMode === "vertex_adc" ? "Vertex AI" : "API") : t("设置", "Settings")}</span>
         </button>
+        ${flowHeader()}
         ${
           state.canUpdateContext
             ? `<button class="cf-btn cf-btn-attach" id="btn-attach-agent" title="${t("把当前画布与状态附到下一条对话消息", "Attach current canvas & selection to next chat message")}">${t("附到下条消息", "Attach Context")}</button>`
@@ -3264,7 +3391,7 @@ function renderHeader(): string {
         }
         ${
           state.canMessage
-            ? `<button class="cf-btn cf-btn-primary" id="btn-send-agent" title="${t("立即发送当前 Craft Flow 状态给 Agent 协同修改", "Send current Craft Flow state to Agent now")}">${t("发给 Agent", "Send to Agent")}</button>`
+            ? `<button class="cf-btn ${isFlowComposer() ? "" : "cf-btn-primary"}" id="btn-send-agent" title="${t("立即发送当前 Craft Flow 状态给 Agent 协同修改", "Send current Craft Flow state to Agent now")}">${t("发给 Agent", "Send to Agent")}</button>`
             : ""
         }
       </div>
@@ -3309,21 +3436,22 @@ function renderRail(): string {
   const langEn = isEn();
 
   const renderBtn = (m: StudioModule) => {
+    const create = m.id === "extract" && !state.apiStatus.configured && !state.project?.layers.length;
     const badge = m.id === "ingredients" && activeRefs > 0 ? `${activeRefs}/14` : pickModBadge(m);
     const tipSub = langEn ? "" : m.enLabel || m.id;
     return `
       <button
         class="cf-rail-item ${m.status === "planned" ? "is-planned" : ""} ${state.activeModule === m.id ? "is-active" : ""}"
         data-module="${esc(m.id)}"
-        data-tip-title="${esc(pickModTitle(m))}"
-        data-tip-en="${esc(tipSub)}"
-        data-tip-engine="${esc(pickModEngine(m))}"
-        data-tip-desc="${esc(pickModSummary(m))}"
-        data-tip-use="${esc(pickModUseCase(m))}"
+        data-tip-title="${create ? t("会员创作", "Create with Google Flow") : esc(pickModTitle(m))}"
+        data-tip-en="${create ? "" : esc(tipSub)}"
+        data-tip-engine="${create ? "Google Flow" : esc(pickModEngine(m))}"
+        data-tip-desc="${create ? t("使用自己的 Flow 积分生图或生视频。", "Create images and videos with your Flow credits.") : esc(pickModSummary(m))}"
+        data-tip-use="${create ? t("确认所需积分后才会生成。", "Review the cost before submitting.") : esc(pickModUseCase(m))}"
       >
         ${iconFor(m.id)}
-        <span class="cf-rail-label">${esc(pickModLabel(m))}</span>
-        <span class="cf-rail-badge">${esc(badge)}</span>
+        <span class="cf-rail-label">${create ? t("创作", "Create") : esc(pickModLabel(m))}</span>
+        <span class="cf-rail-badge">${create ? "FLOW" : esc(badge)}</span>
       </button>
     `;
   };
@@ -3382,6 +3510,8 @@ function renderRail(): string {
 
 function renderEmptyStage(): string {
   const isSvg = state.activeModule === "svg";
+  const flowFirst = !isSvg && !state.apiStatus.configured;
+  const output = flowFirst ? state.flowOutput : "image";
   const stagedUrl = state.stagedImagePath ? state.imageCache.get(state.stagedImagePath) : null;
 
   const dirChips = state.quickDirs
@@ -3412,10 +3542,11 @@ function renderEmptyStage(): string {
       <div class="cf-empty-card">
         <div class="cf-empty-head">
           <div>
-            <h2 class="cf-empty-title">${isSvg ? t("SVG Editor · 可编辑分层矢量工坊", "SVG Editor · Editable Layered Vector Studio") : t("Image Extract · 智能拆透明图层", "Image Extract · RGBA Layer Decomposition")}</h2>
+            <h2 class="cf-empty-title">${flowFirst ? `<span class="cf-flow-membership">${googleIcon}${t("用 Google Flow 创作", "Create with Google Flow")}</span>` : isSvg ? t("SVG Editor · 可编辑分层矢量工坊", "SVG Editor · Editable Layered Vector Studio") : t("Image Extract · 智能拆透明图层", "Image Extract · RGBA Layer Decomposition")}</h2>
             <p class="cf-empty-desc">
               ${
-                isSvg
+                flowFirst ? t("使用自己账号的会员积分，无需 API Key。", "Use your own Flow credits. No API key needed.")
+                  : isSvg
                   ? t(
                       "输入提示词直接生成含实时文字与图层组的 SVG，或载入一张平面图逆向转为可编辑分层 SVG。",
                       "Generate layered SVG with live <text> nodes and semantic groups from a prompt, or convert any flat image into editable layered SVG."
@@ -3427,14 +3558,16 @@ function renderEmptyStage(): string {
               }
             </p>
           </div>
-          <div class="cf-seg">
+          ${flowFirst ? `<div class="cf-seg" role="group" aria-label="${t("生成类型", "Output type")}">
+            ${(["image", "video"] as const).map(kind => `<button type="button" class="cf-seg-btn ${kind === output ? "is-active" : ""}" data-flow-output="${kind}" aria-pressed="${kind === output}">${kind === "image" ? t("生图", "Image") : t("生视频", "Video")}</button>`).join("")}
+          </div>` : `<div class="cf-seg">
             <button class="cf-seg-btn ${!isSvg ? "is-active" : ""}" data-module="extract">Extract</button>
             <button class="cf-seg-btn ${isSvg ? "is-active" : ""}" data-module="svg">SVG Editor</button>
-          </div>
+          </div>`}
         </div>
 
         ${
-          state.stagedImagePath
+          flowFirst ? "" : state.stagedImagePath
             ? `
           <div class="cf-staged-preview">
             ${stagedUrl ? `<img src="${stagedUrl}" alt="staged" />` : `<div class="cf-layer-thumb">IMG</div>`}
@@ -3459,9 +3592,13 @@ function renderEmptyStage(): string {
           <textarea
             id="cf-intake-prompt"
             class="cf-prompt-textarea"
-            rows="2"
+            rows="${flowFirst ? 4 : 2}"
+            ${flowFirst ? `data-flow-compose="${output}" maxlength="5000" aria-label="${t("创作提示词", "Creative prompt")}"` : ""}
             placeholder="${
-              isSvg
+              flowFirst ? output === "video"
+                ? t("描述动作、运镜和声音。例如，镜头贴近湖面，缓缓跟随纸船，远处传来鸟鸣。", "Describe motion, camera and sound. A low camera follows a paper boat across a lake as birds sing in the distance.")
+                : t("描述想要的画面。例如，日出时，一只朱红色纸船漂在薄雾笼罩的湖面上。", "Describe your image. A red paper boat floats on a misty lake at sunrise.")
+                : isSvg
                 ? state.stagedImagePath
                   ? t("可选补充：指定需要重点拆分或保留可编辑文字的区域…", "Optional hint: specify elements to separate or keep as editable text…")
                   : t(
@@ -3474,7 +3611,8 @@ function renderEmptyStage(): string {
             }"
           >${esc(state.intakePrompt)}</textarea>
 
-          <div class="cf-prompt-controls">
+          ${flowAction(output, state.apiStatus.configured)}
+          <div class="cf-prompt-controls" ${state.apiStatus.configured ? "" : 'style="display:none"'}>
             <div class="cf-prompt-meta">
               ${
                 isSvg
@@ -3509,7 +3647,14 @@ function renderEmptyStage(): string {
           </div>
         </div>
 
+        ${flowFirst ? `<button type="button" class="cf-dropzone" data-flow-pick style="padding:12px;flex-direction:row;justify-content:center;flex-wrap:wrap;">
+          ${ICONS.download}
+          <strong>${t("导入已有图片或 MP4", "Import an image or MP4")}</strong>
+          <span>${t("也可拖到这里", "or drop it here")}</span>
+        </button>` : ""}
+        ${flowFirst ? `<details id="cf-local-picker" ${state.localPickerOpen ? "open" : ""}><summary>${t("从工作区添加图片或打开 SVG", "Add an image or open an SVG from the workspace")}</summary>` : ""}
         <div style="border-top:1px solid var(--cf-line);padding-top:12px;display:flex;flex-direction:column;gap:8px;">
+          ${flowFirst ? `<button type="button" class="cf-chip" data-module="svg" style="align-self:flex-start;">${t("打开 SVG 编辑器", "Open SVG editor")}</button>` : ""}
           <div class="cf-insp-label">
             <span>${t("工作区快速选图", "Workspace Quick Media")}</span>
             <span class="mono" style="font-weight:400;color:var(--cf-text-3);">${t(`${state.quickImages.length} 项`, `${state.quickImages.length} items`)}</span>
@@ -3527,6 +3672,7 @@ function renderEmptyStage(): string {
           </div>
           ${thumbCards ? `<div class="cf-thumb-grid">${thumbCards}</div>` : ""}
         </div>
+        ${flowFirst ? "</details>" : ""}
       </div>
     </div>
   `;
@@ -4396,7 +4542,7 @@ function renderProgressHud(): string {
     <div class="cf-progress-hud">
       <div class="cf-progress-card">
         <div class="cf-progress-top">
-          <span class="cf-model-pill">${esc(state.apiStatus.model)}</span>
+          <span class="cf-model-pill">${/\bFlow\b/.test(state.busy.title) ? "Google Flow" : esc(state.apiStatus.model)}</span>
           <span class="mono" id="cf-hud-elapsed" style="font-size:12px;color:var(--cf-amber);">${formatTimer(Date.now() - state.busy.startedAt)}</span>
         </div>
         <div class="cf-progress-title">${esc(state.busy.title)}</div>
@@ -4424,7 +4570,11 @@ function renderModal() {
 
   let content = "";
 
-  if (state.modal.kind === "settings") {
+  if (state.modal.kind === "flowStudio") {
+    content = studio.modal(ICONS.close);
+  } else if (state.modal.kind === "account") {
+    content = google.modal(ICONS.close);
+  } else if (state.modal.kind === "settings") {
     const rh = state.runtimeHealth;
     const depBlock = rh
       ? `
@@ -4457,31 +4607,31 @@ function renderModal() {
     content = `
       <div class="cf-modal" style="width:min(560px,100%);">
         <div class="cf-modal-head">
-          <h3 class="cf-modal-title">${t("Craft Flow 多引擎鉴权与 API 设置", "Craft Flow Auth & API Settings")}</h3>
+          <h3 class="cf-modal-title">${t("AI 生成服务", "AI generation settings")}</h3>
           <button class="cf-icon-btn" id="btn-close-modal">${ICONS.close}</button>
         </div>
         <div style="font-size:12px;color:var(--cf-text-2);">
-          ${t("当前生效通道", "Active Channel")}: <strong>${state.apiStatus.effectiveAuthMode === "vertex_adc" ? "Google OAuth (Vertex AI ADC)" : "Gemini API Key"}</strong> (${state.apiStatus.configured ? t("已就绪", "Ready") : (state.apiStatus as any).baseUrlInvalid ? t("已暂停（Base URL 无效）", "Paused (Invalid Base URL)") : t("未配置", "Unconfigured")} · ${t("来源", "Source")}: <span class="mono">${esc(state.apiStatus.source)}</span>)<br/>
+          ${t("当前生效通道", "Active Channel")}: <strong>${state.apiStatus.effectiveAuthMode === "vertex_adc" ? "Vertex AI (ADC)" : "Gemini API Key"}</strong> (${state.apiStatus.configured ? t("已就绪", "Ready") : (state.apiStatus as any).baseUrlInvalid ? t("已暂停（Base URL 无效）", "Paused (Invalid Base URL)") : t("未配置", "Unconfigured")} · ${t("来源", "Source")}: <span class="mono">${esc(state.apiStatus.source)}</span>)<br/>
           ${t("原生视频", "Native Video")}: <strong>${esc(state.apiStatus.omniVideoModel || "gemini-omni-1.2-flash")}</strong> ·
           Veo: <strong>${(state.apiStatus as any).veoConfigured ? esc(state.apiStatus.veoModel) : t("未配置", "Unconfigured")}</strong><br/>
-          ${t("所有凭据仅保存在本机（权限 0600），绝不回传给对话模型或外部脚本。", "All credentials stay strictly on-disk (0600) and are never echoed to LLMs or external scripts.")}
+          ${t("使用会员积分时，点顶栏的 Google Flow 即可。这里的 API 服务单独计费。", "Use Google Flow in the header for membership credits. The APIs here are billed separately.")}
         </div>
         <label class="cf-field">
-          <span class="cf-field-label">${t("鉴权模式（支持免填 Key 的官方 Google OAuth 登录）", "Authentication Mode (Supports Keyless Google OAuth)")}</span>
+          <span class="cf-field-label">${t("生成服务", "Generation service")}</span>
           <select id="sel-cfg-auth-mode" class="cf-select">
-            <option value="auto" ${curAuthMode === "auto" ? "selected" : ""}>${t("自动（有 Gemini API Key 优先用 Key，无 Key 自动启用 Google OAuth ADC）", "Auto (Use Gemini API Key if set, otherwise Google OAuth ADC)")}</option>
+            <option value="auto" ${curAuthMode === "auto" ? "selected" : ""}>${t("自动（优先 Gemini API Key，其次 Vertex AI）", "Auto (Gemini API key, then Vertex AI)")}</option>
             <option value="api_key" ${curAuthMode === "api_key" ? "selected" : ""}>${t("Gemini API Key（AI Studio / 自定义兼容网关）", "Gemini API Key (AI Studio / Custom Compatible Gateway)")}</option>
-            <option value="vertex_adc" ${curAuthMode === "vertex_adc" ? "selected" : ""}>${t("Google OAuth 登录（Vertex AI ADC · 支持官方 Veo 3.1 GA）", "Google OAuth Login (Vertex AI ADC · Unlocks Official Veo 3.1 GA)")}</option>
+            <option value="vertex_adc" ${curAuthMode === "vertex_adc" ? "selected" : ""}>${t("Vertex AI（Google Cloud ADC）", "Vertex AI (Google Cloud ADC)")}</option>
           </select>
         </label>
         <div style="padding:10px 12px;border-radius:10px;background:var(--cf-raised);border:1px solid var(--cf-line-strong);display:flex;flex-direction:column;gap:8px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <div style="font-size:11.5px;font-weight:600;color:var(--cf-text-1);">
-              Google Cloud / Vertex AI OAuth (ADC) ·
-              <span style="color:${vtx.ready ? "var(--cf-amber)" : "var(--cf-text-3)"};">${vtx.ready ? `${t("已就绪", "Ready")}${vtx.accountHint ? ` (${esc(vtx.accountHint)})` : ""}` : vtx.hasUsableCredential ? t("已登录，待填 Project ID", "Signed in — enter Project ID") : t("未检测到本机 ADC", "No local ADC found")}</span>
+              Vertex AI (ADC) ·
+              <span style="color:${vtx.ready ? "var(--cf-amber)" : "var(--cf-text-3)"};">${vtx.ready ? `${t("已就绪", "Ready")}${vtx.accountHint ? ` (${esc(vtx.accountHint)})` : ""}` : vtx.hasUsableCredential ? t("已检测到 ADC，待填 Project ID", "ADC found — enter Project ID") : t("未检测到本机 ADC", "No local ADC found")}</span>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button class="cf-chip" id="btn-cfg-vertex-login" ${!vtx.gcloudAvailable ? `title="${t("未检测到 gcloud CLI", "gcloud CLI not detected")}"` : ""}>${t("浏览器登录 Google (ADC)", "Sign in with Google (ADC)")}</button>
+              <button class="cf-chip" id="btn-cfg-vertex-login" ${!vtx.gcloudAvailable ? `title="${t("未检测到 gcloud CLI", "gcloud CLI not detected")}"` : ""}>${t("连接 Vertex AI (ADC)", "Connect Vertex AI (ADC)")}</button>
               <button class="cf-chip" id="btn-cfg-vertex-refresh">${t("刷新状态", "Refresh")}</button>
             </div>
           </div>
@@ -4549,6 +4699,7 @@ function renderModal() {
           </div>
         </div>
         ${depBlock}
+        ${google.settings()}
         <div class="cf-modal-foot">
           <button class="cf-btn cf-btn-ghost" id="btn-cfg-clear">${t("清除所有自定义 Key", "Clear Saved Keys")}</button>
           <button class="cf-btn cf-btn-primary" id="btn-cfg-save">${t("保存设置", "Save Settings")}</button>
@@ -4749,8 +4900,21 @@ function renderModal() {
 // Event Binding & 60fps Direct Manipulation
 // ============================================================================
 
+function bindFlowLaunchers() {
+  bindGoogleFlow({
+    open: () => callTool("studio_google_flow", { action: "open" }),
+    launch: (mode, draft) => {
+      if (state.busy) return;
+      state.modal = { kind: "flowStudio" };
+      studio.begin(mode, draft);
+    },
+    notify: showToast,
+    importFile: importFlowDownload,
+  });
+}
+
 function bindEvents() {
-  // Header controls
+  bindFlowLaunchers();
   document.getElementById("btn-proj-picker")?.addEventListener("click", (e) => {
     e.stopPropagation();
     state.projectMenuOpen = !state.projectMenuOpen;
@@ -4879,12 +5043,6 @@ function bindEvents() {
     render();
   });
 
-  document.getElementById("btn-banner-open-key")?.addEventListener("click", () => {
-    state.modal = { kind: "settings" };
-    renderModal();
-    bindModalEvents();
-  });
-
   document.getElementById("btn-hud-cancel")?.addEventListener("click", () => {
     cancelActiveBusy();
   });
@@ -4942,27 +5100,31 @@ function bindEvents() {
   });
 
   // Left modular rail & mode switchers (All 12 modules active!)
-  document.querySelectorAll<HTMLElement>("[data-module]").forEach((el) => {
-    el.addEventListener("click", () => {
-      const modId = el.dataset.module!;
-      const mod = state.modules.find((m) => m.id === modId);
-      if (mod?.status === "planned") {
-        state.modal = { kind: "roadmap", moduleId: modId };
-        renderModal();
-        bindModalEvents();
-        return;
-      }
-      if (state.activeModule !== modId) {
-        stopModuleAnimations();
-        state.activeModule = modId;
-        if (state.project && (modId === "extract" || modId === "svg")) {
-          state.project.mode = modId;
-          scheduleAutoSave(false);
+  bindModuleSwitches();
+  function bindModuleSwitches() {
+    document.querySelectorAll<HTMLElement>("[data-module]").forEach((el) => {
+      el.onclick = () => {
+        const modId = el.dataset.module!;
+        if (state.modal?.kind === "intake" && state.activeModule !== modId) state.modal = null;
+        const mod = state.modules.find((m) => m.id === modId);
+        if (mod?.status === "planned") {
+          state.modal = { kind: "roadmap", moduleId: modId };
+          renderModal();
+          bindModalEvents();
+          return;
         }
-        render();
-      }
+        if (state.activeModule !== modId) {
+          stopModuleAnimations();
+          state.activeModule = modId;
+          if (state.project && (modId === "extract" || modId === "svg")) {
+            state.project.mode = modId;
+            scheduleAutoSave(false);
+          }
+          render();
+        }
+      };
     });
-  });
+  }
 
   // Pinned custom Flow Packs on the left rail
   document.querySelectorAll<HTMLElement>("[data-pinned-wf]").forEach((el) => {
@@ -4994,6 +5156,8 @@ function bindEvents() {
     renderModal();
     bindModalEvents();
     bindIntakeEvents();
+    bindModuleSwitches();
+    bindFlowLaunchers();
   });
 
   document.querySelectorAll<HTMLElement>("[data-sel-layer]").forEach((el) => {
@@ -5202,6 +5366,17 @@ function bindEvents() {
 }
 
 function bindIntakeEvents() {
+  document.querySelectorAll<HTMLButtonElement>("[data-flow-output]").forEach(button => {
+    button.onclick = () => {
+      const output = button.dataset.flowOutput === "video" ? "video" : "image";
+      if (state.flowOutput === output) return;
+      state.flowOutput = output;
+      render();
+      document.querySelector<HTMLButtonElement>(`[data-flow-output="${output}"]`)?.focus();
+    };
+  });
+  const localPicker = document.getElementById("cf-local-picker") as HTMLDetailsElement | null;
+  if (localPicker) localPicker.ontoggle = () => { state.localPickerOpen = localPicker.open; };
   const dropzone = document.getElementById("cf-dropzone");
   const fileInput = document.getElementById("cf-file-input") as HTMLInputElement | null;
   if (dropzone && fileInput) {
@@ -5309,6 +5484,21 @@ function bindIntakeEvents() {
         hydrateFromPayload(res);
         showToast(t(`已打开本地 SVG：${imgName}`, `Opened local SVG: ${imgName}`), "accent");
         render();
+        return;
+      }
+      if (localPicker) {
+        if (state.busy) return;
+        const projectId = state.project?.id;
+        if (state.modal?.kind === "intake") state.modal = null;
+        setBusy(t("添加图层", "Add layer"), imgName);
+        try {
+          const res = await callTool("studio_add_layer", { projectId, imagePath: imgPath, name: imgName });
+          if (state.project?.id === projectId) hydrateFromPayload({ ...res, requestedMode: "extract" });
+        } catch (err: any) {
+          showToast(err.message || t("导入失败", "Import failed"), "error");
+        } finally {
+          clearBusy();
+        }
         return;
       }
       state.stagedImagePath = imgPath;
@@ -6082,7 +6272,12 @@ function bindSvgEditorEvents() {
 }
 
 function bindModalEvents() {
+  if (state.modal?.kind === "flowStudio") { studio.bind(); bindFlowLaunchers(); }
+  google.bindHeader();
+  google.bindModal();
   const close = () => {
+    if (state.modal?.kind === "account") google.close();
+    if (state.modal?.kind === "flowStudio") studio.close();
     state.modal = null;
     renderModal();
   };
@@ -6095,18 +6290,18 @@ function bindModalEvents() {
   // Settings
   document.getElementById("btn-cfg-vertex-login")?.addEventListener("click", async () => {
     setBusy(
-      t("正在打开浏览器进行 Google OAuth 登录", "Opening browser for Google OAuth sign-in"),
+      t("正在连接 Vertex AI", "Connecting Vertex AI"),
       t("请在系统浏览器中完成 gcloud ADC 授权，授权后自动同步状态", "Complete gcloud ADC sign-in in your browser — status syncs automatically")
     );
     try {
       const res = await callTool<{ apiStatus: ApiStatus }>("studio_vertex_login", {});
       if (res?.apiStatus) state.apiStatus = res.apiStatus;
-      showToast(t("Google OAuth (Vertex AI ADC) 登录已刷新！", "Google OAuth (Vertex AI ADC) sign-in refreshed!"), "accent");
+      showToast(t("Vertex AI 凭据已刷新", "Vertex AI credentials refreshed"), "accent");
       renderModal();
       bindModalEvents();
       render();
     } catch (err: any) {
-      showToast(err?.message || t("Google OAuth 登录失败", "Google OAuth sign-in failed"), "error");
+      showToast(err?.message || t("连接 Vertex AI 失败", "Could not connect Vertex AI"), "error");
     } finally {
       clearBusy();
     }
@@ -6325,7 +6520,9 @@ window.addEventListener("paste", (e) => {
     if (item.type.startsWith("image/")) {
       const file = item.getAsFile();
       if (file) {
-        handleFileUpload(file, "stage");
+        if (document.querySelector("[data-flow-pick]") && (!state.modal || state.modal.kind === "intake" || state.modal.kind === "flowStudio") && item.type !== "image/svg+xml") {
+          void importFlowDownload(file);
+        } else handleFileUpload(file, "stage");
         break;
       }
     }
@@ -6349,6 +6546,16 @@ window.addEventListener("resize", () => {
 // Bootstrap
 // ============================================================================
 
+function syncGoogleAccount() {
+  const sync = () => {
+    if (document.visibilityState === "visible" && state.modal?.kind !== "account") void google.refresh();
+  };
+  void google.refresh();
+  window.addEventListener("focus", sync);
+  document.addEventListener("visibilitychange", sync);
+  window.setInterval(sync, 60_000);
+}
+
 async function boot() {
   if (mockBridge) {
     initLocale(mockBridge.locale);
@@ -6359,6 +6566,7 @@ async function boot() {
     hydrateFromPayload(data);
     state.ready = true;
     render();
+    syncGoogleAccount();
     return;
   }
 
@@ -6425,6 +6633,7 @@ async function boot() {
   }
   state.ready = true;
   render();
+  syncGoogleAccount();
 
   // Lightweight 2.5s revision poll while visible & idle so headless Agent edits sync automatically!
   if (revPollTimer) window.clearInterval(revPollTimer);

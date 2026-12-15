@@ -3250,6 +3250,203 @@ input[type="range"]::-moz-range-thumb {
   .cf-modal { padding: 15px 16px; }
   .cf-modal-backdrop { padding: 10px; }
 }
+
+/* Google sign-in and generation settings have independent state. */
+.cf-account-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 8px;
+  height: 32px;
+  border-radius: 20px;
+  border: 1px solid #747775;
+  background: #fff;
+  color: #1f1f1f;
+  padding: 0 12px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.cf-account-btn:hover { background: #f0f4f9; }
+.cf-account-btn.is-in {
+  background: var(--cf-raised);
+  color: var(--cf-text);
+  border-color: var(--cf-line-strong);
+  padding-left: 3px;
+  font-size: 12px;
+}
+.cf-account-btn.is-in:hover { background: var(--cf-hover); }
+.cf-account-caption { max-width: 166px; overflow: hidden; text-overflow: ellipsis; }
+.cf-account-avatar {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 50%;
+  background: #f1c599;
+  color: #3c2016;
+  font-size: 13px;
+  font-weight: 650;
+}
+.cf-account-modal { width: min(380px, 100%); }
+.cf-account-modal p { color: var(--cf-text-2); line-height: 1.6; margin: 0; font-size: 12px; }
+.cf-account-profile { display: flex; align-items: center; gap: 12px; overflow-wrap: anywhere; }
+.cf-account-profile svg { flex: none; }
+.cf-account-profile .cf-account-avatar { width: 40px; height: 40px; font-size: 18px; }
+.cf-account-modal .cf-account-error { color: var(--cf-accent-hover); }
+.cf-header-actions { flex: none; }
+.cf-project-picker .cf-picker-btn { width: 100%; }
+@media (max-width: 1160px) {
+  .cf-header-actions .cf-btn-attach, .cf-brand-sub { display: none; }
+  .cf-account-btn.is-in .cf-account-caption { display: none; }
+  .cf-account-btn.is-in { padding: 0 3px; }
+}
+@media (max-width: 890px) {
+  .cf-account-caption, .cf-brand > span:not(.cf-brand-mark), .cf-sep { display: none; }
+  .cf-account-btn { width: 32px; padding: 0; }
+  .cf-header-actions, .cf-header-left { gap: 4px; }
+}
+@media (max-width: 615px) {
+  .cf-empty-head { flex-direction: column; }
+  .cf-empty-stage { padding: 16px 12px; }
+  .cf-empty-card { padding: 15px; }
+  .cf-header { flex-wrap: wrap; height: auto; padding: 6px 8px; row-gap: 5px; }
+  .cf-header-left { width: 100%; justify-content: space-between; }
+  .cf-brand > span:nth-child(2) { display: inline; }
+  .cf-project-picker { flex: 1; }
+  .cf-picker-btn { max-width: 100%; }
+  .cf-header-actions { width: 100%; justify-content: flex-end; flex-wrap: wrap; }
+  .cf-header-actions > :first-child { margin-right: auto; }
+}
+@media (min-width: 440px) and (max-width: 615px) {
+  .cf-account-btn:not(.is-in) { width: auto; padding: 0 10px; }
+  .cf-account-caption { display: inline; }
+}
+
+/* Flow opens in the user's own browser, independent of the API settings. */
+.cf-flow-web {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  background: #fff7ec;
+  color: #271d1a;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.cf-flow-web button {
+  height: 30px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0 10px;
+  line-height: 1.2;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cf-flow-web button:hover, .cf-flow-web button.is-dragover { background: #f9d9bd; }
+#cf-local-picker summary { color: var(--cf-text-2); font-size: 12px; cursor: pointer; }
+#cf-local-picker[open] summary { margin-bottom: 12px; }
+.cf-dropzone[data-flow-pick] { font: inherit; font-size: 12px; color: var(--cf-text-1); }
+.cf-dropzone[data-flow-pick] span { color: var(--cf-text-2); }
+.cf-flow-transfer [role="alert"] { color: var(--cf-accent-hover); }
+.cf-video-head { flex-wrap: wrap; }
+.cf-video-head > :first-child { flex: 1 1 260px; }
+.cf-flow-web button:focus-visible { outline: 2px solid #d74e29; outline-offset: -2px; }
+.cf-flow-web .cf-flow-import { border-left: 1px solid #ddcfc3; font-weight: 500; }
+.cf-flow-web input[hidden] { display: none; }
+.cf-flow-transfer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--cf-raised);
+  border: 1px solid var(--cf-line);
+}
+.cf-flow-transfer > span { flex: 1 1 180px; color: var(--cf-text-2); font-size: 12px; line-height: 1.5; }
+.cf-flow-transfer .cf-btn { flex: none; }
+@media (max-width: 960px) {
+  .cf-flow-web button { padding: 0 7px; font-size: 11px; }
+  .cf-header-refs { display: none; }
+}
+@media (max-width: 480px) {
+  .cf-flow-transfer .cf-btn { width: 100%; }
+  .cf-flow-web .cf-flow-import { padding: 0 6px; }
+}
+.cf-flow-panel { width: min(500px, 100%); font-size: 13px; }
+.cf-flow-panel .cf-modal-title small { color: var(--cf-text-2); font-size: 12px; font-weight: 500; margin-left: 5px; }
+.cf-flow-panel p { margin: 0; font-size: 12px; line-height: 1.6; color: var(--cf-text-2); }
+.cf-flow-panel p[role=alert] { color: var(--cf-accent-hover); }
+.cf-flow-connect, .cf-flow-price { padding: 14px; border-radius: 12px; background: var(--cf-raised); border: 1px solid var(--cf-line); display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.cf-flow-connect strong { overflow-wrap: anywhere; width: 100%; }
+.cf-flow-owner { display:flex; flex-wrap:wrap; align-items:center; gap:8px; width:100%; border-bottom:1px solid var(--cf-line); padding-bottom:10px; }
+.cf-flow-owner > div { flex:1 1 145px; min-width:0; display:grid; gap:3px; line-height:1.45; overflow-wrap:anywhere; }
+.cf-flow-owner [data-flow-account-current] { user-select:text; }
+.cf-flow-owner [data-flow-account-credits], .cf-flow-switch [data-flow-balance] { font-size:12px; color:var(--cf-text-1); font-variant-numeric:tabular-nums; }
+.cf-flow-switch { display:grid; gap:14px; overflow-wrap:anywhere; }
+.cf-flow-switch > strong, .cf-flow-switch > .cf-flow-row > strong { font-size:14px; }
+.cf-flow-account-list { border-radius:12px; background:var(--cf-raised); border:1px solid var(--cf-line); overflow:hidden; }
+.cf-flow-account-row { display:flex; align-items:center; min-width:0; }
+.cf-flow-account-row + .cf-flow-account-row { border-top:1px solid var(--cf-line); }
+.cf-flow-account-row [data-flow-forget-account] { margin-right:10px; }
+.cf-flow-account-row [data-flow-account] {
+  display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; padding:13px; border:0; background:transparent;
+  color:var(--cf-text); font:inherit; line-height:1.45; text-align:left; flex:1; min-width:0; cursor:pointer;
+}
+.cf-flow-account-row [data-flow-account]:hover:not(:disabled) { background:var(--cf-hover); }
+.cf-flow-account-row [data-flow-account]:focus-visible { outline:2px solid var(--cf-accent); outline-offset:-3px; }
+.cf-flow-account-row [aria-current=true] { opacity:1; cursor:default; }
+.cf-flow-account-details { display:grid; gap:2px; overflow-wrap:anywhere; min-width:0; flex:1 1 160px; }
+.cf-flow-account-project { font-size:11.5px; color:var(--cf-text-2); }
+.cf-flow-account-choice { font-size:12px; color:var(--cf-accent-hover); font-weight:550; }
+.cf-flow-account-row [aria-current=true] .cf-flow-account-choice { color:var(--cf-text-1); }
+.cf-flow-account-row [aria-current=true] .cf-flow-account-choice::before { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; margin:0 6px 1px 0; background:#4eb789; }
+.cf-flow-switch button, .cf-flow-panel .cf-flow-connect > button { max-width:100%; min-height:28px; white-space:normal; height:auto; padding-block:5px; overflow-wrap:anywhere; }
+.cf-flow-panel .cf-flow-connect > .cf-flow-google { min-height:42px; }
+.cf-flow-panel .cf-flow-ready { width: 100%; color: var(--cf-text-1); }
+.cf-flow-ready::before { content: ""; display:inline-block; width:7px; height:7px; margin:0 7px 1px 0; border-radius:50%; background:#4eb789; }
+.cf-flow-steps { padding:0 0 0 19px; margin:0; color:var(--cf-text-1); font-size:12px; line-height:1.65; }
+.cf-flow-panel .cf-flow-privacy summary { color: var(--cf-text-2); }
+.cf-flow-panel .cf-flow-privacy p { overflow-wrap:anywhere; }
+.cf-flow-panel .cf-flow-connect > p { overflow-wrap:anywhere; }
+.cf-flow-review > p { width:100%; }
+.cf-flow-review > select { width:100%; min-width:0; height:32px; text-overflow:ellipsis; }
+.cf-flow-review > button { max-width:100%; white-space:normal; height:auto; min-height:28px; padding-block:5px; }
+.cf-flow-review [data-review-title] { user-select:text; line-height:1.5; }
+.cf-flow-membership { display: flex; align-items: center; gap: 8px; }
+.cf-flow-google { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 42px; padding: 8px 14px; border: 1px solid #888; border-radius: 24px; font: inherit; font-weight: 550; color: #1f1f1f; background: white; cursor: pointer; }
+.cf-flow-google:hover:not(:disabled) { background: #eef4ff; }
+.cf-flow-google:focus-visible { outline: 2px solid #4285f4; outline-offset: 3px; }
+.cf-flow-google:disabled { opacity: .6; cursor: default; }
+.cf-flow-signin { width: 100%; font-size: 12px; }
+.cf-flow-signin summary { cursor: pointer; color: var(--cf-text-1); }
+.cf-flow-signin[open] > * + * { margin-top: 9px; }
+.cf-flow-signin input { min-width: 0; flex: 1 1 150px; font-size: 12px; color: var(--cf-text-1); background: transparent; border: 0; }
+.cf-flow-row { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.cf-flow-price > span, .cf-flow-fallback > span { line-height: 1.5; flex: 1 1 140px; font-size: 12px; color: var(--cf-text-2); }
+.cf-mac-media > span { flex: 1 1 130px; overflow-wrap: anywhere; font-size: 12px; color: var(--cf-text-2); }
+.cf-mac-media > select { flex: 1 1 130px; min-width: 0; max-width: 100%; height: 32px; font-size: 12px; text-overflow: ellipsis; }
+.cf-flow-price strong { color: var(--cf-accent-hover); }
+.cf-flow-panel textarea { min-height: 94px; }
+.cf-flow-panel [data-flow-drop].is-dragover { outline: 1px dashed var(--cf-accent); outline-offset: 4px; }
+.cf-flow-panel .cf-flow-price span { overflow-wrap: anywhere; }
+.cf-flow-fallback { border-top: 1px solid var(--cf-line); padding-top: 10px; }
+.cf-flow-original { display: grid; gap: 7px; overflow-wrap: anywhere; }
+.cf-flow-original strong { color: var(--cf-text); }
+.cf-flow-original label { display: flex; gap: 7px; align-items: center; cursor: pointer; line-height: 1.5; }
+.cf-flow-original input { margin: 0; accent-color: var(--cf-accent); }
+.cf-clip-info { min-width: 0; max-width: 100%; color: var(--cf-text-2); font-size: 12px; line-height: 1.6; }
+.cf-clip-info summary { cursor: pointer; }
+.cf-clip-info summary:hover { color: var(--cf-text-1); }
+.cf-clip-info .mono { display: block; margin-top: 4px; overflow-wrap: anywhere; user-select: text; font-size: 11px; }
 </style>
   </head>
   <body>
@@ -28435,6 +28632,1541 @@ container holding the app. Specify either width or maxWidth, and either height o
     return activeLang === "en" ? c2?.enLabel || c2?.label || c2?.id || "" : c2?.label || c2?.enLabel || c2?.id || "";
   }
 
+  // src/ui/google-account.ts
+  var googleIcon = `<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+  <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/>
+  <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94a10.95 10.95 0 0 1-4.79 7.19l7.73 6c4.51-4.18 7.1-10.36 7.1-17.66Z"/>
+  <path fill="#FBBC05" d="M10.53 28.59a14.4 14.4 0 0 1 0-9.18l-7.98-6.19a23.98 23.98 0 0 0 0 21.56l7.98-6.19Z"/>
+  <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.88-5.81l-7.73-6c-2.15 1.45-4.92 2.31-8.15 2.31-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/>
+</svg>`;
+  function accountControls(call, esc3, toggle, toast) {
+    let account;
+    let busy = null;
+    let checking = false;
+    let enabled = false;
+    let failure2 = "";
+    let sequence = 0;
+    function label() {
+      return account?.email || t("\u8FDE\u63A5\u4E2A\u4EBA\u8D44\u6599", "Connect profile");
+    }
+    function avatar() {
+      const initial = Array.from((account?.name || account?.email || "").trim())[0] || "G";
+      return `<span class="cf-account-avatar">${esc3(initial.toUpperCase())}</span>`;
+    }
+    function button() {
+      const text = busy === "login" ? t("\u767B\u5F55\u4E2D\u2026", "Signing in\u2026") : label();
+      return `<button class="cf-account-btn ${account ? "is-in" : ""}" id="btn-google-account"
+      title="${esc3(text)}" aria-label="${esc3(text)}" aria-haspopup="dialog">
+      ${account ? avatar() : googleIcon}<span class="cf-account-caption">${esc3(text)}</span></button>`;
+    }
+    function message() {
+      switch (failure2) {
+        case "not_configured":
+        case "GOOGLE_CLIENT_INVALID":
+          return t("\u6B64\u7248\u672C\u5C1A\u672A\u914D\u7F6E\u6709\u6548\u7684 Google \u767B\u5F55\u5BA2\u6237\u7AEF\u3002\u8BF7\u8054\u7CFB Craft Flow \u53D1\u5E03\u8005\u3002", "This build needs a valid Google sign-in client. Contact the Craft Flow publisher.");
+        case "GOOGLE_BROWSER_FAILED":
+          return t("\u65E0\u6CD5\u6253\u5F00\u9ED8\u8BA4\u6D4F\u89C8\u5668\uFF0C\u8BF7\u68C0\u67E5\u7CFB\u7EDF\u8BBE\u7F6E\u540E\u91CD\u8BD5\u3002", "Could not open the default browser. Check your system settings and retry.");
+        case "GOOGLE_TIMEOUT":
+          return t("\u767B\u5F55\u5DF2\u8D85\u65F6\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9 Google \u8D26\u53F7\u3002", "Sign-in timed out. Choose your Google account again.");
+        case "GOOGLE_EXPIRED":
+          return t("\u767B\u5F55\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u91CD\u65B0\u767B\u5F55\u3002", "Your session expired. Sign in again.");
+        case "GOOGLE_INVALID_IDENTITY":
+          return t("\u65E0\u6CD5\u9A8C\u8BC1 Google \u8D26\u53F7\uFF0C\u8BF7\u91CD\u8BD5\u3002", "Could not verify this Google account. Try again.");
+        case "GOOGLE_BUSY":
+          return t("\u53E6\u4E00\u4E2A\u7A97\u53E3\u6B63\u5728\u767B\u5F55\uFF0C\u8BF7\u5148\u5728\u90A3\u91CC\u5B8C\u6210\u767B\u5F55\u3002", "Finish signing in in the other window first.");
+        case "GOOGLE_OFFLINE_ACCESS":
+          return t("\u672A\u83B7\u5F97\u6301\u7EED\u767B\u5F55\u6388\u6743\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5 Google \u8D26\u53F7\u3002", "Could not keep you signed in. Reconnect your Google account.");
+        case "GOOGLE_STORAGE_FAILED":
+          return t("\u65E0\u6CD5\u8BFB\u5199\u672C\u5730\u767B\u5F55\u8BB0\u5F55\uFF0C\u8BF7\u68C0\u67E5\u6570\u636E\u76EE\u5F55\u6743\u9650\u3002", "Check permissions for the Craft Flow data directory.");
+        case "GOOGLE_ACCOUNT_CHANGED":
+          return t("\u53E6\u4E00\u4E2A\u7A97\u53E3\u5DF2\u66F4\u6539\u8D26\u53F7\uFF0C\u8BF7\u91CD\u8BD5\u3002", "Your account changed in another window. Try again.");
+        default:
+          return t("\u672A\u80FD\u8FDE\u63A5\u6216\u9A8C\u8BC1 Google \u8D26\u53F7\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002", "Unable to connect to Google or verify your account. Try again.");
+      }
+    }
+    function modal(close) {
+      const waiting = busy === "login";
+      return `<div class="cf-modal cf-account-modal" role="dialog" aria-modal="true" aria-labelledby="cf-account-title">
+      <div class="cf-modal-head">
+        <h3 id="cf-account-title" class="cf-modal-title">${t("Craft Flow \u4E2A\u4EBA\u8D44\u6599", "Craft Flow profile")}</h3>
+        <button class="cf-icon-btn" id="btn-close-modal" aria-label="${t("\u5173\u95ED", "Close")}">${close}</button>
+      </div>
+      ${waiting ? `<div class="cf-account-profile" role="status">${googleIcon}<div><strong>${t("\u5728\u6D4F\u89C8\u5668\u4E2D\u9009\u62E9 Google \u8D26\u53F7", "Choose an account in your browser")}</strong>
+        <p>${t("\u5B8C\u6210\u540E\u4F1A\u81EA\u52A8\u8FD4\u56DE\u767B\u5F55\u7ED3\u679C\u3002", "Craft Flow will update automatically.")}</p></div></div>` : account ? `<div class="cf-account-profile">${avatar()}<div><strong>${esc3(account.name || account.email)}</strong>
+          ${account.name ? `<p>${esc3(account.email)}</p>` : ""}</div></div>` : ""}
+      ${failure2 ? `<p class="cf-account-error" role="alert">${message()}</p>` : ""}
+      <p>${t("\u4E2A\u4EBA\u8D44\u6599\u53EA\u7528\u4E8E\u663E\u793A\u59D3\u540D\u548C\u90AE\u7BB1\u3002\u9879\u76EE\u548C\u751F\u6210\u8BBE\u7F6E\u4FDD\u5B58\u5728\u672C\u673A\u3002\u8981\u4F7F\u7528\u4F1A\u5458\u79EF\u5206\uFF0C\u8BF7\u5728\u9876\u680F\u70B9 Google Flow\u3002", "This profile displays your name and email. Projects and settings stay on this device. To use your credits, select Google Flow in the toolbar.")}</p>
+      <div class="cf-modal-foot">
+        ${waiting ? `<button class="cf-btn" id="btn-google-cancel">${t("\u53D6\u6D88\u767B\u5F55", "Cancel sign-in")}</button>` : `${account ? `<button class="cf-btn cf-btn-ghost" id="btn-google-logout" ${busy ? "disabled" : ""}>${t("\u9000\u51FA\u767B\u5F55", "Sign out")}</button>` : ""}
+          <button class="cf-btn" id="btn-google-login" ${busy ? "disabled" : ""}>${account ? t("\u5207\u6362\u8D26\u53F7", "Switch account") : t("\u91CD\u8BD5", "Try again")}</button>`}
+      </div></div>`;
+    }
+    function refreshButton() {
+      const el = document.getElementById("btn-google-account");
+      if (!el) return;
+      el.outerHTML = button();
+      bindHeader();
+    }
+    async function run(action) {
+      if (busy && action !== "cancel") return;
+      if (action === "status" && checking) return;
+      if (action === "status") checking = true;
+      const previous = account?.email;
+      const id = ++sequence;
+      if (action !== "status") {
+        busy = action;
+        failure2 = "";
+        refreshButton();
+        if (action !== "cancel") toggle(true);
+      }
+      try {
+        const result = await call(action);
+        if (id !== sequence || action === "cancel") return;
+        enabled = result.state !== "not_configured";
+        account = result.state === "signed_in" ? result.account : void 0;
+        if (action === "status") {
+          if (result.state === "expired") toast(t("Craft Flow \u4E2A\u4EBA\u8D44\u6599\u5DF2\u8FC7\u671F\uFF0C\u4E0D\u5F71\u54CD Google Flow \u767B\u5F55\u3002", "Your Craft Flow profile expired. Google Flow sign-in is unaffected."));
+        } else if (result.state === "not_configured") {
+          failure2 = result.state;
+        } else if (action === "login" && account || action === "logout" && result.state === "signed_out") {
+          toast(action === "logout" ? t("\u5DF2\u65AD\u5F00 Craft Flow \u4E2A\u4EBA\u8D44\u6599", "Craft Flow profile disconnected") : t("\u5DF2\u8FDE\u63A5 Craft Flow \u4E2A\u4EBA\u8D44\u6599", "Craft Flow profile connected"));
+        } else {
+          failure2 = "GOOGLE_REQUEST_FAILED";
+        }
+      } catch (err) {
+        if (id !== sequence) return;
+        if (action === "status") {
+          account = void 0;
+        } else if (action !== "cancel" && err.structuredContent?.errorCode !== "GOOGLE_CANCELLED") {
+          failure2 = err.structuredContent?.errorCode || "GOOGLE_REQUEST_FAILED";
+        }
+      } finally {
+        if (action === "status") checking = false;
+        if (id === sequence) {
+          busy = null;
+          if (action !== "status" || account?.email !== previous) refreshButton();
+          if (action !== "status") toggle(Boolean(failure2));
+        }
+      }
+    }
+    function bindHeader() {
+      document.getElementById("btn-google-account")?.addEventListener("click", () => {
+        if (account || busy) toggle(true);
+        else void run("login");
+      });
+    }
+    function bindModal() {
+      document.getElementById("btn-google-logout")?.addEventListener("click", () => void run("logout"));
+      document.getElementById("btn-google-login")?.addEventListener("click", () => void run("login"));
+      document.getElementById("btn-google-cancel")?.addEventListener("click", () => void run("cancel"));
+    }
+    function settings() {
+      if (!enabled) return "";
+      return `<div class="cf-flow-transfer"><span>${t("Craft Flow \u4E2A\u4EBA\u8D44\u6599\u53EF\u9009\u3002\u8981\u4F7F\u7528\u4F1A\u5458\u79EF\u5206\uFF0C\u8BF7\u5728\u9876\u680F\u70B9 Google Flow\u3002", "Your Craft Flow profile is optional. For membership credits, select Google Flow in the toolbar.")}</span>${button()}</div>`;
+    }
+    return {
+      settings,
+      modal,
+      bindHeader,
+      bindModal,
+      refresh: () => run("status"),
+      close: () => {
+        if (busy === "login") void run("cancel");
+        else failure2 = "";
+      }
+    };
+  }
+
+  // src/ui/flow-browser.ts
+  function flowBrowser(host, fail) {
+    let ticket;
+    let bound;
+    let timer;
+    let loginState = "idle";
+    let loginVersion = 0;
+    const active = () => Boolean(ticket);
+    const inView = (item) => ticket === item && host.visible() && item.projectId === host.project();
+    function stop() {
+      window.clearTimeout(timer);
+      const item = ticket;
+      ticket = void 0;
+      if (item?.job) void host.call({ action: "browserStop", taskId: item.job.taskId, projectId: item.projectId }).catch(() => {
+      });
+    }
+    function reset() {
+      stop();
+      bound = void 0;
+      loginVersion++;
+      loginState = "idle";
+    }
+    async function askForLogin() {
+      if (loginState !== "idle" || ticket || !host.canAsk()) return;
+      const current = ++loginVersion;
+      loginState = "requesting";
+      try {
+        await host.ask(t(
+          "\u8BF7\u53EA\u5728 Antigravity \u5185\u7F6E\u6D4F\u89C8\u5668\u6253\u5F00 https://flow.google.com/ \u8BA9\u6211\u767B\u5F55\uFF0C\u6253\u5F00\u5C31\u505C\u3002\u4E0D\u8981\u751F\u6210\u6216\u8BFB\u53D6\u767B\u5F55\u8D44\u6599\u3002",
+          "Open https://flow.google.com/ in the Antigravity built-in browser for me to sign in, then stop. Do not generate or read sign-in data."
+        ));
+        if (current === loginVersion) loginState = "requested";
+      } catch {
+        if (current === loginVersion) loginState = "unknown";
+      }
+      if (current === loginVersion && host.visible() && !ticket) fail("");
+    }
+    function report(item, message) {
+      if (ticket !== item) return;
+      stop();
+      fail(message);
+    }
+    function resume() {
+      window.clearTimeout(timer);
+      const item = ticket;
+      if (!item?.job || item.sending || !inView(item)) return;
+      timer = window.setTimeout(() => void poll(item), 2e3);
+    }
+    async function poll(item) {
+      if (!item.job || !inView(item) || item.sending) return;
+      const previous = item.job;
+      try {
+        const job = await host.call({ action: "browserStatus", taskId: previous.taskId, projectId: item.projectId });
+        if (!inView(item) || item.job !== previous || item.sending) return;
+        item.job = job;
+        if (job.phase === "blocked") {
+          report(item, t("\u6D4F\u89C8\u5668\u672A\u80FD\u5B8C\u6210\u64CD\u4F5C\u3002\u8BF7\u5728\u5BF9\u8BDD\u4E2D\u67E5\u770B\u539F\u56E0\uFF0C\u5148\u68C0\u67E5\u5B98\u7F51\u9879\u76EE\uFF0C\u4E0D\u8981\u91CD\u590D\u63D0\u4EA4\u3002", "The browser stopped. Check the conversation and your Flow project before trying anything else."));
+          return;
+        }
+        if (job.phase === "quoted") {
+          bound = { title: job.title, url: job.projectUrl };
+        }
+        if (job.phase === "downloaded") {
+          ticket = void 0;
+          await host.complete({ action: "browserReceive", mode: item.mode, taskId: job.taskId, projectId: item.projectId });
+          return;
+        }
+        if (previous.phase !== job.phase) host.redraw();
+        resume();
+      } catch (e) {
+        if (item.job === previous && !item.sending) {
+          const safe = ["checking", "reading", "quoted"].includes(previous.phase);
+          report(item, safe ? t("\u67E5\u4EF7\u5DF2\u4E2D\u65AD\u6216\u62A5\u4EF7\u5DF2\u8FC7\u671F\u3002\u5C1A\u672A\u63D0\u4EA4\u751F\u6210\uFF0C\u53EF\u91CD\u65B0\u67E5\u4EF7\u3002", "Price check stopped or expired. No generation submitted. Check credits again.") : e.message);
+        }
+      }
+    }
+    async function run(mode, draft, confirm) {
+      if (!host.canAsk() || !draft.trim() || (confirm ? ticket?.job?.phase !== "quoted" || ticket.sending : !!ticket)) return;
+      const item = confirm ? ticket : { mode, projectId: host.project(), prompt: draft.trim(), sending: true };
+      ticket = item;
+      item.sending = true;
+      window.clearTimeout(timer);
+      fail("");
+      const prior = item.job;
+      let sent = false;
+      try {
+        if (item.projectId !== host.project() || item.mode !== mode || item.prompt !== draft.trim()) {
+          throw new Error(t("\u5185\u5BB9\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u67E5\u4EF7\u3002", "Your draft changed. Check the price again."));
+        }
+        const job = await host.call({
+          action: confirm ? "browserConfirm" : "browserStart",
+          projectId: item.projectId,
+          mode,
+          prompt: item.prompt,
+          projectUrl: bound?.url,
+          taskId: prior?.taskId,
+          quoteId: prior?.quoteId,
+          credits: prior?.credits
+        });
+        if (!inView(item)) {
+          void host.call({ action: "browserStop", taskId: job.taskId, projectId: item.projectId }).catch(() => {
+          });
+          if (ticket === item) ticket = void 0;
+          return;
+        }
+        item.job = job;
+        const request = confirm ? t(
+          "\u5DF2\u786E\u8BA4\u4E00\u6B21\u751F\u6210\u3002\u8BF7\u590D\u6838\u5B98\u7F51\u9879\u76EE\u548C\u5355\u4EFD\u4EF7\u683C\uFF0C\u4E00\u81F4\u624D\u63D0\u4EA4\u4E00\u6B21\uFF0C\u53D6\u56DE\u539F\u4EF6\u3002\u4E0D\u8981\u91CD\u8BD5\u3002",
+          "I confirmed one output. Recheck the project and price, submit once only if unchanged, and retrieve the original. Never retry."
+        ) : t(
+          "\u8BF7\u5728\u5185\u7F6E\u6D4F\u89C8\u5668\u6838\u5BF9 Google Flow \u7684\u5355\u4EFD\u79EF\u5206\uFF0C\u7B49\u6211\u786E\u8BA4\u3002\u4E0D\u8981\u751F\u6210\u3002",
+          "Check the single-output cost on Google Flow in the built-in browser. Wait for my confirmation. Do not generate."
+        );
+        sent = true;
+        await host.ask("Craft Flow \xB7 " + request + "\nflow_browser_task \xB7 inspect \xB7 " + job.taskId);
+        if (ticket !== item) return;
+        item.sending = false;
+        if (inView(item)) host.redraw();
+        resume();
+      } catch (e) {
+        report(item, sent ? t("\u672A\u786E\u8BA4\u52A9\u624B\u5DF2\u6536\u5230\u8BF7\u6C42\u3002\u8BF7\u5148\u67E5\u770B\u5BF9\u8BDD\u548C Flow \u9879\u76EE\uFF0C\u63D2\u4EF6\u4E0D\u4F1A\u91CD\u53D1\u3002", "Message delivery was not confirmed. Check the conversation and Flow. No automatic retry.") : e.message);
+      }
+    }
+    function controls() {
+      const job = ticket?.job;
+      const message = ticket?.sending ? t("\u6B63\u5728\u8054\u7CFB\u52A9\u624B\u2026", "Contacting assistant\u2026") : job?.phase === "checking" ? t("\u7B49\u5F85\u5BF9\u8BDD\u52A9\u624B\u63A5\u6536\u67E5\u4EF7\u8BF7\u6C42\u3002\u5C1A\u672A\u63D0\u4EA4\u751F\u6210\u3002", "Waiting for the assistant to pick up the price check. Nothing submitted.") : job?.phase === "reading" ? t("\u6B63\u5728\u67E5\u4EF7\u3002\u9996\u6B21\u4F7F\u7528\u8BF7\u5728\u5185\u7F6E\u6D4F\u89C8\u5668\u767B\u5F55\u5E76\u9009\u9879\u76EE\u3002", "Checking the price. On first use, sign in and select a project in the built-in browser.") : job?.phase === "approved" ? t("\u5DF2\u786E\u8BA4\uFF0C\u7B49\u5F85\u52A9\u624B\u590D\u6838\u79EF\u5206\u2026", "Confirmed. Waiting for the final price check\u2026") : job?.phase === "claimed" ? t("\u5DF2\u4EA4\u7ED9\u52A9\u624B\uFF0C\u8BF7\u7559\u610F\u4E0B\u8F7D\u786E\u8BA4\u3002\u4E0D\u8981\u91CD\u590D\u63D0\u4EA4\u3002", "Handed to the assistant. Watch for download approval. Do not submit again.") : bound ? t("\u52A9\u624B\u4F1A\u6838\u5BF9\u8FD9\u4E2A\u9879\u76EE\u7684\u5355\u4EFD\u79EF\u5206\uFF0C\u7B49\u4F60\u786E\u8BA4\u540E\u518D\u751F\u6210\u3002", "The assistant checks the price for one output and waits for confirmation.") : t("\u52A9\u624B\u4F1A\u5728\u5185\u7F6E\u6D4F\u89C8\u5668\u67E5\u4EF7\u3002\u786E\u8BA4\u524D\u4E0D\u4F1A\u751F\u6210\u3002", "The assistant checks the price in the built-in browser and waits for confirmation.");
+      const quoted = !ticket?.sending && job?.phase === "quoted";
+      return `<div class="cf-flow-price" aria-live="polite">
+      ${quoted ? `<strong>${job.credits} ${t("\u79EF\u5206", "credits")}</strong><span>${host.escape(job.details || "")} \xB7 \xD71</span>` : `<span>${message}</span>`}
+      ${ticket ? `<button class="cf-chip" data-browser-stop>${quoted ? t("\u4FEE\u6539", "Edit") : t("\u505C\u6B62\u7B49\u5F85", "Stop waiting")}</button>` : ""}
+      ${!ticket || quoted ? `<button class="cf-btn cf-btn-primary" data-browser-run>${quoted ? t("\u786E\u8BA4\u751F\u6210", "Confirm generation") : t("\u67E5\u770B\u6240\u9700\u79EF\u5206", "Check credits")}</button>` : ""}
+      ${quoted ? `<p>${t("\u786E\u8BA4\u540E\uFF0C\u63D0\u793A\u8BCD\u5C06\u4EA4\u7ED9\u5BF9\u8BDD\u52A9\u624B\u3002\u5141\u8BB8\u4E0B\u8F7D\u540E\uFF0C\u63D2\u4EF6\u4F1A\u5C1D\u8BD5\u4ECE\u300C\u4E0B\u8F7D\u300D\u6587\u4EF6\u5939\u5BFC\u5165\u672C\u6B21\u539F\u56FE\u6216 MP4\u3002", "Confirmation shares your prompt with the assistant. Once you allow the download, Craft Flow will try to import this original from Downloads.")}</p>` : ""}
+    </div>`;
+    }
+    function header() {
+      if (bound) return `<strong>${host.escape(bound.title)}</strong>
+      ${ticket ? "" : `<button class="cf-chip" data-browser-unbind>${t("\u5207\u6362\u9879\u76EE", "Change project")}</button>`}`;
+      const help = loginState === "unknown" ? t("\u672A\u786E\u8BA4\u52A9\u624B\u6536\u5230\u6D88\u606F\uFF0C\u53EF\u7528\u4E0B\u65B9\u7F51\u5740\u624B\u52A8\u6253\u5F00\u3002", "Message not confirmed. Open the address below manually.") : loginState === "requested" ? t("\u5DF2\u8BF7\u6C42\u52A9\u624B\u6253\u5F00\u5B98\u7F51\u3002\u65E0\u9700\u7B49\u5F85\u56DE\u590D\uFF0C\u767B\u5F55\u540E\u5373\u53EF\u67E5\u4EF7\u3002", "Requested the Flow page. Check credits as soon as you sign in.") : t("\u70B9\u51FB\u4FA7\u680F\u300C\uFF0B\u300D\uFF0C\u5728\u65B0\u6807\u7B7E\u9875\u8F93\u5165\u4E0B\u65B9\u7F51\u5740\u3002\u767B\u5F55\u540E\u56DE\u5230\u8FD9\u91CC\u3002", "Choose + in the side panel, open this address and sign in, then return here.");
+      return `<strong class="cf-flow-membership">${googleIcon} Google Flow \xB7 ${t("\u4F1A\u5458\u79EF\u5206", "Personal credits")}</strong>
+      ${ticket ? "" : `<p>${t("\u5DF2\u5728\u5185\u7F6E\u6D4F\u89C8\u5668\u767B\u5F55\uFF1F\u76F4\u63A5\u8F93\u5165\u63D0\u793A\u8BCD\u67E5\u4EF7\u3002", "Already signed in through the built-in browser? Enter a prompt to check credits.")}</p>
+      <details class="cf-flow-signin" ${loginState !== "idle" ? "open" : ""}>
+        <summary>${t("\u9996\u6B21\u767B\u5F55 Google Flow", "Sign in to Google Flow")}</summary>
+        <p role="status">${help}</p>
+        <div class="cf-flow-row"><input readonly aria-label="Google Flow URL" data-browser-url value="https://flow.google.com/" />
+        <button type="button" class="cf-chip" data-copy-login>${t("\u590D\u5236\u7F51\u5740", "Copy URL")}</button></div>
+        ${loginState === "idle" ? `<button type="button" class="cf-chip" data-browser-login>${t("\u8BA9\u52A9\u624B\u6253\u5F00\u5185\u7F6E\u767B\u5F55\u9875", "Ask the assistant to open Flow here")}</button>` : ""}
+      </details>`}`;
+    }
+    function bind(mode, field) {
+      const copy = document.querySelector("[data-copy-login]");
+      if (copy) copy.onclick = async () => {
+        const url2 = document.querySelector("[data-browser-url]");
+        let ok = false;
+        try {
+          await navigator.clipboard.writeText(url2.value);
+          ok = true;
+        } catch {
+          url2.focus();
+          url2.select();
+          try {
+            ok = document.execCommand("copy");
+          } catch {
+          }
+        }
+        copy.textContent = ok ? t("\u5DF2\u590D\u5236", "Copied") : t("\u8BF7\u624B\u52A8\u590D\u5236", "Copy manually");
+      };
+      const login = document.querySelector("[data-browser-login]");
+      if (login) login.onclick = () => {
+        login.disabled = true;
+        void askForLogin();
+      };
+      const change = document.querySelector("[data-browser-unbind]");
+      if (change) change.onclick = () => {
+        reset();
+        host.redraw();
+      };
+      const cancel = document.querySelector("[data-browser-stop]");
+      if (cancel) cancel.onclick = () => {
+        const mayHaveSubmitted = ["approved", "claimed"].includes(ticket?.job?.phase || "");
+        stop();
+        if (mayHaveSubmitted) fail(t("\u5DF2\u505C\u6B62\u7B49\u5F85\u3002\u5B98\u7F51\u5DF2\u63D0\u4EA4\u7684\u4EFB\u52A1\u4E0D\u4F1A\u64A4\u9500\uFF0C\u8BF7\u5148\u67E5\u770B\u539F\u9879\u76EE\u3002", "Stopped waiting. This does not cancel a submission on Flow. Check the project."));
+        else host.redraw();
+      };
+      const button = document.querySelector("[data-browser-run]");
+      if (button) {
+        const refresh = () => {
+          button.disabled = !field.value.trim();
+        };
+        refresh();
+        field.addEventListener("input", refresh);
+        button.onclick = () => void run(mode, field.value, !!ticket);
+      }
+      resume();
+    }
+    return { active, header, controls, bind, reset, resume };
+  }
+
+  // src/ui/flow-accounts.ts
+  function readFlowAccounts(data) {
+    if (!Array.isArray(data?.accounts) || data.accounts.some((row) => typeof row?.accountId !== "string" || !row.accountId || typeof row.email !== "string" || !row.email || typeof row.current !== "boolean" || typeof row.available !== "boolean" || typeof row.remembered !== "boolean" || row.title !== void 0 && typeof row.title !== "string") || data.accounts.filter((row) => row.current).length > 1 || new Set(data.accounts.map((row) => row.accountId)).size !== data.accounts.length) {
+      throw new Error(t("\u65E0\u6CD5\u6838\u5BF9\u8D26\u53F7\u5217\u8868\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", "Could not verify the accounts. Refresh the list and try again."));
+    }
+    return { accounts: data.accounts, incomplete: data.incomplete };
+  }
+  function balance(value) {
+    if (value === void 0 || !Number.isSafeInteger(value) || value < 0)
+      return t("\u672A\u663E\u793A\u4F59\u989D", "Balance unavailable");
+    return value.toLocaleString("en-US") + t(" \u79EF\u5206", " credits");
+  }
+  function accountButton(disabled) {
+    return `<button type="button" class="cf-chip" data-flow-accounts ${disabled}>${t("\u5207\u6362\u8D26\u53F7", "Switch account")}</button>`;
+  }
+  function currentAccount(esc3, account, disabled) {
+    return `<div class="cf-flow-owner">
+    <div>
+      <b data-flow-account-current>${disabled ? t("\u6B63\u5728\u6838\u5BF9\u8D26\u53F7\u2026", "Checking account\u2026") : account?.email ? esc3(account.email) : t("\u672A\u6838\u5B9E\u8D26\u53F7", "Account not verified")}</b>
+      ${disabled ? "" : `<span data-flow-account-credits>${account?.email ? balance(account.credits) : t("\u8BF7\u68C0\u67E5\u8FDE\u63A5", "Check connection")}</span>`}
+    </div>
+    ${accountButton(disabled)}
+  </div>`;
+  }
+  function accountMenu(esc3, sheet, pending) {
+    const { accounts, incomplete, forget } = sheet;
+    if (forget) return `<div class="cf-flow-switch">
+    <strong>${t("\u5FD8\u8BB0\u6B64\u8D26\u53F7\u7684\u9879\u76EE\uFF1F", "Forget this account\u2019s project?")}</strong>
+    <b>${esc3(forget.email)}</b>
+    <p>${t("\u4EC5\u6E05\u9664\u672C\u673A\u8BB0\u4F4F\u7684\u9879\u76EE\uFF0C\u4E0D\u4F1A\u9000\u51FA Google \u6216\u5220\u9664\u5B98\u7F51\u4F5C\u54C1\u3002", "Only the project saved on this device will be forgotten. You stay signed in to Google and your work stays in Flow.")}</p>
+    <div class="cf-flow-row">
+      <button type="button" class="cf-btn" data-flow-forget-cancel ${pending ? "disabled" : ""}>${t("\u4FDD\u7559", "Keep")}</button>
+      <button type="button" class="cf-btn cf-btn-ghost" data-flow-forget-confirm ${pending ? "disabled" : ""}>${pending ? t("\u6B63\u5728\u5FD8\u8BB0\u2026", "Removing\u2026") : t("\u786E\u8BA4\u5FD8\u8BB0", "Confirm removal")}</button>
+    </div>
+  </div>`;
+    const rows = accounts.map((row) => {
+      const id = esc3(row.accountId);
+      const action = row.current ? t("\u5F53\u524D", "Current") : row.available ? t("\u5207\u6362", "Switch") : t("\u5728 Chrome \u6253\u5F00", "Open in Chrome");
+      return `<div class="cf-flow-account-row">
+      <button type="button" data-flow-account="${id}" aria-current="${row.current}" ${row.current || pending ? "disabled" : ""}>
+        <span class="cf-flow-account-details">
+          <b>${esc3(row.email)}</b>
+          ${row.available ? `<span data-flow-balance>${balance(row.credits)}</span>` : ""}
+          ${row.title ? `<span class="cf-flow-account-project">${esc3(row.title)}</span>` : ""}
+        </span>
+        <span class="cf-flow-account-choice">${action}</span>
+      </button>
+      ${!row.current && row.remembered ? `<button type="button" class="cf-chip" data-flow-forget-account="${id}" aria-label="${t("\u5FD8\u8BB0", "Forget")} ${esc3(row.email)}" ${pending ? "disabled" : ""}>${t("\u5FD8\u8BB0", "Forget")}</button>` : ""}
+    </div>`;
+    }).join("");
+    return `<div class="cf-flow-switch">
+    <div class="cf-flow-row">
+      <strong>${t("\u5207\u6362\u8D26\u53F7", "Switch account")}</strong>
+      <button type="button" class="cf-chip" data-flow-accounts-refresh ${pending ? "disabled" : ""}>${t("\u5237\u65B0\u5217\u8868", "Refresh list")}</button>
+    </div>
+    ${pending ? `<p role="status">${t("\u6B63\u5728\u6838\u5BF9 Chrome \u4E2D\u7684 Flow \u8D26\u53F7\u548C\u79EF\u5206\u2026", "Checking Flow accounts and credits in Chrome\u2026")}</p>` : rows ? `<div class="cf-flow-account-list">${rows}</div>` : `<p>${t("\u8FD8\u6CA1\u6709\u53EF\u5207\u6362\u7684\u8D26\u53F7\u3002\u8BF7\u6DFB\u52A0\u8D26\u53F7\uFF0C\u6216\u5728 Chrome \u4E2D\u6253\u5F00 Flow \u9879\u76EE\u518D\u5237\u65B0\u3002", "No accounts to switch to yet. Add one, or open a Flow project in Chrome and refresh.")}</p>`}
+    ${incomplete ? `<p role="status">${t("\u90E8\u5206\u8D26\u53F7\u672A\u80FD\u6838\u5B9E\u3002\u8BF7\u5728\u5BF9\u5E94 Chrome \u7A97\u53E3\u9009\u4E2D Flow \u9879\u76EE\u6807\u7B7E\u9875\uFF0C\u518D\u5237\u65B0\u5217\u8868\u3002", "Some accounts could not be verified. Select the Flow project tab in its Chrome window, then refresh the list.")}</p>` : ""}
+    <div class="cf-flow-row">
+      <button type="button" class="cf-btn cf-btn-ghost" data-flow-accounts-close>${t("\u8FD4\u56DE\u521B\u4F5C", "Back to creation")}</button>
+      <button type="button" class="cf-btn cf-btn-primary" data-flow-add-account ${pending ? "disabled" : ""}>${t("\u6DFB\u52A0\u8D26\u53F7", "Add account")}</button>
+    </div>
+  </div>`;
+  }
+
+  // src/ui/flow-studio.ts
+  function flowStudioPanel(host) {
+    let mode = "image";
+    const drafts = { image: "", video: "" };
+    let draftOwner;
+    let accounts;
+    let windows = false;
+    let connection = { connected: false };
+    const selection = { image: "", video: "" };
+    function selectedItem() {
+      const items = connection.library?.[mode];
+      return items?.find((item) => item.title === selection[mode]) || items?.[0];
+    }
+    function updateConnection(result, switching = false) {
+      if (result.desktop) windows = result.desktop === "windows";
+      if (result.linkId !== connection.linkId) selection.image = selection.video = "";
+      if (result.connected && result.direct) {
+        const owner = !result.accountRequired ? result.account?.email : void 0;
+        if (owner && draftOwner && owner !== draftOwner || switching && (!owner || owner !== draftOwner)) {
+          drafts.image = drafts.video = "";
+        }
+        if (owner) draftOwner = owner;
+      }
+      connection = result.accountRequired ? { ...result, account: void 0 } : result;
+    }
+    let quote = null;
+    let pending = "";
+    let failure2 = "";
+    let recovering = false;
+    let review;
+    let reviewIndex;
+    let openedOriginal = false;
+    let confirmEnd = false;
+    let tracking;
+    let checking;
+    let version2 = 0;
+    let expiration;
+    let autoDownload = false;
+    let preferBuiltIn = false;
+    let draftProject;
+    const browser = flowBrowser(host, showFailure);
+    let setup = null;
+    function clearLogin(cancel = false) {
+      if (!setup) return;
+      setup.cancelled = cancel;
+      const { timer, taskId } = setup;
+      const stop = setup.cancelled;
+      setup = null;
+      window.clearTimeout(timer);
+      if (stop && taskId) void host.call({ action: "macStop", taskId }).catch(() => {
+      });
+    }
+    function close() {
+      ++version2;
+      accounts = void 0;
+      pauseTracking();
+      clearReview();
+      clearLogin();
+      forgetQuote();
+      pending = "";
+    }
+    function stopLogin() {
+      if (setup?.switching || connection.paused?.switching) {
+        const id = setup?.taskId || connection.paused?.taskId;
+        clearLogin();
+        const inFlight = checking;
+        const cancel = async () => {
+          const stop = id ? host.call({ action: "macStop", taskId: id }).catch(() => {
+          }) : void 0;
+          const latest = await inFlight?.catch(() => {
+          });
+          await stop;
+          const taskId = latest?.taskId || latest?.paused?.taskId;
+          if (taskId && taskId !== id) await host.call({ action: "macStop", taskId });
+        };
+        const barrier = cancel();
+        checking = barrier;
+        void barrier.catch(() => {
+        }).finally(() => {
+          if (checking === barrier) checking = void 0;
+        });
+        void request("status");
+        return;
+      }
+      ++version2;
+      if (setup) clearLogin(true);
+      else if (connection.paused) void host.call({ action: "macStop", taskId: connection.paused.taskId }).catch(() => {
+      });
+      delete connection.paused;
+      failure2 = "";
+      if (host.visible()) host.redraw();
+    }
+    async function openMac(action, selected) {
+      if (windows && action === "macPermission") return;
+      if (pending || setup || browser.active() || recovering || tracking || draftProject !== host.project()) return;
+      const nonce = ++version2;
+      forgetQuote();
+      failure2 = "";
+      const fromPause = action === "macContinue" || action === "macSelect";
+      const switching = action === "macSwitch" || action === "macAddAccount" || fromPause && !!connection.paused?.switching;
+      const savedAccount = action === "macSwitch" || switching && !!connection.paused?.remembered;
+      accounts = void 0;
+      const state2 = {
+        action,
+        stage: fromPause || action === "macUseWindow" ? "resuming" : "opening",
+        checks: 0,
+        switching,
+        savedAccount,
+        taskId: fromPause ? connection.paused?.taskId : void 0
+      };
+      setup = state2;
+      const current = () => nonce === version2 && setup === state2 && host.visible() && draftProject === host.project();
+      let reading = false;
+      const tick = async () => {
+        if (!current()) {
+          if (setup === state2) clearLogin();
+          return;
+        }
+        const permission = action === "macPermission";
+        const { choice, taskId } = state2;
+        const step = state2.checks++ === 0 ? action : permission ? "status" : choice || "macPoll";
+        reading = true;
+        try {
+          const initialSwitch = step === "macSwitch" || step === "macAddAccount";
+          const operation = host.call({
+            action: step,
+            ...taskId ? { taskId } : {},
+            ...initialSwitch ? { linkId: connection.linkId, projectId: draftProject, ...selected ? { accountId: selected.accountId } : {} } : {}
+          });
+          if (switching) checking = operation;
+          const result = await operation.finally(() => {
+            if (checking === operation) checking = void 0;
+          });
+          if (!current()) {
+            if (setup === state2) clearLogin();
+            const returnedId = result.taskId || result.paused?.taskId;
+            if (state2.cancelled && returnedId && returnedId !== state2.taskId) void host.call({ action: "macStop", taskId: returnedId }).catch(() => {
+            });
+            return;
+          }
+          if (result.paused && !permission) {
+            setup = null;
+            failure2 = "";
+            connection = { connected: false, mac: "ready", remembered: connection.remembered, paused: { ...result.paused, ...switching ? { switching: true } : {} } };
+            host.redraw();
+            return;
+          }
+          if (result.connected || permission && step === "status" && result.mac !== "permission") {
+            setup = null;
+            failure2 = "";
+            updateConnection(result, switching);
+            autoDownload = false;
+            host.redraw();
+            return;
+          }
+          if (permission && state2.checks >= 50) {
+            setup = null;
+            showFailure(t("\u5C1A\u672A\u68C0\u6D4B\u5230\u6743\u9650\u3002\u5F00\u542F\u540E\u8BF7\u70B9\u300C\u91CD\u65B0\u68C0\u67E5\u300D\u3002", "Permission is still off. Once enabled, click Check again."));
+            return;
+          }
+          if (!permission && !result.taskId) throw new Error(t("\u672A\u80FD\u6253\u5F00\u9879\u76EE\uFF0C\u8BF7\u68C0\u67E5 Chrome\u3002", "Check the project in Chrome."));
+          const stage = permission ? "permission" : result.stage;
+          const changed = !!taskId && taskId !== result.taskId;
+          const stale = step === "macPoll" && state2.choice === "macCreate" && (changed || stage !== "ready");
+          if (choice || stale) state2.choice = void 0;
+          if (step === "macUseWindow") state2.switchFailed = false;
+          state2.taskId = result.taskId;
+          const delayed = step === "macShow" ? state2.delayed : !!result.delayed;
+          const welcome = step === "macShow" ? state2.welcome : !!result.welcome;
+          if (choice || changed || stage !== state2.stage || delayed !== state2.delayed || welcome !== state2.welcome) {
+            failure2 = stale || changed && step === "macPoll" && stage === "ready" ? t("Flow \u9875\u9762\u5DF2\u66F4\u6362\uFF0C\u8BF7\u91CD\u65B0\u6838\u5BF9\u8D26\u53F7\u540E\u786E\u8BA4\u3002", "The Flow page changed. Check the account again before confirming.") : step === "macShow" && result.shown === false ? t("\u8BF7\u624B\u52A8\u5207\u5230\u539F\u6765\u7684 Chrome \u7A97\u53E3\uFF0C\u63D2\u4EF6\u4F1A\u7EE7\u7EED\u7B49\u5F85\u3002", "Switch to the original Chrome window. Craft Flow will keep waiting.") : "";
+            state2.stage = stage;
+            state2.delayed = delayed;
+            state2.welcome = welcome;
+            host.redraw();
+          }
+        } catch (err) {
+          if (!current()) return;
+          if (step === "macUseWindow" && taskId) {
+            state2.choice = void 0;
+            state2.switchFailed = true;
+            host.redraw();
+            return;
+          }
+          if (step === "macShow") {
+            state2.choice = void 0;
+            showFailure(t("\u8BF7\u624B\u52A8\u5207\u5230\u539F\u6765\u7684 Chrome \u7A97\u53E3\uFF0C\u63D2\u4EF6\u4F1A\u7EE7\u7EED\u7B49\u5F85\u3002", "Switch to the original Chrome window. Craft Flow will keep waiting."));
+            return;
+          }
+          clearLogin();
+          const message = step === "macUseWindow" ? t("\u8BF7\u5728\u8981\u4F7F\u7528\u7684 Chrome \u7A97\u53E3\u6253\u5F00 flow.google.com\uFF0C\u5C06\u9996\u9875\u653E\u5728\u6700\u524D\u9762\uFF0C\u518D\u70B9\u300C\u4F7F\u7528\u5F53\u524D Flow \u7A97\u53E3\u300D\u3002", "Open flow.google.com in your preferred Chrome window and bring the home page to the front. Then choose Use current Flow window again.") : step === "macSelect" ? t("\u8BF7\u628A\u8981\u8FDE\u63A5\u7684\u9879\u76EE\u7D20\u6750\u5E93\u653E\u5728 Chrome \u6700\u524D\u9762\uFF0C\u518D\u70B9\u300C\u8FDE\u63A5\u5F53\u524D\u9879\u76EE\u300D\u3002", "Bring the project library to the front in Chrome, then choose Connect current project.") : step === "macCreate" ? t("\u8FD8\u6CA1\u6536\u5230\u9879\u76EE\u521B\u5EFA\u7ED3\u679C\u3002\u8BF7\u5148\u68C0\u67E5\u539F\u7A97\u53E3\uFF0C\u907F\u514D\u91CD\u590D\u65B0\u5EFA\u3002", "Project creation is unconfirmed. Check the original window before creating anything else.") : err.message || t("\u8BF7\u6253\u5F00 Chrome \u540E\u518D\u8BD5\u3002", "Open Chrome and try again.");
+          if (!permission) {
+            const next = version2 + 1;
+            await request("status");
+            if (version2 !== next || !host.visible() || connection.connected && !switching || recovering) return;
+          }
+          showFailure(message);
+        } finally {
+          reading = false;
+          if (current()) state2.timer = window.setTimeout(tick, state2.choice ? 0 : state2.stage === "ready" ? 3e3 : permission ? 1800 : 1150);
+        }
+      };
+      state2.invoke = (choice) => {
+        if (!current() || !state2.taskId || state2.choice) return;
+        if (state2.savedAccount && (choice === "macCreate" || choice === "macUseWindow")) return;
+        if (choice === "macCreate" && (state2.stage !== "ready" || state2.switchFailed)) return;
+        state2.choice = choice;
+        failure2 = "";
+        window.clearTimeout(state2.timer);
+        host.redraw();
+        if (!reading) void tick();
+      };
+      host.redraw();
+      await tick();
+    }
+    function windowsPermissionHelp() {
+      return t("\u8BF7\u4EE5\u666E\u901A\u7528\u6237\u8EAB\u4EFD\u6253\u5F00 Chrome \u548C Antigravity\uFF0C\u4E0D\u8981\u9009\u62E9\u300C\u4EE5\u7BA1\u7406\u5458\u8EAB\u4EFD\u8FD0\u884C\u300D\u3002\u7136\u540E\u91CD\u65B0\u68C0\u67E5\u8FDE\u63A5\u3002", "Open Chrome and Antigravity normally, without choosing Run as administrator. Then check the connection again.");
+    }
+    function loginCard(disabled) {
+      const remembered = connection.remembered;
+      const permission = connection.mac === "permission";
+      const permissionHelp = t("\u5982\u679C\u5217\u8868\u91CC\u6CA1\u6709 Antigravity\uFF0C\u70B9\u300C+\u300D\uFF0C\u4ECE\u300C\u5E94\u7528\u7A0B\u5E8F\u300D\u4E2D\u6DFB\u52A0 Antigravity\u3002", "If Antigravity is missing, use + to add it from Applications.");
+      const busy = pending || setup?.choice ? "disabled" : "";
+      const selectProject = `<button type="button" class="cf-chip" data-select-login ${busy}>${t("\u8FDE\u63A5\u5F53\u524D\u9879\u76EE", "Connect current project")}</button>`;
+      const forget = remembered ? `<button type="button" class="cf-chip" data-studio="macForget" ${disabled}>${t("\u5FD8\u8BB0\u4E0A\u6B21\u9879\u76EE", "Forget last project")}</button>` : "";
+      if (setup) {
+        const creating = setup.stage === "creating";
+        const welcome = setup.welcome;
+        const ready = setup.stage === "ready";
+        const choosing = ready || setup.stage === "waiting";
+        const canSwitch = choosing && (!remembered || setup.switching) && !setup.savedAccount && !connection.paused?.remembered && !connection.paused?.created && setup.action !== "macResume";
+        const message = setup.action === "macPermission" ? t("\u6B63\u5728\u7B49\u5F85\u6388\u6743\uFF0C\u5B8C\u6210\u540E\u4F1A\u81EA\u52A8\u68C0\u67E5\u3002", "Waiting for permission. The panel checks automatically. ") + permissionHelp : setup.choice === "macUseWindow" ? t("\u6B63\u5728\u68C0\u67E5\u5F53\u524D Flow \u7A97\u53E3\u2026", "Checking the current Flow window\u2026") : setup.switchFailed ? t("\u6CA1\u6709\u5207\u6362\u7A97\u53E3\u3002\u8BF7\u628A\u8981\u4F7F\u7528\u7684 Flow \u9996\u9875\u653E\u5728 Chrome \u6700\u524D\u9762\uFF0C\u518D\u70B9\u300C\u4F7F\u7528\u5F53\u524D Flow \u7A97\u53E3\u300D\u3002", "The window did not change. Bring the desired Flow home page to the front of Chrome, then choose Use current Flow window again.") : welcome ? (creating ? t("\u5DF2\u8BF7\u6C42\u65B0\u5EFA\u9879\u76EE\uFF0C\u4E0D\u4F1A\u91CD\u590D\u65B0\u5EFA\u3002", "Project creation was requested and won\u2019t be repeated. ") : "") + t("\u8BF7\u5728 Chrome \u4E2D\u4EB2\u81EA\u67E5\u770B\u5E76\u5B8C\u6210 Flow \u7684\u300C\u5F00\u59CB\u4F7F\u7528\u300D\u6216\u5176\u4ED6\u5B98\u7F51\u5F15\u5BFC\u3002\u63D2\u4EF6\u4E0D\u4F1A\u4EE3\u4F60\u540C\u610F\u6761\u6B3E\uFF0C\u5B8C\u6210\u540E\u8FD9\u91CC\u4F1A\u81EA\u52A8\u66F4\u65B0\u3002", "Review and complete Flow\u2019s Get started or other welcome prompts in Chrome. Craft Flow won\u2019t accept terms for you. This panel will update automatically.") : ready && setup.savedAccount ? t("\u8BF7\u5728 Chrome \u4E2D\u6838\u5BF9 Flow \u8D26\u53F7\uFF0C\u6253\u5F00\u6240\u9009\u8D26\u53F7\u7684\u539F\u9879\u76EE\uFF0C\u518D\u70B9\u300C\u8FDE\u63A5\u5F53\u524D\u9879\u76EE\u300D\u3002", "Check your Flow account in Chrome, open its saved project and choose Connect current project.") : ready && setup.switching ? t("\u8BF7\u70B9\u51FB Flow \u5934\u50CF\uFF0C\u786E\u8BA4\u5DF2\u9009\u62E9\u8981\u6DFB\u52A0\u7684\u8D26\u53F7\u3002\u5DF2\u6709\u9879\u76EE\u53EF\u76F4\u63A5\u6253\u5F00\u5E76\u8FDE\u63A5\uFF0C\u4E5F\u53EF\u65B0\u5EFA\u7A7A\u767D\u9879\u76EE\u3002", "Use the Flow avatar to check the account you want to add. Open and connect an existing project or create a blank one.") : ready ? t("\u8BF7\u5728 Chrome \u4E2D\u70B9\u51FB Flow \u5934\u50CF\uFF0C\u6838\u5BF9\u8D26\u53F7\u548C\u6743\u76CA\u3002\u786E\u8BA4\u540E\u4F1A\u7528\u5F53\u524D\u8D26\u53F7\u65B0\u5EFA\u4E00\u4E2A\u7A7A\u767D\u9879\u76EE\uFF0C\u4E0D\u6263\u79EF\u5206\u3002", "Click your Flow avatar in Chrome to check your account and benefits. Confirm to create one blank project with this account at no credit cost.") : creating && setup.delayed ? t("\u4ECD\u5728\u7B49\u5F85\u5B98\u7F51\u6253\u5F00\u9879\u76EE\u3002\u82E5\u9879\u76EE\u5DF2\u5728\u522B\u7684\u7A97\u53E3\u6253\u5F00\uFF0C\u628A\u7D20\u6750\u5E93\u653E\u5728 Chrome \u6700\u524D\u9762\uFF0C\u518D\u70B9\u300C\u8FDE\u63A5\u5F53\u524D\u9879\u76EE\u300D\u3002\u4E0D\u4F1A\u518D\u6B21\u65B0\u5EFA\u3002", "Waiting for Flow to open the project. If it opened in another window, bring its library to the front in Chrome and choose Connect current project. No second project will be created.") : creating ? t("\u6B63\u5728\u51C6\u5907\u7A7A\u767D\u9879\u76EE\uFF0C\u8BF7\u7A0D\u5019\u2026", "Preparing your blank project\u2026") : setup.stage === "opening" && setup.savedAccount ? t("\u6B63\u5728\u6838\u5BF9\u6240\u9009\u8D26\u53F7\u548C\u9879\u76EE\u2026", "Checking the selected account and project\u2026") : setup.stage === "opening" ? t("\u6B63\u5728\u6253\u5F00 Chrome\u2026", "Opening Chrome\u2026") : setup.stage === "resuming" ? t("\u6B63\u5728\u68C0\u67E5 Chrome \u7A97\u53E3\u2026", "Checking the Chrome window\u2026") : setup.savedAccount ? t("\u8BF7\u5728 Chrome \u4E2D\u786E\u8BA4\u5DF2\u7528\u6240\u9009\u8D26\u53F7\u767B\u5F55 Flow\uFF0C\u5E76\u4FDD\u6301\u539F\u9879\u76EE\u6807\u7B7E\u9875\u6253\u5F00\u3002", "Check that the selected account is signed in to Flow and keep the original project tab open in Chrome.") : setup.delayed ? t("\u4ECD\u5728\u7B49\u5F85\u767B\u5F55\u3002\u8BF7\u68C0\u67E5 Chrome \u4E2D\u662F\u5426\u8FD8\u6709 Google \u9A8C\u8BC1\u6216 Flow \u9996\u6B21\u4F7F\u7528\u63D0\u793A\u3002\u82E5\u5B98\u7F51\u63D0\u793A\u5F53\u524D\u8D26\u53F7\u65E0\u6CD5\u4F7F\u7528 Flow\uFF0C\u8BF7\u505C\u6B62\u7B49\u5F85\u3002", "Still waiting. Check Chrome for Google verification or Flow\u2019s welcome steps. If Flow says this account is ineligible, stop waiting.") : t("\u8BF7\u5728 Chrome \u9009\u62E9\u8D26\u53F7\uFF0C\u6309\u63D0\u793A\u5B8C\u6210 Google \u9A8C\u8BC1\u3002\u9996\u6B21\u4F7F\u7528 Flow \u65F6\uFF0C\u8BF7\u81EA\u884C\u786E\u8BA4\u5B98\u7F51\u63D0\u793A\u3002\u5B8C\u6210\u540E\u8FD9\u91CC\u4F1A\u81EA\u52A8\u66F4\u65B0\u3002", "Choose your account in Chrome and complete Google verification if prompted. Review any first-use prompts in Flow. This panel will update automatically.");
+        return `<strong class="cf-flow-membership">${googleIcon} ${setup.switching ? setup.savedAccount ? t("\u5207\u6362\u8D26\u53F7", "Switch account") : t("\u6DFB\u52A0\u8D26\u53F7", "Add account") : "Google Flow"}</strong>
+        <p role="status" aria-live="polite">${message}</p>
+        ${ready && !setup.switchFailed && !setup.savedAccount ? `<button type="button" class="cf-btn cf-btn-primary" data-create-login ${busy}>${setup.choice === "macCreate" ? t("\u6B63\u5728\u65B0\u5EFA\u2026", "Creating\u2026") : t("\u786E\u8BA4\u8D26\u53F7\u5E76\u65B0\u5EFA\u9879\u76EE", "Confirm account and create project")}</button>` : ""}
+        ${choosing || creating && (welcome || setup.delayed) ? `<button type="button" class="${ready ? "cf-chip" : "cf-btn"}" data-show-login ${busy}>${welcome || ready ? t("\u67E5\u770B Flow \u7A97\u53E3", "Show Flow window") : creating ? t("\u67E5\u770B\u539F\u7A97\u53E3", "Show project window") : t("\u524D\u5F80 Chrome \u767B\u5F55", "Sign in in Chrome")}</button>` : ""}
+        ${canSwitch ? `<p>${setup.switching ? t("\u5728 Chrome \u70B9\u51FB Flow \u5934\u50CF\u5207\u6362\u8D26\u53F7\u3002\u82E5\u5DF2\u5728\u53E6\u4E00\u4E2A\u7A97\u53E3\u767B\u5F55\uFF0C\u8BF7\u5C06\u8BE5\u7A97\u53E3\u7684 Flow \u9996\u9875\u7F6E\u524D\u3002", "Use the Flow avatar to switch accounts in Chrome. If signed in elsewhere, bring that Flow home window to the front.") : t("\u8981\u6362\u8D26\u53F7\uFF1F\u5728\u5BF9\u5E94\u7684 Chrome \u7A97\u53E3\u6253\u5F00 flow.google.com\uFF0C\u653E\u5230\u6700\u524D\u9762\uFF0C\u518D\u70B9\u300C\u4F7F\u7528\u5F53\u524D Flow \u7A97\u53E3\u300D\u3002", "To switch accounts, open flow.google.com in the desired Chrome window, bring it to the front, then choose Use current Flow window.")}</p>
+          <button type="button" class="cf-chip" data-use-window ${busy}>${t("\u4F7F\u7528\u5F53\u524D Flow \u7A97\u53E3", "Use current Flow window")}</button>` : ""}
+        ${setup.delayed && !creating && !welcome ? `<p>${t("\u5DF2\u5728\u5176\u4ED6\u7A97\u53E3\u6253\u5F00\u9879\u76EE\uFF1F\u628A\u7D20\u6750\u5E93\u653E\u5728 Chrome \u6700\u524D\u9762\uFF0C\u518D\u70B9\u300C\u8FDE\u63A5\u5F53\u524D\u9879\u76EE\u300D\u3002", "Already have a project open? Bring its library to the front in Chrome, then choose Connect current project.")}</p>` : ""}
+        ${choosing || creating ? selectProject : ""}
+        ${setup.action === "macSwitch" && !setup.taskId ? "" : `<button class="cf-chip" data-stop-login>${t("\u505C\u6B62\u7B49\u5F85", "Stop waiting")}</button>`}`;
+      }
+      if (connection.mac === "chrome" || connection.mac === "unavailable" || windows && permission) {
+        const missing = connection.mac === "chrome";
+        const title = missing ? t("\u672A\u627E\u5230 Google Chrome", "Google Chrome not found") : windows ? t("\u6682\u65F6\u65E0\u6CD5\u8FDE\u63A5 Chrome", "Could not connect to Chrome") : t("\u6682\u65F6\u65E0\u6CD5\u68C0\u67E5\u7CFB\u7EDF\u6743\u9650", "Could not check Mac permissions");
+        const help = missing ? t("\u8BF7\u4ECE google.com/chrome \u5B89\u88C5 Google Chrome \u5E76\u6253\u5F00\u4E00\u6B21\uFF0C\u7136\u540E\u56DE\u5230\u8FD9\u91CC\u91CD\u65B0\u68C0\u67E5\u3002\u65E0\u9700\u5B89\u88C5\u6D4F\u89C8\u5668\u6269\u5C55\u3002", "Install Google Chrome from google.com/chrome and open it once. Then check again here. No extension is needed.") : !windows ? t("\u8BF7\u786E\u8BA4 Antigravity \u53EF\u4EE5\u4F7F\u7528\u7CFB\u7EDF\u8BBE\u7F6E\u4E2D\u7684\u300C\u8F85\u52A9\u529F\u80FD\u300D\uFF0C\u7136\u540E\u91CD\u65B0\u68C0\u67E5\u3002", "Check Accessibility access for Antigravity in System Settings, then try again.") : permission ? windowsPermissionHelp() : t("\u8BF7\u6253\u5F00\u666E\u901A Chrome \u7A97\u53E3\uFF0C\u518D\u70B9\u300C\u91CD\u65B0\u68C0\u67E5\u300D\u3002\u5982\u679C\u4ECD\u7136\u65E0\u6CD5\u8FDE\u63A5\uFF0C\u8BF7\u68C0\u67E5\u662F\u5426\u5DF2\u5B8C\u6574\u89E3\u538B\u5E76\u5B89\u88C5 Craft Flow \u7684 Windows \u7248\u3002", "Open a regular Chrome window and choose Check again. If the problem persists, make sure you extracted and installed the complete Windows version of Craft Flow.");
+        return `<strong class="cf-flow-membership">${googleIcon}${title}</strong>
+        <p role="status">${help}</p>
+        <button type="button" class="cf-btn cf-btn-primary" data-studio="status" ${disabled}>${t("\u91CD\u65B0\u68C0\u67E5", "Check again")}</button>${forget}`;
+      }
+      if (permission) return `<strong class="cf-flow-membership">${googleIcon}${t("\u5148\u5141\u8BB8 Antigravity \u8FDE\u63A5 Chrome", "Allow Antigravity to connect to Chrome")}</strong>
+      <p>${t("Mac \u7684\u300C\u8F85\u52A9\u529F\u80FD\u300D\u6743\u9650\u5141\u8BB8\u63A7\u5236\u5176\u4ED6\u5E94\u7528\u3002Craft Flow \u7528\u5B83\u64CD\u4F5C Flow \u7684\u7F51\u9875\u6309\u94AE\uFF0C\u67E5\u770B\u6240\u9700\u79EF\u5206\u5E76\u53D6\u56DE\u4F5C\u54C1\u3002", "Mac Accessibility permission allows control of other apps. Craft Flow uses it to operate Flow\u2019s controls, check costs and retrieve results.")}</p>
+      <ol class="cf-flow-steps"><li>${t("\u5728\u7CFB\u7EDF\u8BBE\u7F6E\u4E2D\u627E\u5230 Antigravity\uFF0C\u6253\u5F00\u53F3\u4FA7\u5F00\u5173\u3002", "Find Antigravity in System Settings and turn it on. ")}${permissionHelp}</li><li>${t("\u56DE\u5230\u8FD9\u91CC\uFF0C\u9009\u62E9 Google \u8D26\u53F7\u767B\u5F55\u3002", "Return here to sign in with Google.")}</li></ol>
+      <button type="button" class="cf-btn cf-btn-primary" data-mac-open="macPermission" ${disabled}>${t("\u6253\u5F00\u8F85\u52A9\u529F\u80FD\u8BBE\u7F6E", "Open Accessibility settings")}</button>
+      <button type="button" class="cf-chip" data-studio="status" ${disabled}>${t("\u91CD\u65B0\u68C0\u67E5", "Check again")}</button>${forget}`;
+      if (connection.paused?.missing) return `<strong class="cf-flow-membership">${googleIcon}${t("\u627E\u4E0D\u5230\u539F\u6765\u7684 Chrome \u7A97\u53E3", "Original Chrome window unavailable")}</strong>
+      <p role="status">${connection.paused.created ? t("\u5DF2\u8BF7\u6C42\u521B\u5EFA\u9879\u76EE\u3002\u8BF7\u5728 Flow \u9996\u9875\u627E\u5230\u5E76\u6253\u5F00\u521A\u624D\u7684\u9879\u76EE\uFF0C\u518D\u56DE\u5230\u8FD9\u91CC\u70B9\u300C\u8FDE\u63A5\u5F53\u524D\u9879\u76EE\u300D\u3002\u63D2\u4EF6\u4E0D\u4F1A\u91CD\u590D\u65B0\u5EFA\u3002", "Project creation was requested. Open the project from the Flow home page, then choose Connect current project here. Craft Flow won\u2019t create another one.") : connection.paused.remembered ? t("\u53EF\u4EE5\u5728 Chrome \u91CD\u65B0\u6253\u5F00\u4E0A\u6B21\u7684\u9879\u76EE\uFF0C\u4E0D\u4F1A\u65B0\u5EFA\u9879\u76EE\u3002", "Reopen your saved project in Chrome without creating a new one.") : t("\u53EF\u4EE5\u91CD\u65B0\u6253\u5F00 Chrome \u7EE7\u7EED\u767B\u5F55\u3002\u82E5\u5DF2\u5728\u5176\u4ED6\u7A97\u53E3\u6253\u5F00\u9879\u76EE\uFF0C\u8BF7\u5C06\u7D20\u6750\u5E93\u653E\u5728 Chrome \u6700\u524D\u9762\uFF0C\u518D\u70B9\u300C\u8FDE\u63A5\u5F53\u524D\u9879\u76EE\u300D\u3002", "Reopen Chrome to continue signing in. If a project is already open, bring its library to the front in Chrome and choose Connect current project.")}</p>
+      <button type="button" class="cf-btn cf-btn-primary" data-mac-open="macContinue" ${disabled}>${connection.paused.created ? t("\u6253\u5F00 Flow \u9996\u9875", "Open Flow home") : t("\u91CD\u65B0\u6253\u5F00 Chrome", "Reopen Chrome")}</button>
+      ${selectProject}
+      <button type="button" class="cf-chip" data-stop-login ${disabled}>${t("\u505C\u6B62\u7B49\u5F85", "Stop waiting")}</button>`;
+      if (connection.paused) return `<strong class="cf-flow-membership">${googleIcon} Google Flow</strong>
+      <p>${connection.paused.remembered ? t("\u7EE7\u7EED\u68C0\u67E5\u4E0A\u6B21\u7684\u9879\u76EE\u7A97\u53E3\uFF0C\u4E0D\u4F1A\u65B0\u5EFA\u9879\u76EE\u3002", "Continue checking the saved project window without creating a new project.") : connection.paused.created ? t("\u5DF2\u8BF7\u6C42\u521B\u5EFA\u9879\u76EE\u3002\u7EE7\u7EED\u540E\u53EA\u68C0\u67E5\u539F\u7A97\u53E3\uFF0C\u4E0D\u4F1A\u91CD\u590D\u521B\u5EFA\u3002", "Project creation was requested. Continue to check the same window without creating another project.") : t("\u767B\u5F55\u68C0\u67E5\u5DF2\u6682\u505C\u3002\u9996\u6B21\u70B9\u51FB\u540E 30 \u5206\u949F\u5185\u53EF\u7EE7\u7EED\u68C0\u67E5\u539F\u7A97\u53E3\u3002\u767B\u5F55\u540E\u8BF7\u6838\u5BF9\u8D26\u53F7\uFF0C\u518D\u786E\u8BA4\u65B0\u5EFA\u9879\u76EE\u6216\u8FDE\u63A5\u5DF2\u6709\u9879\u76EE\u3002", "Sign-in checks are paused. Resume within 30 minutes of starting. Check your account before creating a project or connecting an existing one.")}</p>
+      <button type="button" class="cf-btn cf-btn-primary" data-mac-open="macContinue" ${disabled}>${connection.paused.created || connection.paused.remembered ? t("\u7EE7\u7EED\u8FDE\u63A5\u9879\u76EE", "Continue connecting") : t("\u7EE7\u7EED\u767B\u5F55", "Continue sign-in")}</button>
+      ${selectProject}
+      <button type="button" class="cf-chip" data-stop-login ${disabled}>${t("\u505C\u6B62\u7B49\u5F85", "Stop waiting")}</button>`;
+      return `<strong class="cf-flow-membership">${t("\u7528 Google Flow \u4F1A\u5458\u79EF\u5206\u521B\u4F5C", "Create with Google Flow credits")}</strong>
+      <button type="button" data-mac-open="${remembered ? "macResume" : "macStart"}" class="cf-flow-google" ${disabled}>${googleIcon}
+        ${remembered ? t("\u7EE7\u7EED\u4E0A\u6B21\u9879\u76EE", "Continue last project") : t("\u7528 Google \u8D26\u53F7\u767B\u5F55 Flow", "Sign in to Flow with Google")}</button>
+      <p>${remembered ? t("\u7528 Chrome \u6253\u5F00\u4E0A\u6B21\u8FDE\u63A5\u7684\u9879\u76EE\uFF0C\u4E0D\u4F1A\u65B0\u5EFA\u9879\u76EE\u6216\u751F\u6210\u4F5C\u54C1\u3002", "Reopen your last Flow project in Chrome without creating anything.") : windows ? t("\u5728\u5E38\u7528\u7684 Chrome \u7A97\u53E3\u4E2D\u9009\u62E9 Google \u8D26\u53F7\u3002\u767B\u5F55\u540E\u6838\u5BF9\u8D26\u53F7\uFF0C\u8FDE\u63A5\u5DF2\u6709\u9879\u76EE\u6216\u786E\u8BA4\u65B0\u5EFA\u3002\u65E0\u9700\u6269\u5C55\u6216 API Key\uFF0C\u786E\u8BA4\u751F\u6210\u524D\u4E0D\u4F1A\u82B1\u79EF\u5206\u3002", "Choose your Google account in regular Chrome. Check the account, then connect an existing project or confirm a new one. No extension or API key is required. You approve the cost before generation.") : t("\u5728\u5E38\u7528 Chrome \u4E2D\u767B\u5F55\uFF0C\u6838\u5BF9\u8D26\u53F7\u540E\u786E\u8BA4\u65B0\u5EFA\u9879\u76EE\u3002\u65E0\u9700\u6269\u5C55\u6216 API Key\u3002\u786E\u8BA4\u751F\u6210\u524D\u4E0D\u4F1A\u82B1\u79EF\u5206\u3002", "Sign in through your usual Chrome window, then check your account and confirm project creation. No extension or API key is required. You approve the cost before generation.")}</p>
+      ${!remembered ? `<button type="button" data-mac-open="macUseWindow" class="cf-chip" ${disabled}>${t("\u4F7F\u7528\u5F53\u524D Flow \u7A97\u53E3", "Use current Flow window")}</button>` : ""}
+      <button type="button" data-studio="macConnect" class="cf-chip" ${disabled}>${pending === "macConnect" ? t("\u6B63\u5728\u8FDE\u63A5\u2026", "Connecting\u2026") : t("\u8FDE\u63A5\u5F53\u524D\u9879\u76EE", "Connect current project")}</button>${accountButton(disabled)}${forget}`;
+    }
+    function forgetQuote() {
+      window.clearTimeout(expiration);
+      quote = null;
+    }
+    function showFailure(message) {
+      forgetQuote();
+      failure2 = message;
+      if (host.visible()) host.redraw();
+    }
+    function completionFailure(message) {
+      if (connection.direct && /^(?:\[FLOW_ACCOUNT\]|无法确认当前 Flow 账号|无法核实原账号)/.test(message)) {
+        connection = { ...connection, account: void 0, accountRequired: true };
+        showFailure(t("\u65E0\u6CD5\u6838\u5B9E\u5F53\u524D Flow \u8D26\u53F7\u3002\u8BF7\u6838\u5BF9 Chrome \u4E2D\u7684\u8D26\u53F7\u548C\u9879\u76EE\uFF0C\u518D\u70B9\u300C\u68C0\u67E5\u8FDE\u63A5\u300D\u3002", "Verify the Flow account and project in Chrome, then choose Check connection."));
+        return;
+      }
+      showFailure(message);
+    }
+    function recover(uncertain = false, reason, verifyImport = false) {
+      pauseTracking();
+      clearReview();
+      connection.canTrack = false;
+      recovering = true;
+      const message = reason?.replace(/^\[FLOW_[A-Z_]+\]\s*/, "");
+      if (verifyImport && host.visible() && draftProject === host.project()) {
+        void request("status", message || t("\u53D6\u56DE\u5DF2\u505C\u6B62\u3002\u8BF7\u6838\u5BF9\u5DE5\u7A0B\u548C\u4E0B\u8F7D\u6587\u4EF6\u5939\u3002", "Import stopped. Check your project and Downloads."));
+        return;
+      }
+      showFailure(message || (uncertain ? t("\u7B49\u5F85\u5DF2\u505C\u6B62\uFF0C\u5B98\u7F51\u53EF\u80FD\u4ECD\u5728\u751F\u6210\u3002\u8BF7\u52FF\u91CD\u590D\u63D0\u4EA4\u3002", "Waiting stopped. Flow may still finish your request. Avoid resubmitting.") : t("\u5DF2\u70B9\u51FB\u751F\u6210\uFF0C\u5C1A\u672A\u786E\u8BA4\u5BFC\u5165\u3002\u8BF7\u52FF\u91CD\u590D\u751F\u6210\u3002", "Generation was submitted. Check the result before creating again.")));
+    }
+    function pauseTracking() {
+      if (!tracking) return;
+      window.clearTimeout(tracking.timer);
+      window.clearInterval(tracking.clock);
+      tracking = void 0;
+    }
+    function trackingClock(job) {
+      const now = Date.now();
+      const seconds = Math.max(0, Math.floor((now - (job.result.expires - 30 * 6e4)) / 1e3));
+      const elapsed = [Math.floor(seconds / 60), seconds % 60].map((n) => String(n).padStart(2, "0")).join(":");
+      const next = Math.ceil((job.next - now) / 1e3);
+      const detail = next > 0 ? t(`${next} \u79D2\u540E\u68C0\u67E5`, `Next check in ${next}s`) : t("\u6B63\u5728\u68C0\u67E5\u2026", "Checking\u2026");
+      return t(`\u5DF2\u7B49\u5F85 ${elapsed}`, `Waiting ${elapsed}`) + " \xB7 " + detail;
+    }
+    function trackingStage(job) {
+      if (job.result.needsWindow) return t("\u4F5C\u54C1\u5DF2\u5C31\u7EEA\u3002\u8BF7\u56DE\u5230 Antigravity\uFF0C\u5E76\u4FDD\u6301\u539F\u9879\u76EE\u7A97\u53E3\u672A\u6700\u5C0F\u5316\uFF0C\u63D2\u4EF6\u4F1A\u7EE7\u7EED\u53D6\u56DE\u3002", "Your result is ready. Return to Antigravity and keep the original project window unminimized to continue.");
+      if (job.busyCount) return t("\u53E6\u4E00\u4E2A\u7A97\u53E3\u6B63\u5728\u68C0\u67E5\uFF0C\u7A0D\u540E\u81EA\u52A8\u7EE7\u7EED\u3002", "Another window is checking. We\u2019ll continue shortly.");
+      const { stage, percent } = job.result;
+      if (percent === 100) return t("\u5B98\u7F51\u8FDB\u5EA6 100% \xB7 \u6B63\u5728\u7B49\u5F85\u539F\u4EF6", "Flow reports 100% \xB7 Waiting for the original");
+      if (stage === "queued") return t("\u5B98\u7F51\u6392\u961F\u4E2D", "Queued in Flow");
+      if (stage === "rendering" || typeof percent === "number") {
+        const progress = typeof percent === "number" && Number.isFinite(percent) && percent >= 0 && percent <= 100 ? " \xB7 " + percent + "%" : "";
+        return t("\u5B98\u7F51\u751F\u6210\u4E2D", "Generating in Flow") + progress;
+      }
+      return t("\u5DF2\u63D0\u4EA4\uFF0C\u6B63\u5728\u7B49\u5F85\u4F5C\u54C1", "Submitted, waiting for the result");
+    }
+    function startTracking(result, resume = false) {
+      if (tracking || pending || !host.visible() || host.project() !== draftProject) return;
+      if (!result?.tracking || !result.linkId || result.linkId !== connection.linkId || result.mode !== mode || !Number.isSafeInteger(result.expires)) {
+        recover();
+        return;
+      }
+      connection.expires = result.expires;
+      clearReview();
+      if (Date.now() >= result.expires) {
+        recover();
+        return;
+      }
+      forgetQuote();
+      failure2 = "";
+      recovering = true;
+      connection.canTrack = true;
+      connection.recovery = { mode, otherProject: false, uncertain: false };
+      const nonce = ++version2;
+      const job = { result, next: 0, busyCount: 0 };
+      tracking = job;
+      const target = { linkId: result.linkId, mode: result.mode, projectId: host.project() };
+      function current() {
+        if (tracking !== job) return false;
+        if (nonce !== version2 || !host.visible()) {
+          pauseTracking();
+          return false;
+        }
+        if (target.projectId !== host.project()) {
+          pauseTracking();
+          connection.recovery.otherProject = true;
+          showFailure(t("\u5DF2\u6682\u505C\u3002\u8BF7\u56DE\u5230\u539F\u5DE5\u7A0B\u518D\u68C0\u67E5\u3002", "Paused. Return to the original project to check it."));
+          return false;
+        }
+        if (Date.now() >= result.expires) {
+          recover();
+          return false;
+        }
+        return true;
+      }
+      function schedule(delay) {
+        job.next = Date.now() + delay;
+        job.timer = window.setTimeout(poll, delay);
+        host.redraw();
+      }
+      async function poll() {
+        if (checking) await checking.catch(() => {
+        });
+        if (!current()) return;
+        try {
+          checking = host.call({ action: "macTrack", ...target });
+          const next = await checking;
+          if (!current()) return;
+          if (!next?.tracking || next.linkId !== result.linkId || next.mode !== result.mode || next.expires !== result.expires || !["waiting", "queued", "rendering", "ready"].includes(next.stage)) {
+            recover();
+            return;
+          }
+          if (next.stage === "ready") {
+            pauseTracking();
+            connection.canTrack = false;
+            void host.complete({ action: "macImport", ...target });
+            return;
+          }
+          job.result = next;
+          job.busyCount = 0;
+        } catch (error62) {
+          if (!current()) return;
+          const busy = error62.structuredContent?.errorCode === "FLOW_TRACK_BUSY" || error62.message?.startsWith("[FLOW_TRACK_BUSY]");
+          if (!busy || ++job.busyCount > 12) {
+            recover(false, error62.message || t("\u8FDB\u5EA6\u68C0\u67E5\u5DF2\u6682\u505C\u3002\u8BF7\u6838\u5BF9\u539F\u9879\u76EE\uFF0C\u65E0\u9700\u91CD\u65B0\u63D0\u4EA4\u3002", "Progress checks paused. Check the original project without resubmitting."));
+            return;
+          }
+        } finally {
+          checking = void 0;
+        }
+        schedule(6e3);
+      }
+      job.clock = window.setInterval(() => {
+        if (!current()) return;
+        const label = document.querySelector("[data-track-clock]");
+        if (label) label.textContent = trackingClock(job);
+      }, 1e3);
+      schedule(resume ? 0 : 6e3);
+    }
+    function clearReview() {
+      review = void 0;
+      reviewIndex = void 0;
+      openedOriginal = false;
+      confirmEnd = false;
+    }
+    function pastReviewDeadline() {
+      const until = connection.reviewUntil ?? (connection.expires && connection.expires - 30 * 6e4 + 7 * 864e5);
+      return until !== void 0 && Date.now() >= until;
+    }
+    function canReview() {
+      return !!connection.linkId && !connection.recovery?.otherProject && host.project() === draftProject && !pastReviewDeadline();
+    }
+    async function manualRequest(action) {
+      const discard = action === "macEndRecovery";
+      if (pending || tracking || !recovering || !host.visible() || draftProject !== host.project() || !connection.linkId || (discard ? !confirmEnd : confirmEnd || !canReview())) return;
+      const nonce = ++version2;
+      const projectId = host.project(), linkId = connection.linkId;
+      const current = () => nonce === version2 && host.visible() && projectId === host.project() && linkId === connection.linkId;
+      pending = action;
+      failure2 = "";
+      if (!discard) clearReview();
+      host.redraw();
+      try {
+        if (checking) await checking.catch(() => {
+        });
+        if (!current() || !discard && !canReview()) return;
+        const operation = host.call(discard ? { action, linkId } : { action, linkId, mode, projectId });
+        checking = operation;
+        const response = await operation.finally(() => {
+          if (checking === operation) checking = void 0;
+        });
+        if (!current()) return;
+        if (discard) {
+          recovering = false;
+          await request("status");
+        } else if (action === "macOpenOriginal") {
+          openedOriginal = true;
+        } else {
+          const snapshot = response?.review;
+          if (!snapshot || !Array.isArray(snapshot.items) || snapshot.items.length && (snapshot.pending || snapshot.needsOpen || typeof snapshot.taskId !== "string" || !snapshot.taskId || snapshot.items.some((item) => typeof item.title !== "string" || !item.title || !Number.isSafeInteger(item.index) || item.index < 0) || new Set(snapshot.items.map((item) => item.index)).size !== snapshot.items.length)) {
+            throw new Error(t("\u65E0\u6CD5\u6838\u5BF9\u4F5C\u54C1\u5217\u8868\u3002\u8BF7\u6253\u5F00\u539F\u9879\u76EE\u67E5\u770B\u3002", "Could not verify the list of results. Check the original project."));
+          }
+          review = snapshot;
+          if (snapshot.attempted) connection.attempted = true;
+          if (snapshot.items.length === 1) reviewIndex = snapshot.items[0].index;
+        }
+      } catch (e) {
+        if (!current()) return;
+        confirmEnd = false;
+        failure2 = action === "macOpenOriginal" ? t("\u672A\u80FD\u6253\u5F00\u539F\u9879\u76EE\u3002\u8BF7\u5728 Chrome \u4E2D\u6253\u5F00\u539F\u9879\u76EE\u7684\u7D20\u6750\u5E93\uFF0C\u518D\u67E5\u627E\u4F5C\u54C1\u3002", "Open the original project\u2019s library in Chrome, then check for results here.") : e.message?.replace(/^\[FLOW_[A-Z_]+\]\s*/, "") || t("\u8BF7\u91CD\u65B0\u68C0\u67E5\u4EFB\u52A1\u3002", "Check the task again.");
+      } finally {
+        if (nonce === version2) {
+          pending = "";
+          if (host.visible()) host.redraw();
+        }
+      }
+    }
+    function begin(next, text) {
+      accounts = void 0;
+      clearLogin();
+      pauseTracking();
+      clearReview();
+      if (draftProject !== host.project()) {
+        browser.reset();
+        recovering = false;
+        preferBuiltIn = false;
+        drafts.image = drafts.video = "";
+        draftOwner = void 0;
+        draftProject = host.project();
+      }
+      if (browser.active()) {
+        host.redraw();
+        return;
+      }
+      if (recovering) {
+        void request("status");
+        return;
+      }
+      mode = next;
+      autoDownload = false;
+      if (text !== void 0) drafts[mode] = text;
+      forgetQuote();
+      failure2 = "";
+      if (preferBuiltIn && host.canAsk()) {
+        connection = { connected: false, helper: true };
+        host.redraw();
+        return;
+      }
+      void request("status");
+    }
+    async function loadAccounts(forget) {
+      if (pending || setup || tracking || recovering || browser.active() || !host.visible() || draftProject !== host.project()) return;
+      const action = forget ? "macForgetAccount" : "macAccounts";
+      const nonce = ++version2;
+      const current = () => version2 === nonce && host.visible() && draftProject === host.project();
+      forgetQuote();
+      failure2 = "";
+      autoDownload = false;
+      pending = action;
+      if (!forget) accounts = { accounts: [] };
+      host.redraw();
+      try {
+        if (checking) await checking.catch(() => {
+        });
+        if (!current()) return;
+        const operation = host.call({
+          action,
+          linkId: connection.linkId,
+          projectId: draftProject,
+          ...forget ? { accountId: forget.accountId } : {}
+        });
+        checking = operation;
+        const result = await operation.finally(() => {
+          if (checking === operation) checking = void 0;
+        });
+        if (current()) accounts = readFlowAccounts(result);
+      } catch (err) {
+        if (!current()) return;
+        const message = err.message?.replace(/^\[FLOW_[A-Z_]+\]\s*/, "") || t("\u672A\u80FD\u6838\u5BF9\u8D26\u53F7\uFF0C\u8BF7\u91CD\u65B0\u68C0\u67E5\u8FDE\u63A5\u3002", "Could not verify accounts. Check the connection again.");
+        await request("status");
+        if (version2 === nonce + 1 && host.visible() && draftProject === host.project() && !recovering) showFailure(message);
+      } finally {
+        if (version2 === nonce) {
+          pending = "";
+          if (host.visible()) host.redraw();
+        }
+      }
+    }
+    async function request(action, importError) {
+      if (action === "quote" && (connection.accountRequired || !connection.connected || pending || setup || accounts || recovering)) return;
+      accounts = void 0;
+      clearLogin();
+      pauseTracking();
+      clearReview();
+      const nonce = ++version2;
+      pending = action;
+      failure2 = "";
+      forgetQuote();
+      const projectId = host.project();
+      const args = action === "quote" ? { action, linkId: connection.linkId, projectId, mode, prompt: drafts[mode].trim(), downloadOriginal: mode === "video" && autoDownload } : action === "disconnect" ? { action, linkId: connection.linkId } : action === "status" ? { action, projectId } : { action };
+      if (host.visible()) host.redraw();
+      try {
+        if (checking) await checking.catch(() => {
+        });
+        if (nonce !== version2 || projectId !== host.project()) return;
+        const res = await host.call(args);
+        if (nonce !== version2 || projectId !== host.project()) return;
+        const sameReceipt = res.linkId === connection.linkId && res.recovery?.mode === mode && !res.recovery?.otherProject && (!connection.expires || connection.expires === res.expires);
+        if (res.linkId !== connection.linkId || !res.originals) autoDownload = false;
+        if (action === "disconnect" || action === "macForget") {
+          drafts.image = drafts.video = "";
+          draftOwner = void 0;
+        }
+        if (action === "quote" && (res.linkId !== args.linkId || connection.account?.email && res.account?.email !== connection.account.email)) {
+          throw new Error(t("Flow \u8D26\u53F7\u6216\u9879\u76EE\u5DF2\u53D8\u5316\uFF0C\u8BF7\u68C0\u67E5\u8FDE\u63A5\u540E\u91CD\u65B0\u67E5\u770B\u79EF\u5206\u3002", "Your Flow account or project changed. Check the connection and request a new quote."));
+        }
+        updateConnection(res);
+        if (action === "status") recovering = !!res.recovery;
+        if (action === "status" && res.recovery) {
+          mode = res.recovery.mode;
+          if (importError && sameReceipt) {
+            connection.canTrack = false;
+            failure2 = importError;
+          } else if (res.recovery.uncertain) {
+            failure2 = t("\u4E0A\u6B21\u63D0\u4EA4\u65F6\u8FDE\u63A5\u4E2D\u65AD\uFF0CFlow \u53EF\u80FD\u5DF2\u6536\u5230\u8BF7\u6C42\u3002\u8BF7\u5148\u68C0\u67E5\u7ED3\u679C\u3002", "The connection dropped during submission. Check Flow before creating again.");
+          }
+        } else if (importError) {
+          failure2 = t("\u672C\u673A\u5DF2\u65E0\u8FD9\u6B21\u751F\u6210\u7684\u8BB0\u5F55\u3002\u8BF7\u5148\u6838\u5BF9\u5DE5\u7A0B\u548C\u4E0B\u8F7D\u6587\u4EF6\u5939\uFF0C\u907F\u514D\u91CD\u590D\u5BFC\u5165\u6216\u751F\u6210\u3002", "This recovery record is gone. Check your project and Downloads before importing or creating again.");
+        }
+        if (action === "quote" && res.connected && !res.accountRequired && args.prompt === drafts[mode].trim() && args.mode === mode && res.quoteId && Number.isSafeInteger(res.credits) && res.credits >= 0) {
+          quote = { ...res, projectId };
+          expiration = window.setTimeout(() => {
+            if (!host.visible() || quote?.quoteId !== res.quoteId) return;
+            showFailure(t("\u62A5\u4EF7\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u91CD\u65B0\u67E5\u770B\u79EF\u5206\u3002", "Quote expired. Check the cost again."));
+          }, 119e3);
+        }
+      } catch (error62) {
+        if (nonce !== version2 || projectId !== host.project()) return;
+        if (importError) {
+          failure2 = importError;
+          return;
+        }
+        if (action !== "status" && (error62.structuredContent?.errorCode === "FLOW_REVIEW" || error62.message?.startsWith("[FLOW_REVIEW]"))) {
+          await request("status");
+          return;
+        }
+        if (action === "quote" && (error62.structuredContent?.errorCode === "FLOW_RECONNECT" || error62.message?.startsWith("[FLOW_RECONNECT]"))) {
+          connection = { connected: false, mac: "ready", remembered: true };
+          failure2 = t("\u8FDE\u63A5\u5DF2\u4E2D\u65AD\u3002\u7EE7\u7EED\u4E0A\u6B21\u9879\u76EE\u540E\u53EF\u91CD\u65B0\u67E5\u4EF7\uFF0C\u63D0\u793A\u8BCD\u5DF2\u4FDD\u7559\u3002", "Connection lost. Reopen the project to check credits. Your prompt is still here.");
+          return;
+        }
+        const message = error62.message?.replace(/^\[FLOW_[A-Z_]+\]\s*/, "") || t("\u65E0\u6CD5\u8FDE\u63A5 Google Flow\u3002", "Could not reach Google Flow.");
+        if (action === "quote" && connection.account) {
+          await request("status");
+          if (version2 === nonce + 1 && host.visible() && projectId === host.project() && !recovering) showFailure(message);
+          return;
+        }
+        failure2 = message;
+        if (action !== "quote" && (action !== "macConnect" || connection.direct)) connection = { connected: false, mac: connection.mac };
+      } finally {
+        if (nonce === version2) {
+          pending = "";
+          if (host.visible()) host.redraw();
+        }
+      }
+    }
+    function recoveryCard(disabled) {
+      const { escape: esc3 } = host;
+      const expired = !!connection.expires && connection.expires <= Date.now();
+      const tooLate = pastReviewDeadline();
+      const different = connection.recovery?.otherProject || draftProject !== host.project();
+      const blocked = !canReview() || disabled ? "disabled" : "";
+      const title = review?.title || connection.title;
+      const attempted = connection.attempted || review?.attempted;
+      const resumable = canReview() && !attempted && !review?.items.length && connection.canTrack && connection.expires && !expired && connection.recovery && !connection.recovery.uncertain;
+      const label = resumable && !review && !openedOriginal ? mode === "image" ? t("\u56FE\u7247\u8FDB\u5EA6\u68C0\u67E5\u5DF2\u6682\u505C", "Image checks paused") : t("\u89C6\u9891\u8FDB\u5EA6\u68C0\u67E5\u5DF2\u6682\u505C", "Video checks paused") : mode === "image" ? t("\u6838\u5BF9\u4E0A\u6B21\u751F\u6210\u7684\u56FE\u7247", "Check your last image") : t("\u6838\u5BF9\u4E0A\u6B21\u751F\u6210\u7684\u89C6\u9891", "Check your last video");
+      if (confirmEnd) return `<div class="cf-flow-connect cf-flow-review">
+      <strong>${t("\u653E\u5F03\u53D6\u56DE\u8FD9\u6B21\u4F5C\u54C1\uFF1F", "Stop recovery for this result?")}</strong>
+      <p>${t("\u6E05\u9664\u672C\u673A\u8BB0\u5F55\u540E\uFF0C\u63D2\u4EF6\u5C06\u65E0\u6CD5\u518D\u8DDF\u8E2A\u8FD9\u6B21\u751F\u6210\u3002\u5B98\u7F51\u4EFB\u52A1\u4ECD\u53EF\u80FD\u7EE7\u7EED\uFF0C\u5DF2\u751F\u6210\u7684\u4F5C\u54C1\u4F1A\u4FDD\u7559\u5728 Flow\u3002", "Clearing the local record ends tracking here. The job may continue in Flow and existing work will stay there.")}</p>
+      <button type="button" class="cf-btn" data-cancel-end-recovery ${disabled}>${t("\u4FDD\u7559\u8BB0\u5F55", "Keep record")}</button>
+      <button type="button" class="cf-btn cf-btn-ghost" data-confirm-end-recovery ${disabled}>${t("\u6E05\u9664\u672C\u673A\u8BB0\u5F55", "Clear local record")}</button>
+    </div>`;
+      const help = different ? t("\u8BF7\u5207\u56DE\u539F\u6765\u7684\u672C\u5730\u5DE5\u7A0B\uFF0C\u518D\u67E5\u627E\u4F5C\u54C1\u3002", "Switch back to the original local project to check for results.") : tooLate ? t("\u5DF2\u8D85\u8FC7 7 \u5929\uFF0C\u8BF7\u5728 Flow \u539F\u9879\u76EE\u4E2D\u4E0B\u8F7D\u4F5C\u54C1\uFF0C\u518D\u62D6\u5165\u8FD9\u91CC\u3002", "After 7 days, download the result from Flow and drop it here.") : openedOriginal ? t("\u8BF7\u786E\u8BA4 Chrome \u5DF2\u663E\u793A\u539F\u9879\u76EE\u7684\u7D20\u6750\u5E93\uFF0C\u518D\u5237\u65B0\u4F5C\u54C1\u3002", "Once the original project\u2019s library appears in Chrome, refresh results here.") : review?.needsOpen ? t("\u672A\u627E\u5230\u539F\u9879\u76EE\u3002\u8BF7\u6253\u5F00\u539F\u9879\u76EE\uFF0C\u7B49\u7D20\u6750\u5E93\u663E\u793A\u540E\u518D\u5237\u65B0\u3002", "Open the original project, wait for its library, then refresh here.") : review?.pending ? t("Flow \u4ECD\u5728\u751F\u6210\u3002\u7A0D\u540E\u5237\u65B0\u4F5C\u54C1\uFF0C\u65E0\u9700\u91CD\u65B0\u63D0\u4EA4\u3002", "Flow is still working. Refresh later without resubmitting.") : review && !review.items.length ? t("\u6682\u672A\u627E\u5230\u65B0\u4F5C\u54C1\u3002\u7A0D\u540E\u5237\u65B0\uFF0C\u6216\u6253\u5F00\u539F\u9879\u76EE\u6838\u5BF9\u7ED3\u679C\u3002", "No new results found yet. Refresh later or check the original project.") : review ? t("\u8BF7\u6838\u5BF9\u4F5C\u54C1\u6807\u9898\u540E\u518D\u53D6\u56DE\u3002", "Check the title before importing.") : expired ? t("\u5DF2\u8D85\u8FC7 30 \u5206\u949F\uFF0C\u81EA\u52A8\u68C0\u67E5\u5DF2\u7ED3\u675F\u3002\u63D0\u4EA4\u540E 7 \u5929\u5185\u4ECD\u53EF\u67E5\u627E\u4F5C\u54C1\uFF0C\u65E0\u9700\u91CD\u65B0\u751F\u6210\u3002", "The 30-minute automatic check has ended. Find results for 7 days after submission without creating again.") : resumable ? t("\u63D0\u4EA4\u540E 30 \u5206\u949F\u5185\u53EF\u7EE7\u7EED\u81EA\u52A8\u68C0\u67E5\uFF0C7 \u5929\u5185\u53EF\u624B\u52A8\u67E5\u627E\u3002\u4E0D\u4F1A\u91CD\u590D\u6263\u5206\u3002", "Resume automatic checks within 30 minutes or find results manually for 7 days. No new charge.") : t("\u63D0\u4EA4\u540E 7 \u5929\u5185\u53EF\u4EE5\u67E5\u627E\u4F5C\u54C1\u3002\u67E5\u627E\u4E0D\u4F1A\u91CD\u65B0\u751F\u6210\u6216\u6263\u5206\u3002", "Find results for 7 days after submission without creating again or spending credits.");
+      const items = different || tooLate || review?.needsOpen ? [] : review?.items || [];
+      const selected = items.find((item) => item.index === reviewIndex);
+      return `<div class="cf-flow-connect cf-flow-review">
+      <strong>${label}${title ? " \xB7 " + esc3(title) : ""}</strong>
+      <p role="status">${help}</p>
+      ${failure2 && !different ? `<p role="alert">${esc3(failure2)}</p>` : ""}
+      ${attempted && !different && !tooLate ? `<p>${t("\u5DF2\u5C1D\u8BD5\u4E0B\u8F7D\u3002\u8BF7\u5148\u6838\u5BF9\u5DE5\u7A0B\u548C\u300C\u4E0B\u8F7D\u300D\u6587\u4EF6\u5939\uFF0C\u907F\u514D\u91CD\u590D\u5BFC\u5165\u3002", "Download already attempted. Check your project and Downloads before importing again.")}</p>` : ""}
+      ${items.length > 1 ? `<select class="cf-select" data-review-select aria-label="${t("\u9009\u62E9\u4F5C\u54C1", "Choose result")}" ${blocked}>
+        <option value="">${t("\u8BF7\u9009\u62E9\u8981\u53D6\u56DE\u7684\u4F5C\u54C1", "Choose a result to import")}</option>
+        ${items.map((item) => `<option value="${item.index}" ${selected === item ? "selected" : ""}>${esc3(item.title)}</option>`).join("")}
+      </select>` : ""}
+      ${selected ? `<strong data-review-title>${esc3(selected.title)}</strong>` : ""}
+      ${items.length ? `<button type="button" class="cf-btn cf-btn-primary" data-review-collect ${selected ? blocked : "disabled"}>${mode === "image" ? t("\u53D6\u56DE\u539F\u56FE", "Import original image") : t("\u53D6\u56DE\u539F\u7247", "Import original video")}</button>` : ""}
+      ${resumable ? `<button type="button" class="cf-btn cf-btn-primary" data-resume-tracking ${disabled}>${t("\u7EE7\u7EED\u68C0\u67E5\u5E76\u81EA\u52A8\u53D6\u56DE", "Resume and import")}</button>` : ""}
+      ${!connection.linkId ? `<button type="button" class="cf-btn" data-recovery-retry ${disabled}>${t("\u91CD\u65B0\u68C0\u67E5", "Check again")}</button>` : `<button type="button" class="cf-btn ${resumable || items.length ? "" : "cf-btn-primary"}" data-recover ${blocked}>${pending === "macReview" ? t("\u67E5\u627E\u4E2D\u2026", "Checking\u2026") : review || openedOriginal ? t("\u5237\u65B0\u4F5C\u54C1", "Refresh results") : t("\u67E5\u627E\u5DF2\u751F\u6210\u7684\u4F5C\u54C1", "Find completed work")}</button>
+        <button type="button" class="cf-chip" data-open-original ${blocked}>${pending === "macOpenOriginal" ? t("\u6253\u5F00\u4E2D\u2026", "Opening\u2026") : t("\u6253\u5F00\u539F\u9879\u76EE", "Open original project")}</button>
+        <button type="button" class="cf-chip" data-end-recovery ${disabled}>${t("\u653E\u5F03\u53D6\u56DE", "Stop recovery")}</button>`}
+    </div>`;
+    }
+    function modal(close2) {
+      const { escape: esc3 } = host;
+      const { connected, title, images, videos } = connection;
+      const desktopAvailable = ["ready", "permission", "chrome", "unavailable"].includes(connection.mac || "");
+      const showSetup = !!setup || !connected && desktopAvailable && !preferBuiltIn;
+      const direct = connected && connection.direct;
+      const items = connection.library?.[mode] || [];
+      const media = selectedItem()?.title || (mode === "image" ? connection.firstImage : connection.firstVideo);
+      const assisted = host.canAsk() && !connected && !pending && !showSetup;
+      const hasOriginals = connected && mode === "video" && connection.originals;
+      const original = hasOriginals && connection.firstVideo;
+      const disabled = pending || setup || browser.active() ? "disabled" : "";
+      const header = `<div class="cf-modal cf-flow-panel" role="dialog" aria-modal="true" aria-labelledby="flow-title">
+      <div class="cf-modal-head">
+        <h3 id="flow-title" class="cf-modal-title">Google Flow ${windows ? `<span class="cf-flow-badge" data-flow-windows-preview>${t("Windows \u9884\u89C8\u7248", "Windows preview")}</span>` : `<small>${t("\u4F1A\u5458\u79EF\u5206\u521B\u4F5C", "Create with credits")}</small>`}</h3>
+        <button class="cf-icon-btn" id="btn-close-modal" aria-label="${t("\u5173\u95ED", "Close")}">${close2}</button>
+      </div>`;
+      if (tracking) return `${header}
+      <div class="cf-flow-connect" data-flow-tracking>
+        <strong>${mode === "image" ? t("\u7B49\u5F85 Flow \u56FE\u7247", "Waiting for your image") : t("\u7B49\u5F85 Flow \u89C6\u9891", "Waiting for your video")}${title ? " \xB7 " + esc3(title) : ""}</strong>
+        <p class="cf-flow-ready" role="status" data-track-state>${esc3(trackingStage(tracking))}</p>
+        <p class="mono" data-track-clock>${esc3(trackingClock(tracking))}</p>
+        <p>${t("\u4F5C\u54C1\u5B8C\u6210\u540E\u4F1A\u81EA\u52A8\u53D6\u56DE\u3002\u8BF7\u4FDD\u7559 Chrome \u9879\u76EE\u6807\u7B7E\u9875\u3002\u5173\u95ED\u9762\u677F\u4F1A\u6682\u505C\u68C0\u67E5\uFF0C\u63D0\u4EA4\u540E 30 \u5206\u949F\u5185\u53EF\u7EE7\u7EED\u3002", "Your result will be imported automatically. Keep the project tab open in Chrome. Closing this panel pauses checks. Resume within 30 minutes of submission.")}</p>
+        <p>${t("\u8BF7\u53D6\u56DE\u4F5C\u54C1\u540E\u518D\u5207\u6362\u8D26\u53F7\uFF0C\u4EE5\u514D\u53D6\u9519\u9879\u76EE\u3002", "Import the result before switching accounts to keep it in the right project.")}</p>
+        <button type="button" class="cf-chip" data-pause-tracking>${t("\u6682\u505C\u68C0\u67E5", "Pause checks")}</button>
+      </div></div>`;
+      if (recovering) return `${header}
+      ${recoveryCard(disabled)}
+      <p>${t("\u4E3A\u907F\u514D\u53D6\u9519\u4F5C\u54C1\uFF0C\u8BF7\u5148\u53D6\u56DE\u6216\u786E\u8BA4\u653E\u5F03\u53D6\u56DE\uFF0C\u518D\u5207\u6362\u8D26\u53F7\u3002", "Import the result or confirm that you want to stop recovery before switching accounts.")}</p>
+      <div class="cf-flow-row cf-flow-fallback" data-flow-drop>
+        <span>${t("\u4E5F\u53EF\u76F4\u63A5\u62D6\u5165\u4E0B\u8F7D\u597D\u7684\u539F\u4EF6\u3002", "You can also drop the original here.")}</span>
+        <button type="button" class="cf-chip" data-flow-pick>${t("\u5BFC\u5165\u4F5C\u54C1", "Import media")}</button>
+      </div></div>`;
+      if (accounts) return `${header}${accountMenu(esc3, accounts, pending)}</div>`;
+      if (setup?.switching || connection.paused?.switching) return `${header}
+      <div class="cf-flow-connect">${loginCard(disabled)}</div>
+      ${failure2 ? `<p role="alert">${esc3(failure2)}</p>` : ""}
+    </div>`;
+      return `${header}
+      <div class="cf-flow-connect">
+        ${direct && !setup ? currentAccount(esc3, pending || connection.accountRequired ? void 0 : connection.account, disabled) : ""}
+        ${direct && !setup && connection.accountRequired ? `<p>${t("\u8BF7\u5728 Chrome \u6253\u5F00\u6240\u9009\u8D26\u53F7\u7684 Flow \u9879\u76EE\uFF0C\u70B9\u300C\u68C0\u67E5\u8FDE\u63A5\u300D\u6838\u5BF9\u540E\u518D\u67E5\u4EF7\u3002", "Open the correct Flow project in Chrome and use Check connection before checking the cost.")}</p>` : ""}
+        ${showSetup ? `${loginCard(disabled)}
+          ${!setup && !connection.paused && (host.canAsk() || connection.helper) ? `<details class="cf-flow-signin"><summary>${t("\u5176\u4ED6\u8FDE\u63A5\u65B9\u5F0F", "Other connection options")}</summary>
+          ${host.canAsk() ? `<button type="button" class="cf-chip" data-switch-browser ${disabled}>${t("\u6539\u7528\u5185\u7F6E\u6D4F\u89C8\u5668", "Use built-in browser")}</button>` : ""}
+          ${connection.helper ? `<button type="button" data-studio="status" class="cf-chip" ${disabled}>${t("\u68C0\u67E5\u6269\u5C55\u8FDE\u63A5", "Check extension")}</button>` : ""}</details>` : ""}` : assisted ? browser.header() : `<strong>${connected ? esc3(title || "Google Flow") : t("\u4F7F\u7528\u81EA\u5DF1\u7684 Google \u8D26\u53F7", "Use your Google account")}</strong>`}
+        ${connected && !setup ? `<p class="cf-flow-ready" role="status">${direct ? t("\u514D\u6269\u5C55 \xB7 ", "Direct \xB7 ") : ""}${t(`\u5DF2\u8FDE\u63A5 \xB7 \u53EF\u89C1\u56FE\u7247 ${images || 0} \u5F20\uFF0C\u89C6\u9891 ${videos || 0} \u6761\u3002`, `Connected \xB7 ${images || 0} images and ${videos || 0} videos in view.`)}</p><p>${windows ? t("\u8BF7\u5728 Chrome \u4E2D\u9009\u4E2D\u9879\u76EE\u6807\u7B7E\u9875\uFF0C\u4FDD\u6301\u7A97\u53E3\u6253\u5F00\u4E14\u4E0D\u8981\u6700\u5C0F\u5316\u3002", "Keep the project tab selected in Chrome and leave its window open without minimizing it.") : t("Chrome \u53EF\u653E\u5728\u540E\u53F0\u3002\u8BF7\u9009\u4E2D\u9879\u76EE\u6807\u7B7E\u9875\uFF0C\u4E0D\u8981\u6700\u5C0F\u5316\u7A97\u53E3\u3002", "Chrome can stay in the background. Keep the project tab selected and the window unminimized.")}</p>` : !assisted && !showSetup && !pending ? `<p>${t("\u8BF7\u5728 Antigravity \u5DF2\u6709\u7684\u5BF9\u8BDD\u91CC\u70B9\u300C\u22EF \u2192 \u63D2\u4EF6 \u2192 Craft Flow\u300D\uFF0C\u4F7F\u7528\u5185\u7F6E\u6D4F\u89C8\u5668\u67E5\u4EF7\u548C\u751F\u6210\u3002\u4E5F\u53EF\u5728\u5B98\u7F51\u751F\u6210\u540E\u62D6\u5165\u4F5C\u54C1\u3002", "In an existing Antigravity conversation, choose \u22EF \u2192 Plugins \u2192 Craft Flow to check prices and create with the built-in browser. Or create on Flow and drop the result here.")}</p>` : ""}
+        ${connected && connection.notSaved ? `<p>${t("\u65E0\u6CD5\u5728\u672C\u673A\u8BB0\u4F4F\u9879\u76EE\uFF0C\u91CD\u542F\u540E\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002", "This project could not be remembered. Reconnect after restarting.")}</p>` : ""}
+        ${assisted || showSetup ? "" : `
+        <div class="cf-flow-row">
+          ${!connected ? `<button type="button" class="cf-btn cf-btn-primary" data-flow-open="studio">${t("\u6253\u5F00\u5B98\u7F51 \u2197", "Open website \u2197")}</button>` : ""}
+          ${connected || connection.helper || pending ? `<button type="button" class="cf-btn" data-studio="status" ${disabled}>${pending === "status" ? t("\u68C0\u67E5\u4E2D\u2026", "Checking\u2026") : t("\u68C0\u67E5\u8FDE\u63A5", "Check connection")}</button>` : ""}
+          ${connected ? `<button type="button" class="cf-btn cf-btn-ghost" data-studio="disconnect" ${disabled}>${direct ? t("\u65AD\u5F00\u5E76\u5FD8\u8BB0", "Disconnect and forget") : t("\u65AD\u5F00", "Disconnect")}</button>` : ""}
+          ${connected && !direct && connection.mac === "ready" ? `<button type="button" class="cf-chip" data-studio="macConnect" ${disabled}>${t("\u8FDE\u63A5\u5F53\u524D\u9879\u76EE\uFF08\u514D\u6269\u5C55\uFF09", "Use current project without extension")}</button>` : ""}
+          ${connected && !direct && connection.mac === "permission" ? windows ? `<p>${windowsPermissionHelp()}</p>` : `<p>${t("\u514D\u6269\u5C55\u6A21\u5F0F\u9700\u8981 Mac \u8F85\u52A9\u529F\u80FD\u6743\u9650\uFF0C\u53EF\u63A7\u5236\u5176\u4ED6\u5E94\u7528\u3002\u6388\u6743\u540E\u70B9\u300C\u68C0\u67E5\u8FDE\u63A5\u300D\u3002", "Direct mode requires Mac Accessibility access to control other apps. Check the connection again after granting access.")}</p><button type="button" class="cf-chip" data-mac-open="macPermission" ${disabled}>${t("\u6253\u5F00\u8F85\u52A9\u529F\u80FD\u8BBE\u7F6E", "Open Accessibility settings")}</button>` : ""}
+          ${connected && host.canAsk() ? `<button type="button" class="cf-chip" data-switch-browser ${disabled}>${t("\u6539\u7528\u5185\u7F6E\u6D4F\u89C8\u5668", "Use built-in browser")}</button>` : ""}
+        </div>`}
+      </div>
+      <div class="cf-flow-row">
+        <div class="cf-seg">${["image", "video"].map((kind) => `<button type="button" class="cf-seg-btn ${kind === mode ? "is-active" : ""}" data-studio-mode="${kind}" ${disabled}>${kind === "image" ? t("\u751F\u56FE", "Image") : t("\u751F\u89C6\u9891", "Video")}</button>`).join("")}</div>
+        ${connected && !direct ? `<button class="cf-btn cf-btn-ghost" data-studio="latest" ${disabled}>${mode === "image" ? t("\u53D6\u56DE\u9996\u5F20\u56FE\u7247", "Import first image") : original ? t("\u4E0B\u8F7D\u539F\u7247\u5E76\u5BFC\u5165", "Import original") : t("\u53D6\u56DE\u9996\u6761\u89C6\u9891", "Import first video")}</button>` : ""}
+      </div>
+      ${direct && media && !connection.accountRequired ? `<div class="cf-flow-row cf-mac-media">
+        ${items.length > 1 ? `<select class="cf-select" data-flow-media aria-label="${mode === "image" ? t("\u9009\u62E9\u9879\u76EE\u56FE\u7247", "Choose project image") : t("\u9009\u62E9\u9879\u76EE\u89C6\u9891", "Choose project video")}" ${disabled}>
+          ${items.map((item) => `<option value="${item.index}" ${item.title === media ? "selected" : ""}>${esc3(item.title)}</option>`).join("")}
+        </select>` : `<span>${esc3(media)}</span>`}
+        <button type="button" class="cf-chip" data-studio="latest" ${disabled}>${mode === "image" ? t("\u53D6\u56DE\u539F\u56FE", "Import image") : t("\u53D6\u56DE\u539F\u7247", "Import video")}</button>
+      </div>` : ""}
+      ${hasOriginals ? `<div class="cf-flow-original">
+        ${original ? `<p>${t("\u9996\u6761\u89C6\u9891", "First video")} \xB7 <strong>${esc3(original)}</strong></p>` : ""}
+        <label><input type="checkbox" data-flow-auto ${autoDownload ? "checked" : ""} ${disabled} />${t("\u65B0\u89C6\u9891\u751F\u6210\u540E\u4E5F\u81EA\u52A8\u53D6\u56DE\u539F\u7247", "Also import the original after generation")}</label>
+        <p>${t("\u6BCF\u6B21\u53D6\u56DE\u539F\u7247\u65F6\uFF0C\u6700\u591A\u7559\u610F\u300C\u4E0B\u8F7D\u300D\u6587\u4EF6\u5939 60 \u79D2\uFF0C\u53EA\u5BFC\u5165\u4E0E\u4F5C\u54C1\u6807\u9898\u5339\u914D\u7684\u65B0 MP4\u3002", "Each original download checks new filenames in Downloads for up to 60 seconds. Only the matching new MP4 is imported.")}</p>
+      </div>` : ""}
+      <textarea class="cf-prompt-textarea" aria-label="${mode === "image" ? t("\u56FE\u7247\u63D0\u793A\u8BCD", "Image prompt") : t("\u89C6\u9891\u63D0\u793A\u8BCD", "Video prompt")}" id="flow-draft" rows="4" maxlength="5000" ${browser.active() || pending && pending !== "status" ? "readonly" : ""} placeholder="${mode === "image" ? t("\u63CF\u8FF0\u4F60\u60F3\u751F\u6210\u7684\u753B\u9762\u2026", "Describe the image\u2026") : t("\u63CF\u8FF0\u52A8\u4F5C\u3001\u8FD0\u955C\u548C\u58F0\u97F3\u2026", "Describe motion, camera and audio\u2026")}">${esc3(drafts[mode])}</textarea>
+      ${failure2 ? `<p role="alert" aria-live="polite">${esc3(failure2)}</p>` : ""}
+      ${assisted ? browser.controls() : ""}
+      ${connected ? `<div class="cf-flow-price">
+        ${quote ? `<strong>${quote.credits} ${t("\u79EF\u5206", "credits")}</strong> <span>${esc3(quote.details)}</span>` : direct ? `<span>${mode === "image" ? "Nano Banana 3" : "Omni 1.2 Flash"} \xB7 ${t("\u67E5\u4EF7\u4F1A\u9009\u5B9A\u8BE5\u6A21\u578B\u548C\u5355\u4EFD\u8F93\u51FA\u3002\u786E\u8BA4\u540E\u624D\u63D0\u4EA4\u3002", "Checking selects this model and one output. Confirm before submitting.")}</span>` : `<span>${t("\u67E5\u8BE2\u4F1A\u5C06\u9879\u76EE\u5207\u6362\u5230\u6240\u9009\u6A21\u5F0F\u3001\u6570\u91CF 1\u3002\u786E\u8BA4\u540E\u624D\u4F1A\u63D0\u4EA4\u3002", "Checking sets the project mode and output count to one. Confirm before submitting.")}</span>`}
+        <button type="button" id="flow-confirm" class="cf-btn cf-btn-primary" ${pending || setup || connection.accountRequired || !drafts[mode].trim() ? "disabled" : ""}>
+          ${quote ? t("\u786E\u8BA4\u751F\u6210", "Confirm generation") : pending === "quote" ? t("\u6B63\u5728\u67E5\u8BE2\u2026", "Checking\u2026") : t("\u67E5\u770B\u6240\u9700\u79EF\u5206", "Check credits")}
+        </button>
+        ${direct ? `<p>${quote ? t("\u4F7F\u7528\u5F53\u524D Chrome \u4E2D\u7684 Flow \u8D26\u53F7\u3002\u786E\u8BA4\u540E\u63D0\u4EA4 1 \u4EFD\uFF0C\u62A5\u4EF7\u4FDD\u7559 2 \u5206\u949F\u3002", "Uses the Flow account in Chrome. Confirm one output within 2 minutes.") : windows ? t("\u8BF7\u5C06 Chrome \u4E0B\u8F7D\u4F4D\u7F6E\u8BBE\u4E3A Windows \u7684\u300C\u4E0B\u8F7D\u300D\u6587\u4EF6\u5939\u3002\u53D6\u56DE\u540E\uFF0C\u56FE\u7247\u52A0\u5165\u56FE\u5C42\uFF0C\u89C6\u9891\u52A0\u5165\u65F6\u95F4\u7EBF\u3002", "Set Chrome\u2019s download location to the Windows Downloads folder. Images go to layers and videos to the timeline.") : t("\u53D6\u56DE\u540E\uFF0C\u56FE\u7247\u52A0\u5165\u56FE\u5C42\uFF0C\u89C6\u9891\u52A0\u5165\u65F6\u95F4\u7EBF\u3002\u8BF7\u5C06 Chrome \u4E0B\u8F7D\u4F4D\u7F6E\u8BBE\u4E3A\u300C\u4E0B\u8F7D\u300D\u3002", "Originals go to your layers or timeline. Use the Downloads folder in Chrome.")}</p>` : ""}
+      </div>` : ""}
+      ${assisted && !browser.active() ? `<div class="cf-flow-row">
+        <button type="button" class="cf-chip" data-flow-open="studio"></button>
+        ${connection.helper ? `<button type="button" class="cf-chip" data-studio="status">${preferBuiltIn ? t("\u5207\u56DE Chrome", "Use Chrome") : t("\u68C0\u67E5\u8FDE\u63A5", "Check connection")}</button>` : ""}
+      </div>` : ""}
+      <div class="cf-flow-row cf-flow-fallback" data-flow-drop>
+        <span>${t("\u53EF\u5C06\u4E0B\u8F7D\u7684\u539F\u56FE\u6216 MP4 \u62D6\u5230\u8FD9\u91CC\u3002", "You can also drop a downloaded image or MP4 here.")}</span>
+        <button type="button" class="cf-chip" data-flow-pick>${t("\u5BFC\u5165\u4F5C\u54C1", "Import media")}</button>
+      </div>
+      ${direct || showSetup ? `<details class="cf-flow-signin cf-flow-privacy"><summary>${t("\u6743\u9650\u3001\u79EF\u5206\u4E0E\u672C\u673A\u8BB0\u5F55", "Permissions, credits and local data")}</summary>
+        ${windows ? `<p>${t("Craft Flow \u4F7F\u7528 Windows \u754C\u9762\u81EA\u52A8\u5316\u64CD\u4F5C Chrome \u4E2D\u7684 Flow \u7F51\u9875\u3002\u767B\u5F55\u548C\u9A8C\u8BC1\u7531\u4F60\u5B8C\u6210\uFF0C\u751F\u6210\u79EF\u5206\u7531 Flow \u7ED3\u7B97\u3002", "Craft Flow uses Windows UI Automation to operate the Flow page in Chrome. You handle sign-in and verification. Flow charges credits for generation.")}</p>` : ""}
+        <p>${t("\u63D2\u4EF6\u901A\u8FC7 Flow \u7F51\u9875\u6838\u5BF9\u5F53\u524D\u90AE\u7BB1\u548C\u79EF\u5206\uFF0C\u4E0D\u8BFB\u53D6\u5BC6\u7801\u6216 Cookie\u3002\u672C\u673A\u4E3A\u5DF2\u8FDE\u63A5\u7684\u8D26\u53F7\u8BB0\u4F4F\u8131\u654F\u90AE\u7BB1\u3001\u8D26\u53F7\u6BD4\u5BF9\u6458\u8981\u3001\u4E0A\u6B21\u9879\u76EE\u7F16\u53F7\u53CA\u7F51\u5740\u4E2D\u53EF\u9009\u7684\u8D26\u53F7\u6570\u5B57\u8DEF\u5F84\u3002\u63D0\u4EA4\u540E 7 \u5929\u5185\u53EF\u67E5\u627E\u4F5C\u54C1\uFF0C\u524D 30 \u5206\u949F\u53EF\u81EA\u52A8\u68C0\u67E5\u3002\u8FC7\u671F\u8BB0\u5F55\u4F1A\u5728\u540E\u7EED\u68C0\u67E5\u65F6\u5C1D\u8BD5\u6E05\u7406\u3002\u53D6\u56DE\u539F\u4EF6\u65F6\uFF0C\u6700\u591A\u7528 60 \u79D2\u5339\u914D\u300C\u4E0B\u8F7D\u300D\u91CC\u7684\u65B0\u6587\u4EF6\u540D\u3002", "Craft Flow checks the email and credits shown in Flow, never passwords or cookies. This device remembers a masked email, account hash, last project ID and optional numeric path per connected account. Look up results for 7 days after submission, with automatic checks for the first 30 minutes. Later checks try to clear expired records. Imports match new filenames in Downloads for up to 60 seconds.")}</p></details>` : ""}
+    </div>`;
+    }
+    function bind() {
+      if (!host.visible()) return;
+      if (recovering) {
+        const nonce2 = version2, snapshot = review;
+        const current2 = () => nonce2 === version2 && host.visible() && !pending && recovering && !tracking;
+        const pause = document.querySelector("[data-pause-tracking]");
+        const resume = document.querySelector("[data-resume-tracking]");
+        const check2 = document.querySelector("[data-recover]");
+        const retry = document.querySelector("[data-recovery-retry]");
+        const open2 = document.querySelector("[data-open-original]");
+        const choose = document.querySelector("[data-review-select]");
+        const collect = document.querySelector("[data-review-collect]");
+        const stop = document.querySelector("[data-end-recovery]");
+        const keep = document.querySelector("[data-cancel-end-recovery]");
+        const discard = document.querySelector("[data-confirm-end-recovery]");
+        if (pause) pause.onclick = () => {
+          if (version2 === nonce2) {
+            pauseTracking();
+            host.redraw();
+          }
+        };
+        if (resume) resume.onclick = () => {
+          if (!current2() || confirmEnd || !connection.canTrack || connection.attempted || !connection.linkId || !connection.expires || !connection.recovery || connection.recovery.uncertain || connection.recovery.otherProject || host.project() !== draftProject) return;
+          startTracking({ tracking: true, linkId: connection.linkId, mode, expires: connection.expires, stage: "waiting" }, true);
+        };
+        if (check2) check2.onclick = () => {
+          if (current2()) void manualRequest("macReview");
+        };
+        if (retry) retry.onclick = () => {
+          if (current2()) void request("status");
+        };
+        if (open2) open2.onclick = () => {
+          if (current2()) void manualRequest("macOpenOriginal");
+        };
+        if (choose) choose.onchange = () => {
+          if (!current2() || confirmEnd || !canReview() || review !== snapshot) return;
+          reviewIndex = review?.items.find((item) => String(item.index) === choose.value)?.index;
+          host.redraw();
+        };
+        if (collect) collect.onclick = () => {
+          if (!current2() || confirmEnd || !canReview() || !review || review !== snapshot || !review.taskId) return;
+          const item = review.items.find((item2) => item2.index === reviewIndex);
+          if (!item) return;
+          const taskId = review.taskId;
+          collect.disabled = true;
+          clearReview();
+          connection.canTrack = false;
+          void host.complete({
+            action: "macCollect",
+            linkId: connection.linkId,
+            mode,
+            projectId: draftProject,
+            taskId,
+            mediaTitle: item.title,
+            mediaIndex: item.index
+          });
+        };
+        if (stop) stop.onclick = () => {
+          if (current2()) {
+            confirmEnd = true;
+            host.redraw();
+          }
+        };
+        if (keep) keep.onclick = () => {
+          if (current2()) {
+            confirmEnd = false;
+            host.redraw();
+          }
+        };
+        if (discard) discard.onclick = () => {
+          if (current2()) void manualRequest("macEndRecovery");
+        };
+        return;
+      }
+      const nonce = version2, linkId = connection.linkId;
+      const current = () => nonce === version2 && host.visible() && !tracking && !recovering && linkId === connection.linkId && draftProject === host.project();
+      if (accounts) {
+        const sheet = accounts;
+        const live = () => current() && accounts === sheet && !pending && !setup;
+        const button = (selector2, run) => {
+          const el = document.querySelector(selector2);
+          if (el) el.onclick = () => {
+            if (live() && !el.disabled) run();
+          };
+        };
+        const back = document.querySelector("[data-flow-accounts-close]");
+        if (back) back.onclick = () => {
+          if (current() && sheet === accounts && !sheet.forget) void request("status");
+        };
+        if (sheet.forget) {
+          button("[data-flow-forget-cancel]", () => {
+            accounts = { ...sheet, forget: void 0 };
+            host.redraw();
+          });
+          button("[data-flow-forget-confirm]", () => void loadAccounts(sheet.forget));
+          return;
+        }
+        button("[data-flow-accounts-refresh]", () => void loadAccounts());
+        button("[data-flow-add-account]", () => void openMac("macAddAccount"));
+        document.querySelectorAll("[data-flow-account], [data-flow-forget-account]").forEach((el) => {
+          const id = el.dataset.flowAccount ?? el.dataset.flowForgetAccount;
+          const choice = sheet.accounts.find((item) => item.accountId === id);
+          if (!choice || choice.current) return;
+          el.onclick = () => {
+            if (!live() || el.disabled) return;
+            if (el.dataset.flowAccount === id) void openMac("macSwitch", choice);
+            else if (choice.remembered) {
+              accounts = { ...sheet, forget: choice };
+              host.redraw();
+            }
+          };
+        });
+        return;
+      }
+      const showAccounts = document.querySelector("[data-flow-accounts]");
+      if (showAccounts) showAccounts.onclick = () => {
+        if (current() && !showAccounts.disabled) void loadAccounts();
+      };
+      const stopLoginButton = document.querySelector("[data-stop-login]");
+      if (stopLoginButton) stopLoginButton.onclick = () => {
+        if (current() && !stopLoginButton.disabled) stopLogin();
+      };
+      const login = setup, shownTask = login?.taskId;
+      for (const [selector2, choice] of [
+        ["[data-show-login]", "macShow"],
+        ["[data-select-login]", "macSelect"],
+        ["[data-use-window]", "macUseWindow"],
+        ["[data-create-login]", "macCreate"]
+      ]) {
+        const button = document.querySelector(selector2);
+        if (button) button.onclick = () => {
+          if (!current() || button.disabled || login !== setup || shownTask !== setup?.taskId) return;
+          if (!login && choice === "macSelect") void openMac("macSelect");
+          else login?.invoke?.(choice);
+        };
+      }
+      document.querySelectorAll("[data-mac-open]").forEach((btn) => {
+        btn.onclick = () => {
+          if (current() && !btn.disabled) void openMac(btn.dataset.macOpen);
+        };
+      });
+      if (setup?.switching || connection.paused?.switching) return;
+      const switchBrowser = document.querySelector("[data-switch-browser]");
+      if (switchBrowser) switchBrowser.onclick = () => {
+        if (!current() || switchBrowser.disabled) return;
+        clearLogin();
+        preferBuiltIn = true;
+        connection = { connected: false, helper: true };
+        autoDownload = false;
+        forgetQuote();
+        failure2 = "";
+        host.redraw();
+      };
+      document.querySelectorAll("[data-studio-mode]").forEach((btn) => {
+        btn.onclick = () => {
+          if (current() && !btn.disabled) {
+            mode = btn.dataset.studioMode;
+            autoDownload = false;
+            forgetQuote();
+            failure2 = "";
+            host.redraw();
+          }
+        };
+      });
+      const selector = document.querySelector("[data-flow-media]");
+      if (selector) selector.onchange = () => {
+        if (!current() || selector.disabled) return;
+        selection[mode] = connection.library?.[mode].find((item) => item.index === Number(selector.value))?.title || "";
+      };
+      const auto = document.querySelector("[data-flow-auto]");
+      if (auto) auto.onchange = () => {
+        if (!current() || auto.disabled) return;
+        autoDownload = auto.checked;
+        forgetQuote();
+        failure2 = "";
+        host.redraw();
+      };
+      const field = document.getElementById("flow-draft");
+      if (document.querySelector("[data-browser-run]")) browser.bind(mode, field);
+      const confirm = document.getElementById("flow-confirm");
+      field.oninput = () => {
+        if (!current() || field.readOnly) return;
+        drafts[mode] = field.value;
+        if (!confirm) return;
+        if (quote) {
+          forgetQuote();
+          confirm.textContent = t("\u67E5\u770B\u6240\u9700\u79EF\u5206", "Check credits");
+          document.querySelectorAll(".cf-flow-price strong, .cf-flow-price span").forEach((el) => el.remove());
+        }
+        confirm.disabled = !!pending || !!setup || !!connection.accountRequired || !field.value.trim();
+      };
+      document.querySelectorAll("[data-studio]").forEach((btn) => {
+        btn.onclick = () => {
+          if (!current() || btn.disabled || accounts) return;
+          const action = btn.dataset.studio;
+          if (action === "latest") {
+            if (connection.accountRequired || pending || setup) return;
+            forgetQuote();
+            btn.disabled = true;
+            const original = mode === "video" && connection.originals && connection.firstVideo;
+            const item = selectedItem();
+            const mediaTitle = item?.title || (mode === "image" ? connection.firstImage : connection.firstVideo);
+            void host.complete({
+              action,
+              linkId: connection.linkId,
+              mode,
+              projectId: host.project(),
+              ...connection.direct ? { mediaTitle, ...item ? { mediaIndex: item.index } : {} } : {},
+              ...original ? { downloadOriginal: true, videoTitle: original } : {}
+            });
+          } else {
+            if (action === "status") preferBuiltIn = false;
+            void request(action);
+          }
+        };
+      });
+      if (confirm) confirm.onclick = () => {
+        if (!current() || confirm.disabled || pending || setup || accounts || !connection.connected || connection.accountRequired) return;
+        if (!quote || quote.projectId !== host.project()) {
+          void request("quote");
+          return;
+        }
+        const { quoteId, credits, projectId } = quote;
+        forgetQuote();
+        confirm.disabled = true;
+        void host.complete({ action: "generate", linkId: connection.linkId, mode, prompt: drafts[mode].trim(), quoteId, credits, projectId, downloadOriginal: mode === "video" && autoDownload });
+      };
+    }
+    return {
+      begin,
+      modal,
+      bind,
+      showFailure: completionFailure,
+      recover,
+      close,
+      startTracking,
+      refresh: () => request("status"),
+      imported: () => {
+        pauseTracking();
+        clearReview();
+        recovering = false;
+      }
+    };
+  }
+
+  // src/ui/google-flow.ts
+  function flowHeader() {
+    return `<div class="cf-flow-web">
+    <button type="button" id="btn-open-flow" data-studio-launch class="cf-flow-open" title="${t("\u7528 Google Flow \u8D26\u53F7\u7684\u989D\u5EA6\u751F\u56FE\u3001\u751F\u89C6\u9891", "Create images and videos with your Google Flow allowance")}">Google Flow</button>
+    <button type="button" id="btn-import-flow" class="cf-flow-import" title="${t("\u5C06\u4E0B\u8F7D\u7684\u56FE\u7247\u6DFB\u52A0\u4E3A\u56FE\u5C42\uFF0C\u6216\u5C06 MP4 \u52A0\u5165\u65F6\u95F4\u7EBF", "Add a downloaded image as a layer or an MP4 to the timeline")}">${t("\u5BFC\u5165", "Import")}</button>
+    <input type="file" hidden id="cf-flow-download" accept="image/png,image/jpeg,image/webp,video/mp4,.mp4"/>
+  </div>`;
+  }
+  function flowAction(mode, configured, hasResult = false) {
+    return `<div class="cf-flow-transfer">
+    <span>${hasResult ? t("\u518D\u6B21\u751F\u6210\u524D\u4F1A\u91CD\u65B0\u786E\u8BA4\u79EF\u5206\u3002", "Review the cost before each new generation.") : configured ? t("\u4F7F\u7528 Google Flow \u4F1A\u5458\u79EF\u5206\uFF0C\u8D39\u7528\u4EE5\u5B98\u7F51\u4E3A\u51C6\u3002", "Use your Google Flow credits. Pricing is set by Flow.") : t("\u9996\u6B21\u4F7F\u7528\u65F6\u767B\u5F55 Google\uFF0C\u786E\u8BA4\u6240\u9700\u79EF\u5206\u540E\u518D\u751F\u6210\u3002", "Sign in with Google the first time. Review the credit cost before you generate.")}</span>
+    <button type="button" class="cf-btn ${configured ? "" : "cf-btn-primary"}" data-studio-launch="${mode}">${mode === "image" ? t("\u7528 Flow \u751F\u56FE", "Create image") : t("\u7528 Flow \u751F\u89C6\u9891", "Create video")}</button>
+  </div>`;
+  }
+  function bindGoogleFlow(host) {
+    const input2 = document.getElementById("cf-flow-download");
+    document.querySelectorAll("#btn-import-flow, [data-flow-pick], [data-flow-drop]").forEach((btn) => {
+      if (!btn.hasAttribute("data-flow-drop")) btn.onclick = () => input2?.click();
+      btn.ondragover = (event) => {
+        event.preventDefault();
+        btn.classList.add("is-dragover");
+      };
+      btn.ondragleave = () => btn.classList.remove("is-dragover");
+      btn.ondrop = (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        btn.classList.remove("is-dragover");
+        const file2 = event.dataTransfer?.files[0];
+        if (file2) host.importFile(file2);
+      };
+    });
+    if (input2) input2.onchange = () => {
+      const file2 = input2.files?.[0];
+      input2.value = "";
+      if (file2) host.importFile(file2);
+    };
+    document.querySelectorAll("[data-studio-launch]").forEach((button) => {
+      button.onclick = () => {
+        const compose = document.querySelector("textarea[data-flow-compose]");
+        const mode = button.dataset.studioLaunch || compose?.dataset.flowCompose;
+        const field = compose && compose.dataset.flowCompose === mode ? compose : mode ? document.querySelector(mode === "video" ? "#inp-vid-prompt" : "#cf-intake-prompt") : null;
+        host.launch(mode === "video" ? "video" : "image", field?.value);
+      };
+    });
+    const source = document.querySelector("textarea[data-flow-compose]");
+    const editor = document.querySelector("#flow-draft");
+    const selectedMode = document.querySelector("[data-studio-mode].is-active")?.dataset.studioMode;
+    if (source && editor && !editor.dataset.synced && source.dataset.flowCompose === selectedMode) {
+      editor.dataset.synced = "true";
+      editor.addEventListener("input", () => {
+        source.value = editor.value;
+        source.dispatchEvent(new Event("input"));
+      });
+    }
+    document.querySelectorAll("[data-flow-open]").forEach((button) => {
+      if (button.dataset.flowBound) return;
+      button.dataset.flowBound = "true";
+      const text = document.querySelector("#flow-draft");
+      if (text) {
+        const refresh = () => {
+          button.textContent = text.value.trim() ? t("\u590D\u5236\u63D0\u793A\u8BCD\u5E76\u7528\u5916\u90E8\u6D4F\u89C8\u5668\u6253\u5F00 \u2197", "Copy prompt & open externally \u2197") : t("\u5728\u5916\u90E8\u6D4F\u89C8\u5668\u6253\u5F00 \u2197", "Open in external browser \u2197");
+        };
+        refresh();
+        text.addEventListener("input", refresh);
+      }
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        try {
+          const prompt = text?.value.trim();
+          let copied = false;
+          if (text && prompt) {
+            try {
+              await navigator.clipboard.writeText(prompt);
+              copied = true;
+            } catch {
+              text.focus();
+              text.select();
+              try {
+                copied = document.execCommand("copy");
+              } catch {
+              }
+            }
+          }
+          await host.open();
+          if (copied) host.notify(t("\u63D0\u793A\u8BCD\u5DF2\u590D\u5236\u3002\u8BF7\u5728 Flow \u7C98\u8D34\u5E76\u786E\u8BA4\u751F\u6210\u3002", "Prompt copied. Paste it in Flow and confirm generation."), "info");
+          else if (text && prompt) {
+            const notice = document.createElement("span");
+            notice.textContent = t("\u81EA\u52A8\u590D\u5236\u5931\u8D25\uFF0C\u8BF7\u624B\u52A8\u590D\u5236\u5DF2\u9009\u4E2D\u7684\u63D0\u793A\u8BCD\uFF0C\u518D\u5230 Flow \u7C98\u8D34\u3002", "Copy the selected prompt manually and paste it into Flow.");
+            notice.setAttribute("role", "alert");
+            button.parentElement?.appendChild(notice);
+          }
+        } catch {
+          host.notify(t("\u65E0\u6CD5\u6253\u5F00\u6D4F\u89C8\u5668\uFF0C\u8BF7\u8BBF\u95EE https://flow.google.com/", "Open https://flow.google.com/ in your browser."), "error");
+        } finally {
+          button.disabled = false;
+        }
+      });
+    });
+  }
+  async function readPart(blob) {
+    const reader = new FileReader();
+    return new Promise((resolve, reject) => {
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error(t("\u8BFB\u53D6\u6587\u4EF6\u5931\u8D25", "Could not read the file")));
+      reader.readAsDataURL(blob);
+    });
+  }
+  async function importFlowFile(file2, send, signal) {
+    const video = /\.mp4$/i.test(file2.name) || file2.type === "video/mp4";
+    if (!video && !/\.(png|jpe?g|webp)$/i.test(file2.name)) throw new Error(t("\u8BF7\u9009\u62E9 PNG\u3001JPEG\u3001WebP \u6216 MP4\u3002", "Choose a PNG, JPEG, WebP or MP4."));
+    const max = video ? 128 : 6;
+    if (!file2.size || file2.size > max * 1024 * 1024) throw new Error(t(`\u6587\u4EF6\u4E0D\u80FD\u4E3A\u7A7A\uFF0C\u6700\u5927\u652F\u6301 ${max} MB\u3002`, `Select a non-empty file up to ${max} MB.`));
+    if (!video) {
+      const dataUrl = await readPart(file2);
+      signal.throwIfAborted();
+      return send({ action: "image", dataUrl });
+    }
+    let transferId;
+    const partSize = 3 * 1024 * 1024;
+    try {
+      for (let offset = 0; offset < file2.size; offset += partSize) {
+        const part = await readPart(file2.slice(offset, offset + partSize));
+        signal.throwIfAborted();
+        const res = await send({ action: "upload", transferId, offset, total: file2.size, chunk: part.split(",")[1] });
+        if (res.clip) return res;
+        transferId = res.transferId;
+      }
+      throw new Error(t("\u89C6\u9891\u672A\u5B8C\u6574\u5BFC\u5165\uFF0C\u8BF7\u91CD\u8BD5\u3002", "Video import was interrupted. Please try again."));
+    } catch (e) {
+      if (transferId) await send({ action: "cancel", transferId }).catch(() => {
+      });
+      throw e;
+    }
+  }
+
   // src/ui/modules/flows-panel.ts
   function resolveWorkflowDesc(w2, plazaPacks) {
     if (!w2) return "";
@@ -30598,7 +32330,8 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
     const clips = proj?.videoClips || [];
     const latest = clips[clips.length - 1] || null;
     const latestUrl = latest ? state2.imageCache.get(latest.path) : null;
-    const provider = state2.vidProvider === "veo" ? "veo" : state2.vidProvider === "kinetic" ? "kinetic" : "omni";
+    const provider = state2.vidProvider === "kinetic" ? "kinetic" : state2.vidProvider === "flow" ? "flow" : state2.vidProvider === "veo" ? "veo" : state2.apiStatus?.configured ? "omni" : "flow";
+    const isFlow = provider === "flow";
     const operation = provider === "omni" && (state2.vidOperation === "extend" || state2.vidOperation === "edit") ? state2.vidOperation : "generate";
     const ar = state2.vidAspectRatio || "16:9";
     const res = state2.vidResolution || "720p";
@@ -30609,7 +32342,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
     const selectedClipId = state2.vidSourceClipId || latest?.id || "";
     const isOmni = provider === "omni";
     const isModifyOp = isOmni && (operation === "extend" || operation === "edit");
-    const promptPlaceholder = operation === "extend" ? t(
+    const promptPlaceholder = isFlow ? t("\u63CF\u8FF0\u753B\u9762\u3001\u52A8\u4F5C\u3001\u8FD0\u955C\u548C\u58F0\u97F3\u2026", "Describe the scene, motion, camera and sound\u2026") : operation === "extend" ? t(
       "\u7EED\u5199\u4E0B\u4E00\u6BB5\u52A8\u4F5C\uFF08\u53EF\u7559\u7A7A\u81EA\u52A8\u987A\u5EF6\uFF09\uFF1A\u4F8B\u5982\u300C\u955C\u5934\u7EE7\u7EED\u5411\u524D\u63A8\u8FDB\u7A7F\u8FC7\u4E91\u96FE\uFF0C\u8FDC\u5904\u6696\u91D1\u8272\u706F\u5854\u4EAE\u8D77\uFF0C\u6D77\u98CE\u58F0\u6E10\u5F3A\u300D\u2026",
       "Continue the shot (leave blank to auto-continue): e.g., camera pushes forward through mist as a warm lighthouse glows ahead, ocean wind rising\u2026"
     ) : operation === "edit" ? t(
@@ -30624,18 +32357,16 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
     <div class="cf-module-shell">
       <div class="cf-module-main">
         <div class="cf-card">
-          <div class="cf-card-head">
+          <div class="cf-card-head cf-video-head">
             <div>
-              <h3 class="cf-card-title">${t("Video Studio \xB7 Gemini Omni 1.2 Flash \u539F\u751F\u89C6\u9891\u5DE5\u574A", "Video Studio \xB7 Gemini Omni 1.2 Flash")}</h3>
-              <p class="cf-card-sub">${t(
-      `\u9ED8\u8BA4\u76F4\u8FDE\u5B98\u65B9 <strong>Gemini Omni 1.2 Flash</strong>\uFF08\u6807\u51C6 <span class="mono">GEMINI_API_KEY</span> \u4E00\u952E\u53EF\u7528\uFF09\uFF1A3\u201315s \u771F AI \u89C6\u9891\u4E0E<strong>\u539F\u751F\u7ACB\u4F53\u58F0\u97F3\u6548</strong>\u3001\u9996\u5C3E\u5E27\u63D2\u503C\u3001\u6700\u591A 6 \u5F20\u53C2\u8003\u5E93\u751F\u89C6\u9891\u3001\u591A\u8F6E\u7EED\u5199\uFF08Extend\uFF09\u4E0E\u5BF9\u8BDD\u6539\u89C6\u9891\uFF08Edit\uFF09\uFF1B\u53E6\u4FDD\u7559\u96F6\u6210\u672C\u672C\u5730 Kinetic \u4E0E\u81EA\u5B9A\u4E49 Veo \u7F51\u5173\u3002`,
-      `Powered by <strong>Gemini Omni 1.2 Flash</strong> (works out of the box with <span class="mono">GEMINI_API_KEY</span>): 3\u201315s AI video with <strong>native stereo audio</strong>, start/end frames, up to 6 Ingredients, Extend, and Conversational Edit \u2014 plus free local Kinetic and custom Veo.`
-    )}</p>
+              <h3 class="cf-card-title">${t("\u89C6\u9891\u5DE5\u574A", "Video Studio")}</h3>
+              <p class="cf-card-sub">${isFlow ? t("\u4F7F\u7528\u81EA\u5DF1\u7684 Google Flow \u4F1A\u5458\u79EF\u5206\uFF0C\u53D6\u56DE\u7684\u89C6\u9891\u4F1A\u52A0\u5165\u65F6\u95F4\u7EBF\u3002", "Use your Google Flow credits. Imported clips appear on your timeline.") : isOmni ? t("Omni API \u652F\u6301 3\u201315 \u79D2\u89C6\u9891\u3001\u9996\u5C3E\u5E27\u4E0E\u7EED\u5199\u3002\u6309\u6240\u9009 API \u670D\u52A1\u8BA1\u8D39\u3002", "Omni API supports 3\u201315s clips, keyframes and extensions. API billing applies.") : provider === "kinetic" ? t("\u672C\u673A\u6E32\u67D3\uFF0C\u65E0\u9700\u8054\u7F51\u3002", "Local rendering works offline.") : t("\u4F7F\u7528\u5355\u72EC\u914D\u7F6E\u7684 Veo \u670D\u52A1\u3002", "Uses the configured Veo service.")}</p>
             </div>
-            <div class="cf-seg">
-              <button class="cf-seg-btn ${provider === "omni" ? "is-active" : ""}" data-vid-prov="omni">Omni 1.2 Flash</button>
+            <div class="cf-seg" style="flex-wrap:wrap;max-width:100%">
+              <button class="cf-seg-btn ${isFlow ? "is-active" : ""}" data-vid-prov="flow">Google Flow</button>
+              ${state2.apiStatus?.configured ? `<button class="cf-seg-btn ${isOmni ? "is-active" : ""}" data-vid-prov="omni">Omni API</button>` : ""}
               <button class="cf-seg-btn ${provider === "kinetic" ? "is-active" : ""}" data-vid-prov="kinetic">${t("Kinetic \u672C\u5730", "Kinetic Local")}</button>
-              <button class="cf-seg-btn ${provider === "veo" ? "is-active" : ""}" data-vid-prov="veo">${state2.apiStatus?.effectiveAuthMode === "vertex_adc" ? "Veo 3.1 GA (Vertex)" : t("\u81EA\u5B9A\u4E49 Veo", "Custom Veo")}</button>
+              ${state2.apiStatus?.veoConfigured || state2.apiStatus?.configured ? `<button class="cf-seg-btn ${provider === "veo" ? "is-active" : ""}" data-vid-prov="veo">${state2.apiStatus?.effectiveAuthMode === "vertex_adc" ? "Veo 3.1 GA (Vertex)" : t("\u81EA\u5B9A\u4E49 Veo", "Custom Veo")}</button>` : ""}
             </div>
           </div>
 
@@ -30653,12 +32384,13 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
             </div>
           ` : ""}
 
-          <textarea id="inp-vid-prompt" class="cf-prompt-textarea" rows="2" placeholder="${esc3(promptPlaceholder)}">${esc3(state2.vidPrompt || "")}</textarea>
+          <textarea id="inp-vid-prompt" class="cf-prompt-textarea" rows="2" ${isFlow ? 'data-flow-compose="video" maxlength="5000"' : ""} aria-label="${t("\u89C6\u9891\u63D0\u793A\u8BCD", "Video prompt")}" placeholder="${esc3(promptPlaceholder)}">${esc3(state2.vidPrompt || "")}</textarea>
 
+          ${isFlow ? flowAction("video", false, latest?.provider === "Google Flow") : `
           ${provider === "veo" && !state2.apiStatus?.veoConfigured ? `<div style="font-size:11.5px;color:var(--cf-text-2);background:var(--cf-raised);border:1px solid var(--cf-line);border-radius:8px;padding:8px 10px;">
                    ${t(
-      `\u63D0\u793A\uFF1AGemini Developer API \u5DF2\u4E0B\u7EBF\u65E7\u7248 <span class="mono">veo-3.1-*-preview</span>\u3002\u5EFA\u8BAE\u76F4\u63A5\u5207\u56DE <strong>Omni 1.2 Flash</strong>\uFF0C\u6216\u5728\u53F3\u4E0A\u89D2\u300CAPI \u8BBE\u7F6E\u300D\u5207\u5230 <strong>Google OAuth (Vertex AI)</strong> \u539F\u751F\u89E3\u9501\u5B98\u65B9 <strong>Veo 3.1 GA</strong>\uFF08<span class="mono">veo-3.1-generate-001</span>\uFF09\u3002`,
-      `Note: Gemini Developer API retired legacy <span class="mono">veo-3.1-*-preview</span>. Switch back to <strong>Omni 1.2 Flash</strong>, or enable <strong>Google OAuth (Vertex AI)</strong> in API Settings to unlock official <strong>Veo 3.1 GA</strong> (<span class="mono">veo-3.1-generate-001</span>).`
+      `\u63D0\u793A\uFF1AGemini Developer API \u5DF2\u4E0B\u7EBF\u65E7\u7248 <span class="mono">veo-3.1-*-preview</span>\u3002\u5EFA\u8BAE\u76F4\u63A5\u5207\u56DE <strong>Omni 1.2 Flash</strong>\uFF0C\u6216\u5728\u53F3\u4E0A\u89D2\u300CAI \u751F\u6210\u670D\u52A1\u300D\u5207\u5230 <strong>Vertex AI (ADC)</strong> \u539F\u751F\u89E3\u9501\u5B98\u65B9 <strong>Veo 3.1 GA</strong>\uFF08<span class="mono">veo-3.1-generate-001</span>\uFF09\u3002`,
+      `Note: Gemini Developer API retired legacy <span class="mono">veo-3.1-*-preview</span>. Switch back to <strong>Omni 1.2 Flash</strong>, or enable <strong>Vertex AI (ADC)</strong> in AI generation settings to unlock official <strong>Veo 3.1 GA</strong> (<span class="mono">veo-3.1-generate-001</span>).`
     )}
                  </div>` : ""}
 
@@ -30734,17 +32466,22 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
             <button class="cf-btn cf-btn-primary" id="btn-vid-run">${icons.spark} ${actionLabel}</button>
           </div>
 
+          `}
+
           ${latest ? (() => {
       const loadErr = state2.assetErrors?.get?.(latest.path) || "";
       const isLoading = Boolean(state2.loadingAssets?.has?.(latest.path));
       const fallbackHtml = latestUrl ? `<video class="cf-video-player" src="${latestUrl}" controls playsinline></video>` : `<div class="cf-hint" style="padding:10px 12px;border:1px solid var(--cf-border);border-radius:8px;background:var(--cf-surface-2);font-size:11px;color:var(--cf-text-2);">${isLoading ? t("\u6B63\u5728\u8F7D\u5165\u89C6\u9891\u9884\u89C8\u2026", "Loading video preview\u2026") : loadErr ? esc3(loadErr) : t("\u89C6\u9891\u6682\u672A\u8F7D\u5165\u5185\u8054\u9884\u89C8\uFF08\u672C\u5730\u6587\u4EF6\u8DEF\u5F84\u89C1\u4E0B\u65B9\uFF09\u3002", "Inline preview unavailable (local file path shown below).")}</div>`;
       return `${fallbackHtml}
                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                   <span class="mono" style="font-size:11px;color:var(--cf-text-2);word-break:break-all;">[${esc3(latest.provider)}${latest.resolution ? ` \xB7 ${esc3(latest.resolution)}` : ""}${latest.hasNativeAudio ? t(" \xB7 \u539F\u58F0", " \xB7 Audio") : ""}] ${esc3(latest.path)}</span>
+                   <details class="cf-clip-info">
+                     <summary>${esc3(latest.provider)}${latest.resolution ? ` \xB7 ${esc3(latest.resolution)}` : ""}${Number.isFinite(latest.durationSec) ? " \xB7 " + Number(latest.durationSec.toFixed(1)) + t(" \u79D2", "s") : ""}${latest.hasNativeAudio ? t(" \xB7 \u539F\u58F0", " \xB7 Audio") : ""}</summary>
+                     <span class="mono">${esc3(latest.path)}</span>
+                   </details>
                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                     <button class="cf-chip" id="btn-vid-quick-extend">${t("\u7EED\u5199\u5EF6\u957F \u2192", "Extend \u2192")}</button>
-                     <button class="cf-chip" id="btn-vid-quick-edit">${t("\u5BF9\u8BDD\u7CBE\u4FEE \u2192", "Edit Clip \u2192")}</button>
-                     <button class="cf-btn" id="btn-vid-goto-tl">${t("\u524D\u5F80 Scene Builder \u2192", "Open Scene Builder \u2192")}</button>
+                     ${!isFlow && state2.apiStatus?.configured ? `<button class="cf-chip" id="btn-vid-quick-extend">${t("\u7EED\u5199\u5EF6\u957F \u2192", "Extend \u2192")}</button>
+                     <button class="cf-chip" id="btn-vid-quick-edit">${t("\u5BF9\u8BDD\u7CBE\u4FEE \u2192", "Edit Clip \u2192")}</button>` : ""}
+                     <button class="cf-btn" id="btn-vid-goto-tl">${t("\u67E5\u770B\u65F6\u95F4\u7EBF \u2192", "Open timeline \u2192")}</button>
                    </div>
                  </div>`;
     })() : ""}
@@ -31353,7 +33090,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
 
   // src/ui/app.ts
   var mockBridge = window.__CRAFT_FLOW_MOCK__ || null;
-  var mcpApp = mockBridge ? null : new l({ name: "Craft Flow", version: "0.2.0" }, {});
+  var mcpApp = mockBridge ? null : new l({ name: "Craft Flow", version: "0.3.5" }, {});
   var state = {
     ready: false,
     canMessage: false,
@@ -31422,6 +33159,8 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
     stagedImagePath: null,
     stagedImageName: null,
     intakePrompt: "",
+    flowOutput: "image",
+    localPickerOpen: false,
     extractLayerCount: 4,
     extractImageSize: "1K",
     extractAspectRatio: "auto",
@@ -31497,7 +33236,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
     bpSelectedId: null,
     bpShowOrig: false,
     bpPrompt: "",
-    vidProvider: "omni",
+    vidProvider: "flow",
     vidOperation: "generate",
     vidResolution: "720p",
     vidAspectRatio: "16:9",
@@ -31558,6 +33297,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
     render();
   }
   var NON_FLUSH_TOOLS = /* @__PURE__ */ new Set([
+    "studio_google_account",
     "studio_save_project",
     "studio_check_rev",
     "studio_load_asset",
@@ -31573,12 +33313,16 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
   var MAX_MCP_STDIO_JSON_BYTES = 88e5;
   var SVG_EXTERNAL_ASSET_PLACEHOLDER = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
   async function callTool(name, args = {}, opts) {
-    if (!NON_FLUSH_TOOLS.has(name) && state.project && (editSeq > savedSeq || saveTimer || state.conflictServerProject)) {
+    const flowImport = name === "studio_google_flow" && (args.action === "macImport" || args.action === "macCollect");
+    const flowLaunch = name === "studio_google_flow" && !flowImport && (String(args.action).startsWith("mac") || ["open", "cancel", "status", "disconnect", "quote", "browserStatus", "browserStop"].includes(String(args.action)));
+    if (!flowLaunch && !NON_FLUSH_TOOLS.has(name) && state.project && (editSeq > savedSeq || saveTimer || state.conflictServerProject)) {
       const flushed = await flushPendingSave();
       if (!flushed) {
         throw new Error(t("\u5F53\u524D\u5DE5\u7A0B\u6709\u672A\u4FDD\u5B58\u4FEE\u6539\u6216\u7248\u672C\u51B2\u7A81\uFF0C\u8BF7\u5148\u5728\u9876\u680F\u5904\u7406\u51B2\u7A81/\u91CD\u8BD5\u4FDD\u5B58\u540E\u518D\u7EE7\u7EED\u64CD\u4F5C\u3002", "This project has unsaved changes or a revision conflict. Resolve or retry saving in the top bar first."));
       }
     }
+    if (flowImport && state.project?.id !== args.projectId)
+      throw new Error(t("\u8BF7\u5207\u56DE\u539F\u5DE5\u7A0B\u540E\u518D\u53D6\u56DE\u4F5C\u54C1\u3002", "Return to the original project to import this result."));
     const estimatedFrameBytes = new TextEncoder().encode(
       JSON.stringify({ jsonrpc: "2.0", id: 0, method: "tools/call", params: { name, arguments: args } })
     ).length;
@@ -31612,7 +33356,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
         }
       }
     };
-    const sig = opts?.signal ?? (isLongOp ? activeAbortController?.signal : void 0);
+    const sig = opts?.signal ?? (isLongOp && !flowLaunch && name !== "studio_google_account" ? activeAbortController?.signal : void 0);
     if (sig) reqOpts.signal = sig;
     const res = await mcpApp.callServerTool({ name, arguments: args }, reqOpts);
     if (res?.isError) {
@@ -33899,18 +35643,129 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       el.addEventListener("click", hide2);
     });
   }
+  var google = accountControls(
+    (action) => callTool("studio_google_account", { action }, { timeoutMs: 195e3 }),
+    esc2,
+    (visible) => {
+      if (state.modal && state.modal.kind !== "account" && !(visible && state.modal.kind === "settings")) return;
+      state.modal = visible ? { kind: "account" } : null;
+      renderModal();
+      if (visible) bindModalEvents();
+    },
+    (message) => showToast(message, "info")
+  );
+  function redrawFlowStudio() {
+    renderModal();
+    bindModalEvents();
+  }
+  var studio = flowStudioPanel({
+    canAsk: () => state.canMessage && !!(mockBridge?.sendMessage || mcpApp),
+    ask: async (text) => {
+      const sender = mockBridge || mcpApp;
+      if (!state.canMessage || !sender?.sendMessage) throw new Error("No conversation");
+      const result = await sender.sendMessage({ role: "user", content: [{ type: "text", text }] });
+      if (result?.isError) throw new Error("Message was declined");
+    },
+    call: (args) => callTool("studio_google_flow", args),
+    escape: esc2,
+    visible: () => state.modal?.kind === "flowStudio",
+    redraw: redrawFlowStudio,
+    project: () => state.project?.id,
+    complete: async (args) => {
+      const direct = args.action === "generate" && String(args.linkId).startsWith("mac-");
+      const importing = args.action === "macImport" || args.action === "macCollect";
+      if (state.busy || state.project?.id !== args.projectId) {
+        if (importing && state.modal?.kind === "flowStudio") studio.recover();
+        return;
+      }
+      state.modal = null;
+      const video = args.mode === "video";
+      const retrieving = importing || args.action === "latest" || args.action === "browserReceive";
+      setBusy(
+        retrieving ? t("\u53D6\u56DE Flow \u4F5C\u54C1", "Retrieve from Flow") : video ? t("Flow \u6B63\u5728\u751F\u89C6\u9891", "Creating video in Flow") : t("Flow \u6B63\u5728\u751F\u56FE", "Creating image in Flow"),
+        retrieving ? t("\u6B63\u5728\u6838\u5BF9\u5E76\u53D6\u56DE\u4F5C\u54C1\u2026", "Checking and importing the selected media\u2026") : t("\u6B63\u5728\u6838\u5BF9\u8BBE\u7F6E\u5E76\u7B49\u5F85\u5B98\u7F51\u7ED3\u679C\u3002\u8BF7\u52FF\u91CD\u590D\u63D0\u4EA4\u3002", "Checking settings and waiting for Flow. Please don't submit again.")
+      );
+      try {
+        const result = await callTool("studio_google_flow", direct ? { ...args, trackInPanel: true } : args, { timeoutMs: 61e4, signal: activeAbortController.signal });
+        if (direct && result.tracking === true) {
+          if (state.project?.id !== args.projectId) {
+            showToast(t("\u751F\u6210\u5DF2\u63D0\u4EA4\uFF0C\u56DE\u5230\u539F\u5DE5\u7A0B\u53EF\u7EE7\u7EED\u68C0\u67E5\u3002", "Submitted. Resume tracking in the original project."), "info");
+            return;
+          }
+          state.modal = { kind: "flowStudio" };
+          if (!activeAbortController || activeAbortController.signal.aborted) studio.recover(true);
+          else studio.startTracking(result);
+          return;
+        }
+        if (state.project?.id !== args.projectId) {
+          showToast(t("\u5DF2\u5BFC\u5165\u539F\u5DE5\u7A0B\u3002", "Imported into the original project."), "info");
+          return;
+        }
+        if (result.clip) state.vidSourceClipId = result.clip.id;
+        hydrateFromPayload({ ...result, requestedMode: video ? "video" : "extract" });
+        studio.imported();
+        showToast(video ? t("Flow \u89C6\u9891\u5DF2\u52A0\u5165\u65F6\u95F4\u7EBF", "Flow clip added to timeline") : t("Flow \u56FE\u7247\u5DF2\u52A0\u5165\u56FE\u5C42", "Flow image added as a layer"), "accent");
+      } catch (e) {
+        const stopped = !activeAbortController || activeAbortController.signal.aborted;
+        if ((!stopped || direct || importing) && state.project?.id === args.projectId) {
+          state.modal = { kind: "flowStudio" };
+          if (importing) studio.recover(false, stopped ? void 0 : e.message, true);
+          else if (stopped || direct && (e.structuredContent?.errorCode === "FLOW_UNCERTAIN" || e.message?.startsWith("[FLOW_UNCERTAIN]"))) studio.recover(true);
+          else if (e.structuredContent?.errorCode === "FLOW_RECOVER" || e.message?.startsWith("[FLOW_RECOVER]")) studio.recover();
+          else if (e.structuredContent?.errorCode === "FLOW_REVIEW" || e.message?.startsWith("[FLOW_REVIEW]")) await studio.refresh();
+          else studio.showFailure(e.message || t("\u672A\u53D6\u56DE\u4F5C\u54C1\uFF0C\u8BF7\u68C0\u67E5 Flow\u3002", "Check Flow for your result."));
+        }
+      } finally {
+        clearBusy();
+      }
+    }
+  });
+  var flowPreview = "";
+  async function importFlowDownload(file2) {
+    if (state.busy) return;
+    const projectId = state.project?.id;
+    if (state.modal?.kind === "intake" || state.modal?.kind === "flowStudio") state.modal = null;
+    setBusy(t("\u5BFC\u5165 Flow \u4F5C\u54C1", "Import Flow media"), file2.name);
+    const signal = activeAbortController.signal;
+    try {
+      const result = await importFlowFile(file2, (args) => {
+        if (args.action !== "cancel" && state.project?.id !== projectId) throw new Error(t("\u5DE5\u7A0B\u5DF2\u5207\u6362\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u6587\u4EF6\u3002", "Project changed. Choose the file again."));
+        return callTool("studio_google_flow", { ...args, projectId }, { signal: args.action === "cancel" ? void 0 : signal });
+      }, signal);
+      if (state.project?.id !== projectId) return;
+      if (result.clip) {
+        state.vidSourceClipId = result.clip.id;
+        if (file2.size > 68e5) {
+          if (flowPreview) {
+            URL.revokeObjectURL(state.imageCache.get(flowPreview) || "");
+            state.imageCache.delete(flowPreview);
+          }
+          flowPreview = result.clip.path;
+          state.imageCache.set(flowPreview, URL.createObjectURL(file2));
+        }
+      }
+      studio.imported();
+      hydrateFromPayload({ ...result, requestedMode: result.clip ? "video" : "extract" });
+      showToast(result.clip ? t("\u5DF2\u5C06\u89C6\u9891\u52A0\u5165\u65F6\u95F4\u7EBF", "Added the clip to your timeline") : t("\u5DF2\u5C06\u56FE\u7247\u52A0\u5165\u56FE\u5C42", "Added the image as a layer"), "accent");
+    } catch (e) {
+      if (!signal.aborted) showToast(e.message || t("\u5BFC\u5165\u5931\u8D25", "Import failed"), "error");
+    } finally {
+      clearBusy();
+    }
+  }
+  function isFlowComposer() {
+    return state.activeModule === "extract" && !state.project?.layers.length && !state.apiStatus.configured || state.activeModule === "video" && state.vidProvider === "flow";
+  }
   function renderApiMissingBanner() {
-    if (state.apiStatus.configured) return "";
+    if (state.apiStatus.configured || isFlowComposer()) return "";
     return `
     <div class="cf-api-banner">
       <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-        <span class="cf-dot-status is-unset"></span>
         <span style="font-size:12px;color:var(--cf-text-1);">${t(
-      "\u5C1A\u672A\u914D\u7F6E <strong>GEMINI_API_KEY</strong> \u6216 <strong>Google OAuth (Vertex ADC)</strong>\uFF08AI \u751F\u6210\u7C7B\u529F\u80FD\u5C06\u65E0\u6CD5\u8FD0\u884C\uFF0C\u672C\u5730\u67E5\u770B/\u7F16\u8F91\u4E0E\u7EAF\u672C\u5730\u89C6\u5DEE\u4ECD\u53EF\u7528\uFF09",
-      "Neither <strong>GEMINI_API_KEY</strong> nor <strong>Google OAuth (Vertex ADC)</strong> is configured (AI generation is disabled; local canvas editing and 2.5D parallax still work)."
+      "\u4F7F\u7528\u81EA\u5DF1\u7684 Google Flow \u79EF\u5206\u751F\u56FE\u3001\u751F\u89C6\u9891\uFF0C\u65E0\u9700 API Key\u3002",
+      "Create images and videos with your Google Flow credits. No API key needed."
     )}</span>
       </div>
-      <button class="cf-btn cf-btn-primary" id="btn-banner-open-key" style="height:26px;padding:0 12px;font-size:11px;white-space:nowrap;">${t("\u914D\u7F6E Key / \u767B\u5F55", "Configure Auth")}</button>
     </div>
   `;
   }
@@ -34005,13 +35860,13 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
         <button class="cf-chip mono" id="btn-lang-toggle" title="${t("\u5207\u6362\u754C\u9762\u8BED\u8A00 (English / \u7B80\u4F53\u4E2D\u6587)", "Switch UI language (English / \u7B80\u4F53\u4E2D\u6587)")}" style="height:28px;padding:0 8px;font-size:11px;font-weight:600;">${langEn ? "\u4E2D" : "EN"}</button>
         ${state.conflictServerProject ? `<button class="cf-chip is-active" id="btn-conflict-keep-mine" title="${t("\u4EE5\u5F53\u524D\u672C\u5730\u8349\u7A3F\u8986\u76D6\u670D\u52A1\u7AEF\u6700\u65B0\u7248\u672C", "Overwrite server version with your local draft")}" style="border-color:rgba(232,84,50,0.75);color:var(--cf-accent-hover);">${t("\u51B2\u7A81 \xB7 \u4FDD\u7559\u6211\u7684\u4FEE\u6539", "Conflict \xB7 Keep Mine")}</button>
                <button class="cf-chip" id="btn-conflict-use-server" title="${t("\u653E\u5F03\u672C\u5730\u8349\u7A3F\uFF0C\u91C7\u7528 Agent \u6700\u65B0\u7248\u672C", "Discard local draft and load latest Agent version")}">${t("\u91C7\u7528\u670D\u52A1\u7AEF\u6700\u65B0", "Use Latest")}</button>` : state.saveError ? `<button class="cf-chip is-active" id="btn-retry-save" title="${esc2(state.saveErrorMsg || t("\u70B9\u51FB\u91CD\u8BD5\u4FDD\u5B58", "Click to retry saving"))}" style="border-color:rgba(232,84,50,0.65);color:var(--cf-accent-hover);">${t("\u672A\u4FDD\u5B58 \xB7 \u91CD\u8BD5", "Unsaved \xB7 Retry")}</button>` : ""}
-        <button class="cf-api-pill" id="btn-api-settings" title="${t("\u914D\u7F6E Gemini API Key \u6216 Google OAuth (Vertex AI ADC)", "Configure Gemini API Key or Google OAuth (Vertex AI ADC)")}">
-          <span class="cf-dot-status ${apiReady ? "is-ready" : "is-unset"}"></span>
-          <span>${apiReady ? state.apiStatus.effectiveAuthMode === "vertex_adc" ? t("OAuth \u5C31\u7EEA", "OAuth Ready") : t("API \u5C31\u7EEA", "API Ready") : t("\u914D\u7F6E Key / \u767B\u5F55", "Setup Auth")}</span>
-          <span class="cf-api-source mono">\xB7 ${esc2(state.apiStatus.source)}</span>
+        <button class="cf-api-pill" id="btn-api-settings" title="${apiReady ? t("\u751F\u6210\u670D\u52A1\u8BBE\u7F6E", "AI generation settings") + " \xB7 " + esc2(state.apiStatus.source) : t("\u53EF\u9009\u7684 API \u8BBE\u7F6E\u3002\u4F7F\u7528 Google Flow \u65F6\u53EF\u8DF3\u8FC7\u3002", "Optional API settings. Google Flow works without these.")}">
+          ${apiReady ? '<span class="cf-dot-status is-ready"></span>' : ""}
+          <span>${apiReady ? state.apiStatus.effectiveAuthMode === "vertex_adc" ? "Vertex AI" : "API" : t("\u8BBE\u7F6E", "Settings")}</span>
         </button>
+        ${flowHeader()}
         ${state.canUpdateContext ? `<button class="cf-btn cf-btn-attach" id="btn-attach-agent" title="${t("\u628A\u5F53\u524D\u753B\u5E03\u4E0E\u72B6\u6001\u9644\u5230\u4E0B\u4E00\u6761\u5BF9\u8BDD\u6D88\u606F", "Attach current canvas & selection to next chat message")}">${t("\u9644\u5230\u4E0B\u6761\u6D88\u606F", "Attach Context")}</button>` : ""}
-        ${state.canMessage ? `<button class="cf-btn cf-btn-primary" id="btn-send-agent" title="${t("\u7ACB\u5373\u53D1\u9001\u5F53\u524D Craft Flow \u72B6\u6001\u7ED9 Agent \u534F\u540C\u4FEE\u6539", "Send current Craft Flow state to Agent now")}">${t("\u53D1\u7ED9 Agent", "Send to Agent")}</button>` : ""}
+        ${state.canMessage ? `<button class="cf-btn ${isFlowComposer() ? "" : "cf-btn-primary"}" id="btn-send-agent" title="${t("\u7ACB\u5373\u53D1\u9001\u5F53\u524D Craft Flow \u72B6\u6001\u7ED9 Agent \u534F\u540C\u4FEE\u6539", "Send current Craft Flow state to Agent now")}">${t("\u53D1\u7ED9 Agent", "Send to Agent")}</button>` : ""}
       </div>
     </header>
   `;
@@ -34048,21 +35903,22 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
     const activeRefs = (state.ingredients || []).filter((i2) => i2.active).length;
     const langEn = isEn();
     const renderBtn = (m2) => {
+      const create = m2.id === "extract" && !state.apiStatus.configured && !state.project?.layers.length;
       const badge = m2.id === "ingredients" && activeRefs > 0 ? `${activeRefs}/14` : pickModBadge(m2);
       const tipSub = langEn ? "" : m2.enLabel || m2.id;
       return `
       <button
         class="cf-rail-item ${m2.status === "planned" ? "is-planned" : ""} ${state.activeModule === m2.id ? "is-active" : ""}"
         data-module="${esc2(m2.id)}"
-        data-tip-title="${esc2(pickModTitle(m2))}"
-        data-tip-en="${esc2(tipSub)}"
-        data-tip-engine="${esc2(pickModEngine(m2))}"
-        data-tip-desc="${esc2(pickModSummary(m2))}"
-        data-tip-use="${esc2(pickModUseCase(m2))}"
+        data-tip-title="${create ? t("\u4F1A\u5458\u521B\u4F5C", "Create with Google Flow") : esc2(pickModTitle(m2))}"
+        data-tip-en="${create ? "" : esc2(tipSub)}"
+        data-tip-engine="${create ? "Google Flow" : esc2(pickModEngine(m2))}"
+        data-tip-desc="${create ? t("\u4F7F\u7528\u81EA\u5DF1\u7684 Flow \u79EF\u5206\u751F\u56FE\u6216\u751F\u89C6\u9891\u3002", "Create images and videos with your Flow credits.") : esc2(pickModSummary(m2))}"
+        data-tip-use="${create ? t("\u786E\u8BA4\u6240\u9700\u79EF\u5206\u540E\u624D\u4F1A\u751F\u6210\u3002", "Review the cost before submitting.") : esc2(pickModUseCase(m2))}"
       >
         ${iconFor(m2.id)}
-        <span class="cf-rail-label">${esc2(pickModLabel(m2))}</span>
-        <span class="cf-rail-badge">${esc2(badge)}</span>
+        <span class="cf-rail-label">${create ? t("\u521B\u4F5C", "Create") : esc2(pickModLabel(m2))}</span>
+        <span class="cf-rail-badge">${create ? "FLOW" : esc2(badge)}</span>
       </button>
     `;
     };
@@ -34105,6 +35961,8 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
   }
   function renderEmptyStage() {
     const isSvg = state.activeModule === "svg";
+    const flowFirst = !isSvg && !state.apiStatus.configured;
+    const output2 = flowFirst ? state.flowOutput : "image";
     const stagedUrl = state.stagedImagePath ? state.imageCache.get(state.stagedImagePath) : null;
     const dirChips = state.quickDirs.map(
       (d2) => `<button class="cf-chip" data-scan-dir="${esc2(d2.path)}">${esc2(d2.label)}</button>`
@@ -34126,9 +35984,9 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       <div class="cf-empty-card">
         <div class="cf-empty-head">
           <div>
-            <h2 class="cf-empty-title">${isSvg ? t("SVG Editor \xB7 \u53EF\u7F16\u8F91\u5206\u5C42\u77E2\u91CF\u5DE5\u574A", "SVG Editor \xB7 Editable Layered Vector Studio") : t("Image Extract \xB7 \u667A\u80FD\u62C6\u900F\u660E\u56FE\u5C42", "Image Extract \xB7 RGBA Layer Decomposition")}</h2>
+            <h2 class="cf-empty-title">${flowFirst ? `<span class="cf-flow-membership">${googleIcon}${t("\u7528 Google Flow \u521B\u4F5C", "Create with Google Flow")}</span>` : isSvg ? t("SVG Editor \xB7 \u53EF\u7F16\u8F91\u5206\u5C42\u77E2\u91CF\u5DE5\u574A", "SVG Editor \xB7 Editable Layered Vector Studio") : t("Image Extract \xB7 \u667A\u80FD\u62C6\u900F\u660E\u56FE\u5C42", "Image Extract \xB7 RGBA Layer Decomposition")}</h2>
             <p class="cf-empty-desc">
-              ${isSvg ? t(
+              ${flowFirst ? t("\u4F7F\u7528\u81EA\u5DF1\u8D26\u53F7\u7684\u4F1A\u5458\u79EF\u5206\uFF0C\u65E0\u9700 API Key\u3002", "Use your own Flow credits. No API key needed.") : isSvg ? t(
       "\u8F93\u5165\u63D0\u793A\u8BCD\u76F4\u63A5\u751F\u6210\u542B\u5B9E\u65F6\u6587\u5B57\u4E0E\u56FE\u5C42\u7EC4\u7684 SVG\uFF0C\u6216\u8F7D\u5165\u4E00\u5F20\u5E73\u9762\u56FE\u9006\u5411\u8F6C\u4E3A\u53EF\u7F16\u8F91\u5206\u5C42 SVG\u3002",
       "Generate layered SVG with live <text> nodes and semantic groups from a prompt, or convert any flat image into editable layered SVG."
     ) : t(
@@ -34137,13 +35995,15 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
     )}
             </p>
           </div>
-          <div class="cf-seg">
+          ${flowFirst ? `<div class="cf-seg" role="group" aria-label="${t("\u751F\u6210\u7C7B\u578B", "Output type")}">
+            ${["image", "video"].map((kind) => `<button type="button" class="cf-seg-btn ${kind === output2 ? "is-active" : ""}" data-flow-output="${kind}" aria-pressed="${kind === output2}">${kind === "image" ? t("\u751F\u56FE", "Image") : t("\u751F\u89C6\u9891", "Video")}</button>`).join("")}
+          </div>` : `<div class="cf-seg">
             <button class="cf-seg-btn ${!isSvg ? "is-active" : ""}" data-module="extract">Extract</button>
             <button class="cf-seg-btn ${isSvg ? "is-active" : ""}" data-module="svg">SVG Editor</button>
-          </div>
+          </div>`}
         </div>
 
-        ${state.stagedImagePath ? `
+        ${flowFirst ? "" : state.stagedImagePath ? `
           <div class="cf-staged-preview">
             ${stagedUrl ? `<img src="${stagedUrl}" alt="staged" />` : `<div class="cf-layer-thumb">IMG</div>`}
             <div style="flex:1;min-width:0;">
@@ -34165,14 +36025,16 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
           <textarea
             id="cf-intake-prompt"
             class="cf-prompt-textarea"
-            rows="2"
-            placeholder="${isSvg ? state.stagedImagePath ? t("\u53EF\u9009\u8865\u5145\uFF1A\u6307\u5B9A\u9700\u8981\u91CD\u70B9\u62C6\u5206\u6216\u4FDD\u7559\u53EF\u7F16\u8F91\u6587\u5B57\u7684\u533A\u57DF\u2026", "Optional hint: specify elements to separate or keep as editable text\u2026") : t(
+            rows="${flowFirst ? 4 : 2}"
+            ${flowFirst ? `data-flow-compose="${output2}" maxlength="5000" aria-label="${t("\u521B\u4F5C\u63D0\u793A\u8BCD", "Creative prompt")}"` : ""}
+            placeholder="${flowFirst ? output2 === "video" ? t("\u63CF\u8FF0\u52A8\u4F5C\u3001\u8FD0\u955C\u548C\u58F0\u97F3\u3002\u4F8B\u5982\uFF0C\u955C\u5934\u8D34\u8FD1\u6E56\u9762\uFF0C\u7F13\u7F13\u8DDF\u968F\u7EB8\u8239\uFF0C\u8FDC\u5904\u4F20\u6765\u9E1F\u9E23\u3002", "Describe motion, camera and sound. A low camera follows a paper boat across a lake as birds sing in the distance.") : t("\u63CF\u8FF0\u60F3\u8981\u7684\u753B\u9762\u3002\u4F8B\u5982\uFF0C\u65E5\u51FA\u65F6\uFF0C\u4E00\u53EA\u6731\u7EA2\u8272\u7EB8\u8239\u6F02\u5728\u8584\u96FE\u7B3C\u7F69\u7684\u6E56\u9762\u4E0A\u3002", "Describe your image. A red paper boat floats on a misty lake at sunrise.") : isSvg ? state.stagedImagePath ? t("\u53EF\u9009\u8865\u5145\uFF1A\u6307\u5B9A\u9700\u8981\u91CD\u70B9\u62C6\u5206\u6216\u4FDD\u7559\u53EF\u7F16\u8F91\u6587\u5B57\u7684\u533A\u57DF\u2026", "Optional hint: specify elements to separate or keep as editable text\u2026") : t(
       "\u4F8B\u5982\uFF1A\u7C73\u767D\u7EB8\u7EB9\u6781\u7B80\u6742\u5FD7\u5C01\u9762\uFF0C\u6731\u7EA2\u5706\u6708\u4E0E\u58A8\u9ED1\u51E0\u4F55\u5C71\u5F71\uFF0C\u6807\u9898 CRAFT FLOW\uFF0C\u526F\u6807\u9898 LAYER STUDIO\u2026",
       "e.g. Minimal editorial magazine cover on dark slate with vermilion accent bar, headline CRAFT FLOW, subtitle LAYER STUDIO\u2026"
     ) : state.stagedImagePath ? t("\u53EF\u9009\u62C6\u89E3\u63D0\u793A\uFF1A\u4F8B\u5982\u300C\u628A\u843D\u5730\u706F\u3001\u84DD\u8272\u6C99\u53D1\u3001\u5706\u684C\u548C\u80CC\u666F\u5899\u5206\u522B\u62C6\u51FA\u72EC\u7ACB\u56FE\u5C42\u300D\u2026", "Optional split hint: e.g. 'separate camera, amber prism, coffee cup, and walnut desk into distinct layers'\u2026") : t("\u6216\u76F4\u63A5\u8F93\u5165\u753B\u9762\u63CF\u8FF0\uFF0C\u7531 Nano Banana 3 \u8FB9\u751F\u6210\u8FB9\u62C6\u6210\u591A\u5C42 RGBA\u2026", "Or describe a scene directly \u2014 Nano Banana 3 generates and splits it into RGBA layers\u2026")}"
           >${esc2(state.intakePrompt)}</textarea>
 
-          <div class="cf-prompt-controls">
+          ${flowAction(output2, state.apiStatus.configured)}
+          <div class="cf-prompt-controls" ${state.apiStatus.configured ? "" : 'style="display:none"'}>
             <div class="cf-prompt-meta">
               ${isSvg ? `
                 <select id="sel-svg-ar" class="cf-select" title="${t("\u753B\u5E45\u6BD4\u4F8B", "Aspect ratio")}">
@@ -34199,7 +36061,14 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
           </div>
         </div>
 
+        ${flowFirst ? `<button type="button" class="cf-dropzone" data-flow-pick style="padding:12px;flex-direction:row;justify-content:center;flex-wrap:wrap;">
+          ${ICONS.download}
+          <strong>${t("\u5BFC\u5165\u5DF2\u6709\u56FE\u7247\u6216 MP4", "Import an image or MP4")}</strong>
+          <span>${t("\u4E5F\u53EF\u62D6\u5230\u8FD9\u91CC", "or drop it here")}</span>
+        </button>` : ""}
+        ${flowFirst ? `<details id="cf-local-picker" ${state.localPickerOpen ? "open" : ""}><summary>${t("\u4ECE\u5DE5\u4F5C\u533A\u6DFB\u52A0\u56FE\u7247\u6216\u6253\u5F00 SVG", "Add an image or open an SVG from the workspace")}</summary>` : ""}
         <div style="border-top:1px solid var(--cf-line);padding-top:12px;display:flex;flex-direction:column;gap:8px;">
+          ${flowFirst ? `<button type="button" class="cf-chip" data-module="svg" style="align-self:flex-start;">${t("\u6253\u5F00 SVG \u7F16\u8F91\u5668", "Open SVG editor")}</button>` : ""}
           <div class="cf-insp-label">
             <span>${t("\u5DE5\u4F5C\u533A\u5FEB\u901F\u9009\u56FE", "Workspace Quick Media")}</span>
             <span class="mono" style="font-weight:400;color:var(--cf-text-3);">${t(`${state.quickImages.length} \u9879`, `${state.quickImages.length} items`)}</span>
@@ -34217,6 +36086,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
           </div>
           ${thumbCards ? `<div class="cf-thumb-grid">${thumbCards}</div>` : ""}
         </div>
+        ${flowFirst ? "</details>" : ""}
       </div>
     </div>
   `;
@@ -34945,7 +36815,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
     <div class="cf-progress-hud">
       <div class="cf-progress-card">
         <div class="cf-progress-top">
-          <span class="cf-model-pill">${esc2(state.apiStatus.model)}</span>
+          <span class="cf-model-pill">${/\bFlow\b/.test(state.busy.title) ? "Google Flow" : esc2(state.apiStatus.model)}</span>
           <span class="mono" id="cf-hud-elapsed" style="font-size:12px;color:var(--cf-amber);">${formatTimer(Date.now() - state.busy.startedAt)}</span>
         </div>
         <div class="cf-progress-title">${esc2(state.busy.title)}</div>
@@ -34966,7 +36836,11 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       return;
     }
     let content = "";
-    if (state.modal.kind === "settings") {
+    if (state.modal.kind === "flowStudio") {
+      content = studio.modal(ICONS.close);
+    } else if (state.modal.kind === "account") {
+      content = google.modal(ICONS.close);
+    } else if (state.modal.kind === "settings") {
       const rh = state.runtimeHealth;
       const depBlock = rh ? `
         <div style="border-top:1px solid var(--cf-line);padding-top:10px;display:flex;flex-direction:column;gap:5px;">
@@ -34997,31 +36871,31 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       content = `
       <div class="cf-modal" style="width:min(560px,100%);">
         <div class="cf-modal-head">
-          <h3 class="cf-modal-title">${t("Craft Flow \u591A\u5F15\u64CE\u9274\u6743\u4E0E API \u8BBE\u7F6E", "Craft Flow Auth & API Settings")}</h3>
+          <h3 class="cf-modal-title">${t("AI \u751F\u6210\u670D\u52A1", "AI generation settings")}</h3>
           <button class="cf-icon-btn" id="btn-close-modal">${ICONS.close}</button>
         </div>
         <div style="font-size:12px;color:var(--cf-text-2);">
-          ${t("\u5F53\u524D\u751F\u6548\u901A\u9053", "Active Channel")}: <strong>${state.apiStatus.effectiveAuthMode === "vertex_adc" ? "Google OAuth (Vertex AI ADC)" : "Gemini API Key"}</strong> (${state.apiStatus.configured ? t("\u5DF2\u5C31\u7EEA", "Ready") : state.apiStatus.baseUrlInvalid ? t("\u5DF2\u6682\u505C\uFF08Base URL \u65E0\u6548\uFF09", "Paused (Invalid Base URL)") : t("\u672A\u914D\u7F6E", "Unconfigured")} \xB7 ${t("\u6765\u6E90", "Source")}: <span class="mono">${esc2(state.apiStatus.source)}</span>)<br/>
+          ${t("\u5F53\u524D\u751F\u6548\u901A\u9053", "Active Channel")}: <strong>${state.apiStatus.effectiveAuthMode === "vertex_adc" ? "Vertex AI (ADC)" : "Gemini API Key"}</strong> (${state.apiStatus.configured ? t("\u5DF2\u5C31\u7EEA", "Ready") : state.apiStatus.baseUrlInvalid ? t("\u5DF2\u6682\u505C\uFF08Base URL \u65E0\u6548\uFF09", "Paused (Invalid Base URL)") : t("\u672A\u914D\u7F6E", "Unconfigured")} \xB7 ${t("\u6765\u6E90", "Source")}: <span class="mono">${esc2(state.apiStatus.source)}</span>)<br/>
           ${t("\u539F\u751F\u89C6\u9891", "Native Video")}: <strong>${esc2(state.apiStatus.omniVideoModel || "gemini-omni-1.2-flash")}</strong> \xB7
           Veo: <strong>${state.apiStatus.veoConfigured ? esc2(state.apiStatus.veoModel) : t("\u672A\u914D\u7F6E", "Unconfigured")}</strong><br/>
-          ${t("\u6240\u6709\u51ED\u636E\u4EC5\u4FDD\u5B58\u5728\u672C\u673A\uFF08\u6743\u9650 0600\uFF09\uFF0C\u7EDD\u4E0D\u56DE\u4F20\u7ED9\u5BF9\u8BDD\u6A21\u578B\u6216\u5916\u90E8\u811A\u672C\u3002", "All credentials stay strictly on-disk (0600) and are never echoed to LLMs or external scripts.")}
+          ${t("\u4F7F\u7528\u4F1A\u5458\u79EF\u5206\u65F6\uFF0C\u70B9\u9876\u680F\u7684 Google Flow \u5373\u53EF\u3002\u8FD9\u91CC\u7684 API \u670D\u52A1\u5355\u72EC\u8BA1\u8D39\u3002", "Use Google Flow in the header for membership credits. The APIs here are billed separately.")}
         </div>
         <label class="cf-field">
-          <span class="cf-field-label">${t("\u9274\u6743\u6A21\u5F0F\uFF08\u652F\u6301\u514D\u586B Key \u7684\u5B98\u65B9 Google OAuth \u767B\u5F55\uFF09", "Authentication Mode (Supports Keyless Google OAuth)")}</span>
+          <span class="cf-field-label">${t("\u751F\u6210\u670D\u52A1", "Generation service")}</span>
           <select id="sel-cfg-auth-mode" class="cf-select">
-            <option value="auto" ${curAuthMode === "auto" ? "selected" : ""}>${t("\u81EA\u52A8\uFF08\u6709 Gemini API Key \u4F18\u5148\u7528 Key\uFF0C\u65E0 Key \u81EA\u52A8\u542F\u7528 Google OAuth ADC\uFF09", "Auto (Use Gemini API Key if set, otherwise Google OAuth ADC)")}</option>
+            <option value="auto" ${curAuthMode === "auto" ? "selected" : ""}>${t("\u81EA\u52A8\uFF08\u4F18\u5148 Gemini API Key\uFF0C\u5176\u6B21 Vertex AI\uFF09", "Auto (Gemini API key, then Vertex AI)")}</option>
             <option value="api_key" ${curAuthMode === "api_key" ? "selected" : ""}>${t("Gemini API Key\uFF08AI Studio / \u81EA\u5B9A\u4E49\u517C\u5BB9\u7F51\u5173\uFF09", "Gemini API Key (AI Studio / Custom Compatible Gateway)")}</option>
-            <option value="vertex_adc" ${curAuthMode === "vertex_adc" ? "selected" : ""}>${t("Google OAuth \u767B\u5F55\uFF08Vertex AI ADC \xB7 \u652F\u6301\u5B98\u65B9 Veo 3.1 GA\uFF09", "Google OAuth Login (Vertex AI ADC \xB7 Unlocks Official Veo 3.1 GA)")}</option>
+            <option value="vertex_adc" ${curAuthMode === "vertex_adc" ? "selected" : ""}>${t("Vertex AI\uFF08Google Cloud ADC\uFF09", "Vertex AI (Google Cloud ADC)")}</option>
           </select>
         </label>
         <div style="padding:10px 12px;border-radius:10px;background:var(--cf-raised);border:1px solid var(--cf-line-strong);display:flex;flex-direction:column;gap:8px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <div style="font-size:11.5px;font-weight:600;color:var(--cf-text-1);">
-              Google Cloud / Vertex AI OAuth (ADC) \xB7
-              <span style="color:${vtx.ready ? "var(--cf-amber)" : "var(--cf-text-3)"};">${vtx.ready ? `${t("\u5DF2\u5C31\u7EEA", "Ready")}${vtx.accountHint ? ` (${esc2(vtx.accountHint)})` : ""}` : vtx.hasUsableCredential ? t("\u5DF2\u767B\u5F55\uFF0C\u5F85\u586B Project ID", "Signed in \u2014 enter Project ID") : t("\u672A\u68C0\u6D4B\u5230\u672C\u673A ADC", "No local ADC found")}</span>
+              Vertex AI (ADC) \xB7
+              <span style="color:${vtx.ready ? "var(--cf-amber)" : "var(--cf-text-3)"};">${vtx.ready ? `${t("\u5DF2\u5C31\u7EEA", "Ready")}${vtx.accountHint ? ` (${esc2(vtx.accountHint)})` : ""}` : vtx.hasUsableCredential ? t("\u5DF2\u68C0\u6D4B\u5230 ADC\uFF0C\u5F85\u586B Project ID", "ADC found \u2014 enter Project ID") : t("\u672A\u68C0\u6D4B\u5230\u672C\u673A ADC", "No local ADC found")}</span>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button class="cf-chip" id="btn-cfg-vertex-login" ${!vtx.gcloudAvailable ? `title="${t("\u672A\u68C0\u6D4B\u5230 gcloud CLI", "gcloud CLI not detected")}"` : ""}>${t("\u6D4F\u89C8\u5668\u767B\u5F55 Google (ADC)", "Sign in with Google (ADC)")}</button>
+              <button class="cf-chip" id="btn-cfg-vertex-login" ${!vtx.gcloudAvailable ? `title="${t("\u672A\u68C0\u6D4B\u5230 gcloud CLI", "gcloud CLI not detected")}"` : ""}>${t("\u8FDE\u63A5 Vertex AI (ADC)", "Connect Vertex AI (ADC)")}</button>
               <button class="cf-chip" id="btn-cfg-vertex-refresh">${t("\u5237\u65B0\u72B6\u6001", "Refresh")}</button>
             </div>
           </div>
@@ -35081,6 +36955,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
           </div>
         </div>
         ${depBlock}
+        ${google.settings()}
         <div class="cf-modal-foot">
           <button class="cf-btn cf-btn-ghost" id="btn-cfg-clear">${t("\u6E05\u9664\u6240\u6709\u81EA\u5B9A\u4E49 Key", "Clear Saved Keys")}</button>
           <button class="cf-btn cf-btn-primary" id="btn-cfg-save">${t("\u4FDD\u5B58\u8BBE\u7F6E", "Save Settings")}</button>
@@ -35244,7 +37119,20 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
     }
     host.innerHTML = `<div class="cf-modal-backdrop" id="cf-modal-backdrop">${content}</div>`;
   }
+  function bindFlowLaunchers() {
+    bindGoogleFlow({
+      open: () => callTool("studio_google_flow", { action: "open" }),
+      launch: (mode, draft) => {
+        if (state.busy) return;
+        state.modal = { kind: "flowStudio" };
+        studio.begin(mode, draft);
+      },
+      notify: showToast,
+      importFile: importFlowDownload
+    });
+  }
   function bindEvents() {
+    bindFlowLaunchers();
     document.getElementById("btn-proj-picker")?.addEventListener("click", (e) => {
       e.stopPropagation();
       state.projectMenuOpen = !state.projectMenuOpen;
@@ -35363,11 +37251,6 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       showToast(t("\u5DF2\u540C\u6B65\u91C7\u7528\u670D\u52A1\u7AEF\u6700\u65B0\u7248\u672C", "Loaded latest server version"), "info");
       render();
     });
-    document.getElementById("btn-banner-open-key")?.addEventListener("click", () => {
-      state.modal = { kind: "settings" };
-      renderModal();
-      bindModalEvents();
-    });
     document.getElementById("btn-hud-cancel")?.addEventListener("click", () => {
       cancelActiveBusy();
     });
@@ -35415,27 +37298,31 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       if (state.rightDrawerOpen) state.leftDrawerOpen = false;
       render();
     });
-    document.querySelectorAll("[data-module]").forEach((el) => {
-      el.addEventListener("click", () => {
-        const modId = el.dataset.module;
-        const mod = state.modules.find((m2) => m2.id === modId);
-        if (mod?.status === "planned") {
-          state.modal = { kind: "roadmap", moduleId: modId };
-          renderModal();
-          bindModalEvents();
-          return;
-        }
-        if (state.activeModule !== modId) {
-          stopModuleAnimations();
-          state.activeModule = modId;
-          if (state.project && (modId === "extract" || modId === "svg")) {
-            state.project.mode = modId;
-            scheduleAutoSave(false);
+    bindModuleSwitches();
+    function bindModuleSwitches() {
+      document.querySelectorAll("[data-module]").forEach((el) => {
+        el.onclick = () => {
+          const modId = el.dataset.module;
+          if (state.modal?.kind === "intake" && state.activeModule !== modId) state.modal = null;
+          const mod = state.modules.find((m2) => m2.id === modId);
+          if (mod?.status === "planned") {
+            state.modal = { kind: "roadmap", moduleId: modId };
+            renderModal();
+            bindModalEvents();
+            return;
           }
-          render();
-        }
+          if (state.activeModule !== modId) {
+            stopModuleAnimations();
+            state.activeModule = modId;
+            if (state.project && (modId === "extract" || modId === "svg")) {
+              state.project.mode = modId;
+              scheduleAutoSave(false);
+            }
+            render();
+          }
+        };
       });
-    });
+    }
     document.querySelectorAll("[data-pinned-wf]").forEach((el) => {
       el.addEventListener("click", () => {
         stopModuleAnimations();
@@ -35457,6 +37344,8 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       renderModal();
       bindModalEvents();
       bindIntakeEvents();
+      bindModuleSwitches();
+      bindFlowLaunchers();
     });
     document.querySelectorAll("[data-sel-layer]").forEach((el) => {
       el.addEventListener("click", () => {
@@ -35637,6 +37526,19 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
     bindModalEvents();
   }
   function bindIntakeEvents() {
+    document.querySelectorAll("[data-flow-output]").forEach((button) => {
+      button.onclick = () => {
+        const output2 = button.dataset.flowOutput === "video" ? "video" : "image";
+        if (state.flowOutput === output2) return;
+        state.flowOutput = output2;
+        render();
+        document.querySelector(`[data-flow-output="${output2}"]`)?.focus();
+      };
+    });
+    const localPicker = document.getElementById("cf-local-picker");
+    if (localPicker) localPicker.ontoggle = () => {
+      state.localPickerOpen = localPicker.open;
+    };
     const dropzone = document.getElementById("cf-dropzone");
     const fileInput = document.getElementById("cf-file-input");
     if (dropzone && fileInput) {
@@ -35736,6 +37638,21 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
           hydrateFromPayload(res);
           showToast(t(`\u5DF2\u6253\u5F00\u672C\u5730 SVG\uFF1A${imgName}`, `Opened local SVG: ${imgName}`), "accent");
           render();
+          return;
+        }
+        if (localPicker) {
+          if (state.busy) return;
+          const projectId = state.project?.id;
+          if (state.modal?.kind === "intake") state.modal = null;
+          setBusy(t("\u6DFB\u52A0\u56FE\u5C42", "Add layer"), imgName);
+          try {
+            const res = await callTool("studio_add_layer", { projectId, imagePath: imgPath, name: imgName });
+            if (state.project?.id === projectId) hydrateFromPayload({ ...res, requestedMode: "extract" });
+          } catch (err) {
+            showToast(err.message || t("\u5BFC\u5165\u5931\u8D25", "Import failed"), "error");
+          } finally {
+            clearBusy();
+          }
           return;
         }
         state.stagedImagePath = imgPath;
@@ -36453,7 +38370,15 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
     });
   }
   function bindModalEvents() {
+    if (state.modal?.kind === "flowStudio") {
+      studio.bind();
+      bindFlowLaunchers();
+    }
+    google.bindHeader();
+    google.bindModal();
     const close = () => {
+      if (state.modal?.kind === "account") google.close();
+      if (state.modal?.kind === "flowStudio") studio.close();
       state.modal = null;
       renderModal();
     };
@@ -36464,18 +38389,18 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
     });
     document.getElementById("btn-cfg-vertex-login")?.addEventListener("click", async () => {
       setBusy(
-        t("\u6B63\u5728\u6253\u5F00\u6D4F\u89C8\u5668\u8FDB\u884C Google OAuth \u767B\u5F55", "Opening browser for Google OAuth sign-in"),
+        t("\u6B63\u5728\u8FDE\u63A5 Vertex AI", "Connecting Vertex AI"),
         t("\u8BF7\u5728\u7CFB\u7EDF\u6D4F\u89C8\u5668\u4E2D\u5B8C\u6210 gcloud ADC \u6388\u6743\uFF0C\u6388\u6743\u540E\u81EA\u52A8\u540C\u6B65\u72B6\u6001", "Complete gcloud ADC sign-in in your browser \u2014 status syncs automatically")
       );
       try {
         const res = await callTool("studio_vertex_login", {});
         if (res?.apiStatus) state.apiStatus = res.apiStatus;
-        showToast(t("Google OAuth (Vertex AI ADC) \u767B\u5F55\u5DF2\u5237\u65B0\uFF01", "Google OAuth (Vertex AI ADC) sign-in refreshed!"), "accent");
+        showToast(t("Vertex AI \u51ED\u636E\u5DF2\u5237\u65B0", "Vertex AI credentials refreshed"), "accent");
         renderModal();
         bindModalEvents();
         render();
       } catch (err) {
-        showToast(err?.message || t("Google OAuth \u767B\u5F55\u5931\u8D25", "Google OAuth sign-in failed"), "error");
+        showToast(err?.message || t("\u8FDE\u63A5 Vertex AI \u5931\u8D25", "Could not connect Vertex AI"), "error");
       } finally {
         clearBusy();
       }
@@ -36672,7 +38597,9 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       if (item.type.startsWith("image/")) {
         const file2 = item.getAsFile();
         if (file2) {
-          handleFileUpload(file2, "stage");
+          if (document.querySelector("[data-flow-pick]") && (!state.modal || state.modal.kind === "intake" || state.modal.kind === "flowStudio") && item.type !== "image/svg+xml") {
+            void importFlowDownload(file2);
+          } else handleFileUpload(file2, "stage");
           break;
         }
       }
@@ -36689,6 +38616,15 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       render();
     }
   });
+  function syncGoogleAccount() {
+    const sync = () => {
+      if (document.visibilityState === "visible" && state.modal?.kind !== "account") void google.refresh();
+    };
+    void google.refresh();
+    window.addEventListener("focus", sync);
+    document.addEventListener("visibilitychange", sync);
+    window.setInterval(sync, 6e4);
+  }
   async function boot() {
     if (mockBridge) {
       initLocale(mockBridge.locale);
@@ -36699,6 +38635,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       hydrateFromPayload(data);
       state.ready = true;
       render();
+      syncGoogleAccount();
       return;
     }
     initLocale();
@@ -36758,6 +38695,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
     }
     state.ready = true;
     render();
+    syncGoogleAccount();
     if (revPollTimer) window.clearInterval(revPollTimer);
     revPollTimer = window.setInterval(async () => {
       if (document.visibilityState !== "visible" || state.busy || editSeq > savedSeq || state.dirty || saveInFlightPromise || state.conflictServerProject || state.modal || isTypingInField() || !state.project?.id) {

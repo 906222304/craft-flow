@@ -264,7 +264,7 @@ export async function runOmniVideo(
     if (!cfg.vertexStatus?.ready) {
       throw new Error(
         cfg.vertexStatus?.warning ||
-          "Google OAuth (Vertex AI ADC) 尚未就绪，请在「API 设置」完成登录并配置 Project ID。"
+          "Vertex AI 尚未就绪，请在「AI 生成服务」连接 Vertex AI (ADC) 并配置 Project ID。"
       );
     }
   } else if (!cfg.apiKey) {
@@ -593,7 +593,7 @@ async function runVeoVideo(
     if (!cfg.vertexStatus?.ready) {
       throw new Error(
         cfg.vertexStatus?.warning ||
-          "Google OAuth (Vertex AI ADC) 尚未就绪，请在「API 设置」完成登录并填写 Project ID。"
+          "Vertex AI 尚未就绪，请在「AI 生成服务」连接 Vertex AI (ADC) 并填写 Project ID。"
       );
     }
   } else if (!key) {

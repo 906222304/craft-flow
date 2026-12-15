@@ -1,63 +1,105 @@
-# AI Agent One-Sentence Auto-Install Guide (`INSTALL_AGENT.md`)
+# Craft Flow installation guide for assistants and developers
 
-> **Architecture & Safety Boundary**
-> Craft Flow is a pure Google Antigravity **MCP App** plugin (`plugin.json` + `mcp_config.json` + self-contained `dist/` + `skills/craft-flow/SKILL.md`). It makes **zero** host file modifications, installs **zero** CDP hooks, ships **zero** runtime `node_modules`, and keeps API keys strictly on local disk (`0600`).
+**Most users should install the prebuilt ZIP.** The panel needs [Antigravity App 2.34.0 or later](https://antigravity.google/docs/mcp-apps/). The desktop app can use its bundled Node runtime for these packages. The IDE and CLI alone do not display the interactive panel.
 
-## For Users: Copy-Paste This Prompt to Any AI Agent
+**普通用户请优先选择预编译 ZIP。** 使用 Antigravity App 2.34.0 或更新版本，在面板里连接普通版 Chrome。用 Google Flow 积分生图和生视频无需另装 Chrome 扩展、申请 OAuth 客户端或配置 API Key。Windows x64 仍处于真机测试阶段。
 
-**English**:
-> Please follow `docs/INSTALL_AGENT.md` in this Craft Flow repository to validate and install the Craft Flow plugin into Antigravity, check Node.js / Pillow / FFmpeg prerequisites, and verify `agy plugin validate --strict` passes.
+| Platform | Setup |
+| --- | --- |
+| macOS beta | [Mac 安装与使用 · Mac quick start](FLOW_QUICKSTART.md). The user must grant Antigravity Accessibility access to control Chrome. Manual import remains available without it. |
+| Windows x64 preview | [Windows 安装与使用 · Windows quick start](WINDOWS_QUICKSTART.md) and [device checks](WINDOWS_VERIFY.md). Use the Windows ZIP under a standard user account. Its native helpers are unsigned. Live sign-in, credit spending and automatic return still need Windows device testing. |
 
-**简体中文**:
-> 请按本仓库的 `docs/INSTALL_AGENT.md` 帮我把 Craft Flow 插件校验并安装到 Antigravity，顺便检查本机 Node.js / Pillow / FFmpeg 环境，并确认 `agy plugin validate --strict` 通过。
+Use the [release assets](https://github.com/ZSeven-W/craft-flow/releases) for the intended version and platform. Check the asset name and published checksum, when available. Skip the automatically generated source archives for a normal install. If the matching package is missing, report that and keep the current installation intact.
 
----
+## Ask an assistant to install
 
-## For Agents: Verified Installation Steps
+> Please install the matching Craft Flow ZIP in Antigravity App. Check the platform, plugin version and Google Flow panel. Preserve my projects, connections and pending work. Leave Google sign-in and system permissions to me. Do not generate content or spend credits.
 
-### 1. Run the Self-Contained Installer (macOS / Linux / WSL2)
+> 请用适合我电脑的 Craft Flow 安装包安装到 Antigravity App。核对平台、插件版本和 Google Flow 面板，保留我的工程、账号设置和待取回任务。登录和系统授权由我操作，不要生成作品或消耗积分。
 
-From the cloned `craft-flow` directory:
+## Install and verify the ZIP
+
+1. Confirm the target platform. For upgrades, check for pending imports, finish them first and back up the previous plugin outside the discovery directory. Keep local project data intact.
+2. Extract the package. Copy the complete `craft-flow` folder, with `plugin.json` directly inside, to the [global plugins directory](https://antigravity.google/docs/plugins/). Use `~/.gemini/config/plugins/` on Mac or `%USERPROFILE%\.gemini\config\plugins\` on Windows. Do not merge old and new copies.
+3. In **Customizations → Installed**, check that Craft Flow is enabled. Reopen any old Craft Flow tab. After a server update, restart only the **studio** service under **Craft Flow → MCP** when idle. If a new install is missing, check for duplicate nesting before considering an app restart.
+4. Open **Craft Flow → Google Flow**. Verify that image, video and import controls appear. Leave permissions, login, verification, project creation, site terms and generation confirmations to the user. Never request a password, verification code or API key in chat. Do not generate or submit a paid request during installation.
+5. Report what actually ran. A successful package check does not establish that the user's account can sign in or that a generated image or video was imported.
+
+With the optional Antigravity CLI, validate the extracted plugin from its parent directory.
+
+```bash
+agy plugin validate ./craft-flow --strict
+```
+
+As an alternative to copying the extracted folder manually, run `agy plugin install ./craft-flow` from that directory. Use one installation method.
+
+## Google Flow on Mac
+
+- The panel uses visible controls in regular Google Chrome. Start with an [eligible Google Flow account](https://support.google.com/flow/answer/16353333?hl=en). Explain that Accessibility lets Antigravity control other apps. Sign-in, any verification and welcome prompts happen in Chrome.
+- For an existing project, the user brings the desired Flow library to the front of Chrome and selects **Connect current project**. Otherwise choose **Sign in to Flow with Google**. Check the account before **Confirm account and create project**. If the outcome is uncertain, check the website and reconnect to the existing project. Do not create another project as a retry.
+- Keep the project tab selected and its window open and unminimized. Confirm the email and balance in Flow. Missing credits mean the balance is unknown. With the user's agreement, **Check credits** selects a model and one output and reads the price. Stop here for a connection test. The user must confirm a generation separately.
+- To switch accounts, keep one selected project per Chrome window and choose **Switch account → Refresh list**. Resolve any pending import first. Switching invalidates the previous quote. The optional profile and API settings stay separate.
+- Keep the panel open to track a submitted job. After a pause, **Resume and import** may be available for up to 30 minutes from submission. For up to 7 days, **Find completed work** checks the original project and account without resubmitting. Only one import can be pending. Review the title and media type before importing an original. If necessary, manually download the original and drag it into the panel. Clearing a local recovery record does not cancel the job on Flow.
+
+The [Mac guide](FLOW_QUICKSTART.md) covers interrupted sign-in, downloads, stored records, account removal and uninstall.
+
+## Source installation for developers
+
+Run the following command in a trusted checkout outside the installed plugin folder. This Bash installer targets the current user's home directory. A Linux or WSL shell does not install the Windows desktop helpers. For Windows testing, use the separate Windows ZIP.
 
 ```bash
 bash ./install.sh
 ```
 
-What `install.sh` does:
-1. Checks `node` (`>= 20` required) and reports optional local media tools (`python3` + `Pillow >= 9.1`, `ffmpeg` — also required for L2 scripted video 1-frame decode validation and WebM/QuickTime → MP4 export transcoding — and `Chrome/Chromium`).
-2. Builds `dist/` only if `dist/server.cjs`, `dist/app.html`, `dist/workflows/`, or `dist/plaza/` is absent (pre-built repo installs require **zero** `npm install`).
-3. Assembles only the clean runtime files (`plugin.json`, `mcp_config.json`, `LICENSE`, `README.md`, `docs/`, `assets/`, `dist/`, `skills/`) in a temporary staging directory, rewrites relative screenshot links inside the **installed** README copies to raw GitHub URLs (since `docs/screenshots/` is intentionally omitted from the lean runtime bundle), writes the verified absolute `node` (`>= 20`) binary path into the **installed** `mcp_config.json` (so macOS Dock cold-launches with minimal `/usr/bin:/bin` `PATH` never fail with exit 127, while keeping the repository's `mcp_config.json` portable), validates the staging bundle with `agy plugin validate <staging> --strict` if `agy` CLI is available, moves any previous bundle to a backup directory, moves staging into `~/.gemini/config/plugins/craft-flow/`, and rolls back the backup if the final move fails (note: if the shell is abruptly terminated via `SIGKILL` mid-swap, rerun `bash ./install.sh` to restore cleanly). Never copies `node_modules/` or `docs/screenshots/`.
-4. Checks `GEMINI_API_KEY` availability and reports runtime dependency status (`python3` + `Pillow >= 9.1`, `ffmpeg`, `Chrome`).
+- The source script needs Node.js 20 or later. It runs `npm install` and `npm run build` if a required build output is missing. To rebuild after source edits, run `npm ci` and `npm run build` before installing.
+- It stages the plugin manifest, runtime, configuration, skills, guides and cover art. Larger screenshots in installed guides load from GitHub. It omits Windows helpers, Chrome extensions and `node_modules`. The installed MCP command references the selected Node executable. Rerun the script if that path changes.
+- If the Antigravity CLI is available, the script runs strict validation before swapping folders. It removes its temporary backup after a successful swap. Keep a separate backup for rollback.
+- Python 3 with Pillow 9.1+ and FFmpeg with FFprobe support specific editing, compositing and export operations. On Mac, original MP4 import can use the system decoder. A Chrome or Chromium check for SVG rendering does not verify a Google Flow connection.
+- API generation is optional and bills separately. A key saved through Settings is stored in the local configuration file and used for requests to the configured endpoint. Do not log, publish or copy user configuration into an installation bundle.
 
-### 2. Alternative Direct CLI Install
+Run `bash ./install.sh --status` from the checkout to check dependencies and the installed files. For a Mac distribution build, run `bash scripts/package-membership.sh` after rebuilding.
+
+## Maintenance
+
+From the checkout, `bash ./install.sh --uninstall` removes the installed plugin folder and preserves separate plugin data and personal workflows. Adding `--purge-data` also deletes the default local plugin data directory, including projects, account settings and pending records. Only use that option when the user explicitly wants those data removed and has addressed any backups and pending work.
+
+## Optional integrations
+
+### Experimental assistant route
+
+In an existing conversation, users with access to the [built-in browser](https://antigravity.google/docs/browser/) can try the assistant from **⋯ → Plugins → Craft Flow**. The built-in browser has its own sign-in state. The user reviews access prompts and confirms any generation. This route can time out, and generation with automatic return remains unverified. For regular use, choose the Google Flow panel with Chrome.
+
+### Optional Craft Flow Link
+
+This local beta requires macOS, regular Google Chrome, a default plugin data directory and explicit agreement to install the helper and unpacked extension. The standard installer leaves both untouched.
+
+1. From the source checkout, use `bash ./install.sh --with-flow-link` for a combined install or `node flow-link/install.mjs` for the helper alone. The script creates a user-level [Chrome Native Messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging) registration for one extension ID. Only a local Unix socket in the user's plugin data folder is used.
+2. Use **Load unpacked** in Chrome's extension manager to select the printed directory. For updates, rerun the helper installer and reload only **Craft Flow Link**. The extension uses `activeTab`, `scripting` and `nativeMessaging`. It has no persistent site access, password, cookie or download-history permissions.
+3. After the user signs in on the official website, click the extension on the selected project page. Confirm that its badge reads **ON**, then check the project title in Craft Flow. Disconnect before changing accounts. Never automate sign-in or alter security settings to troubleshoot it.
+4. For **Import original** in Link 0.2.0 or later, keep Chrome's download location at `~/Downloads` or choose that folder for the video. The plugin watches new filenames only for one requested download, for up to 60 seconds. It requires one matching new MP4. New generations use this path only if the checkbox was selected before the quote. If the website or operating system blocks this, leave the settings alone and use the manual file picker.
+5. To uninstall, remove **Craft Flow Link** in Chrome and run `node flow-link/install.mjs --remove` from the source checkout to unregister the helper. Do this before purging plugin data.
+
+### Google sign-in for private installs
+
+**Optional profile only.** Regular Chrome handles membership sign-in. This setting adds a separate Craft Flow profile and does not change the account charged for generation. For a managed installation, the publisher can supply a dedicated [Google Desktop OAuth client](https://developers.google.com/identity/protocols/oauth2/native-app) with an external audience. Keep the downloaded JSON outside the source tree. Supply the complete Desktop client file only for a managed profile.
 
 ```bash
-agy plugin validate . --strict
-agy plugin install .
+CRAFT_FLOW_GOOGLE_CLIENT_FILE="/private/path/to/desktop.json" bash ./install.sh
 ```
 
-### 3. Maintenance Flags
+The installer stores the client ID and secret once in `~/.gemini/antigravity/plugin_data/craft-flow/google-client.json` with mode `0600`. It will not replace a different client. Upgrades reuse this configuration. If the host overrides `PLUGIN_DATA`, provision the file in that directory. Never include this file or `google-session.json` in a public release. Without the client file, local tools and the separately configured AI providers continue to work.
 
-Verify installed bundle, dependencies, and strict validation (from the cloned `craft-flow` directory):
+## Build and verify a prerelease
+
+On the Mac build host, install the locked dependencies with `npm ci`. Use Zig 0.15.2 to cross-compile the two x64 helpers from `native/windows`. The preview packages keep the generic Node command so that Antigravity App can resolve its bundled runtime. Use Python Playwright and Chrome for the local UI checks.
 
 ```bash
-bash ./install.sh --status
+npm run build:windows
+CRAFT_FLOW_REQUIRE_BUNDLED_NODE=1 npm test
+npm run package:release -- .tmp/release sample.jpg sample.mp4
+(cd .tmp/release && shasum -a 256 -c SHA256.txt)
 ```
 
-Remove plugin bundle (keeps saved projects & `~/.craft-flow/workflows/`):
+The sample arguments refer to the approved 2720 × 1530 paper boat JPEG and the separate 640 × 360 eight-second MP4 with sound. Use only material cleared for distribution. The demo embeds the original samples and the complete Mac ZIP. To reuse those samples from a previous local demo page, extract the JPEG and MP4 data URLs without executing its scripts. If you change either sample, update the demo captions, dimensions and price examples accordingly. To regenerate the bilingual cover art from the offline panel, use `python3 scripts/render-readme.py sample.jpg`.
 
-```bash
-bash ./install.sh --uninstall
-```
-
-Remove plugin bundle AND purge local `plugin_data` directory:
-
-```bash
-bash ./install.sh --uninstall --purge-data
-```
-
-### 4. Post-Install Verification for the User
-
-1. In Antigravity, open **Craft Flow** via the side pane **`+` → `Craft Flow`** (or fullscreen left sidebar).
-2. Confirm the top-right status pill reads **`API 就绪`** (auto-detected from `GEMINI_API_KEY` / `~/.baoyu-skills/.env`), or click **`配置 Key`** to enter a `GEMINI_API_KEY`.
-3. If an older Craft Flow tab was already open before upgrading, close that tab once and reopen **`+` → `Craft Flow`** so the updated `app.html` loads cleanly.
+Packaging checks both ZIPs in temporary folders, the embedded download and the links in both READMEs. It does not publish anything or verify real Windows sign-in. For an individual build, run `npm run package:mac -- .tmp/mac` or `npm run package:windows -- .tmp/windows` after compiling the corresponding components.

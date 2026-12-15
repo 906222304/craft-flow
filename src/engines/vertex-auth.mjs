@@ -291,7 +291,7 @@ export async function getVertexAccessToken({ signal = null, tokenEndpointOverrid
   const adcPath = resolveAdcFilePath();
   if (!fs.existsSync(adcPath)) {
     throw new Error(
-      "未检测到本机 Google OAuth (ADC) 登录凭证。请在「API 设置」点击「浏览器登录 Google (ADC)」，或在终端执行：gcloud auth application-default login"
+      "未检测到本机 Google OAuth (ADC) 登录凭证。请在「AI 生成服务」点击「连接 Vertex AI (ADC)」，或在终端执行：gcloud auth application-default login"
     );
   }
   const st = fs.statSync(adcPath);

@@ -88,6 +88,16 @@ import {
   loadPlazaCatalog,
   uninstallFlowPack,
 } from "./engines/plaza.mjs";
+import { createFlowStudio } from "./engines/flow-studio.mjs";
+import { createMacFlow } from "./engines/flow-mac.mjs";
+import { createWindowsFlowDriver } from "./engines/flow-windows.mjs";
+import { accountBook } from "./engines/flow-account-book.mjs";
+import { macProjectBookmark } from "./engines/flow-mac-start.mjs";
+import { macReceipt } from "./engines/flow-receipt.mjs";
+import { createGoogleAccount } from "./engines/google-account.mjs";
+import { createFlowVideoImport, openGoogleFlow, commitFlowMp4, canImportFlowVideo } from "./engines/google-flow.mjs";
+import { createFlowBrowser } from "./engines/flow-browser.mjs";
+import { completeFlowImage } from "./engines/flow-image.mjs";
 
 const APP_URI = "ui://craft-flow/app.html";
 const APP_MIME = "text/html;profile=mcp-app";
@@ -158,6 +168,17 @@ function parseArgs(argv) {
 
 const { dataDir: DATA_DIR } = parseArgs(process.argv);
 const CONFIG_FILE = path.join(DATA_DIR, "config.json");
+const googleAccount = createGoogleAccount(DATA_DIR);
+const importFlowVideo = createFlowVideoImport();
+const flowStudio = createFlowStudio(DATA_DIR);
+const windowsFlow=process.platform==="win32" ? createWindowsFlowDriver() : null;
+const desktopFlow = createMacFlow({
+  ...windowsFlow,
+  book:accountBook(DATA_DIR,atomicWriteJson),
+  bookmark:macProjectBookmark(DATA_DIR,atomicWriteJson),
+  receipt:macReceipt(DATA_DIR,atomicWriteJson),
+});
+const flowBrowser = createFlowBrowser();
 const INDEX_FILE = path.join(DATA_DIR, "index.json");
 const INGREDIENTS_FILE = path.join(DATA_DIR, "ingredients.json");
 const PROJECTS_DIR = path.join(DATA_DIR, "projects");
@@ -453,7 +474,7 @@ function isAllowedAssetPath(absPath, { includeProjects = true } = {}) {
     EXPORTS_DIR,
   ];
   for (const dir of defaultQuickDirs) {
-    if (!dir || dir === "/" || dir === os.homedir()) continue;
+    if (!dir || dir === path.parse(dir).root || dir === os.homedir()) continue;
     const absDir = path.resolve(expandHome(dir));
     let realRoot;
     try {
@@ -1252,7 +1273,7 @@ function discoverQuickDirs(idx) {
   };
   for (const r of idx.recentDirs || []) add(path.basename(r), r);
   const cwd = process.cwd();
-  if (cwd && cwd !== "/" && cwd !== os.homedir()) add(`工作区 · ${path.basename(cwd)}`, cwd);
+  if (cwd && cwd !== path.parse(cwd).root && cwd !== os.homedir()) add(`工作区 · ${path.basename(cwd)}`, cwd);
   add("Desktop", path.join(os.homedir(), "Desktop"));
   add("Downloads", path.join(os.homedir(), "Downloads"));
   add("Craft Flow 导出", EXPORTS_DIR);
@@ -2890,7 +2911,7 @@ function summarizeProjectMarkdown(project, svgManifest = null) {
 // ============================================================================
 
 const server = new Server(
-  { name: "craft-flow", version: "0.2.0" },
+  { name: "craft-flow", version: "0.3.5" },
   { capabilities: { tools: {}, resources: {} } }
 );
 
@@ -2979,6 +3000,24 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
       title: "Get Craft Flow State",
       description: "Read the active project state, layers, compact SVG manifest, Ingredients, clips, audio tracks, and exports.",
       inputSchema: { type: "object", properties: { projectId: { type: "string" } } },
+    },
+    {
+      name: "flow_browser_task",
+      title: "Craft Flow · Browser task",
+      description: "Only for an explicit Craft Flow price or generation request with a taskId. Start with inspect. Use Antigravity's built-in browser and the visible official Flow editor only. Let the user sign in and select a project. Report quote and STOP. Only after the user confirms in Craft Flow, recheck all fields and claim once to get the literal prompt. Never retry submission. Report downloaded with the exact title and new original basename, or blocked on uncertainty. Never handle credentials or use APIs.",
+      inputSchema: {
+        type: "object", required: ["taskId", "action"], additionalProperties: false,
+        properties: {
+          taskId: { type: "string", maxLength: 36 },
+          action: { type: "string", enum: ["inspect", "quote", "claim", "downloaded", "blocked"] },
+          projectUrl: { type: "string", description: "Canonical https://flow.google.com/project/<uuid> without query or fragment" },
+          title: { type: "string", maxLength: 160, description: "Project title for quote. Artwork title for downloaded." },
+          mode: { type: "string", enum: ["image", "video"] }, count: { type: "integer", enum: [1] },
+          credits: { type: "integer", minimum: 0 }, details: { type: "string", maxLength: 200, description: "Exact visible model and generation settings" },
+          filename: { type: "string", maxLength: 255, description: "Only the new approved download's filename, without a path" },
+        },
+      },
+      _meta: { ui: { visibility: ["model"] } },
     },
     {
       name: "extract_layers",
@@ -3562,6 +3601,43 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
       _meta: { ui: { visibility: ["app"] } },
     },
     {
+      name: "studio_google_flow",
+      title: "Google Flow",
+      description: "App-only Google Flow project controls. Require an explicit single-use credit confirmation for each generation.",
+      inputSchema: {
+        type: "object", required: ["action"], additionalProperties: false,
+        properties: {
+          action: { type: "string", enum: ["open", "image", "upload", "cancel", "disconnect", "status", "quote", "generate", "latest",
+            "browserStart", "browserStatus", "browserConfirm", "browserStop", "browserReceive",
+            "macAccounts", "macSwitch", "macAddAccount", "macForgetAccount",
+            "macConnect", "macTrack", "macImport", "macRecover", "macReview", "macOpenOriginal", "macCollect", "macEndRecovery", "macOpen", "macPermission", "macStart", "macPoll",
+            "macCreate", "macShow", "macSelect", "macUseWindow", "macStop", "macResume", "macContinue", "macForget"] },
+          accountId: { type:"string", maxLength:36 },
+          mediaTitle: { type: "string", maxLength: 160 },
+          mediaIndex: { type: "integer", minimum: 0, maximum: 1800 },
+          trackInPanel: { type: "boolean" },
+          taskId: { type: "string", maxLength: 36 }, projectUrl: { type: "string", maxLength: 100 },
+          mode: { type: "string", enum: ["image", "video"] }, prompt: { type: "string", maxLength: 5000 },
+          linkId: { type: "string", maxLength: 64 }, quoteId: { type: "string" }, credits: { type: "integer", minimum: 0 },
+          downloadOriginal: { type: "boolean" }, videoTitle: { type: "string", maxLength: 160 },
+          projectId: { type: "string" }, dataUrl: { type: "string" },
+          transferId: { type: "string" }, offset: { type: "integer" },
+          total: { type: "integer" }, chunk: { type: "string" },
+        },
+      },
+      _meta: { ui: { visibility: ["app"] } },
+    },
+    {
+      name: "studio_google_account",
+      title: "Craft Flow · Google Account",
+      description: "App-only Google sign-in, account status and local sign-out. Separate from generation credentials.",
+      inputSchema: {
+        type: "object", required: ["action"], additionalProperties: false,
+        properties: { action: { type: "string", enum: ["login", "status", "logout", "cancel"] } },
+      },
+      _meta: { ui: { visibility: ["app"] } },
+    },
+    {
       name: "studio_vertex_login",
       title: "UI Google OAuth (Vertex AI ADC) Login",
       description: "App-only interactive browser OAuth login via official gcloud auth application-default login.",
@@ -3680,6 +3756,9 @@ const ALWAYS_READ_ONLY_TOOLS = new Set([
 ]);
 
 function requiresWritableHardlinkStorage(name, args) {
+  if (name === "studio_google_flow") return ["image", "upload", "generate", "latest", "macImport", "macCollect", "browserConfirm", "browserReceive"].includes(args.action);
+  if (name === "flow_browser_task") return false;
+  if (name === "studio_google_account") return args.action === "login";
   if (ALWAYS_READ_ONLY_TOOLS.has(name)) return false;
   if (name === "open_studio") {
     return Boolean(
@@ -6497,6 +6576,92 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
       } finally {
         releaseCfgLock();
       }
+    }
+
+    if (name === "flow_browser_task") {
+      const result = flowBrowser.report(args);
+      return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result };
+    }
+    if (name === "studio_google_flow") {
+      let projectId = args.projectId;
+      const ensureDownloadProject = mode => {
+        if (projectId) return;
+        const fresh = createEmptyProject({title:"Google Flow", mode});
+        saveProject(fresh, true);
+        projectId = fresh.id;
+      };
+      const saveImage = async (buffer, downloaded = false) => {
+        const type = detectVerifiedImageSignature(buffer);
+        if (!type || buffer.length > MAX_INLINE_UPLOAD_BYTES || !completeFlowImage(buffer, type.ext)) {
+          throw new Error("请确认图片下载完整，支持 6 MB 以内的 PNG、JPEG 或 WebP。");
+        }
+        if (downloaded) ensureDownloadProject("extract");
+        const added = await performAddLayer({
+          projectId, name: "Google Flow", signal,
+          dataUrl: "data:" + type.mimeType + ";base64," + buffer.toString("base64"),
+        });
+        return { ...added, recentProjects: listProjectSummaries() };
+      };
+      const saveClip = (source, clip) => {
+        const project = resolveOrCreateProject(projectId, "video", "Google Flow");
+        clip.path = path.join(projectDir(project.id), clip.id + ".mp4");
+        fs.copyFileSync(source, clip.path, fs.constants.COPYFILE_EXCL);
+        const updated = commitProject(project.id, latest => {
+          // Reopen a new, video-only project on its clip, without changing the
+          // workspace of an existing image or SVG project.
+          if (latest.mode === "extract" && !latest.layers?.length && !latest.sourceImagePath && !latest.svgPath) {
+            latest.mode = "video";
+          }
+          latest.videoClips = [...(latest.videoClips || []), clip].slice(-20);
+          latest.timeline ||= {};
+          latest.timeline.clips = [...(latest.timeline.clips || []),
+            { id: clip.id, label: clip.title, path: clip.path, durationSec: clip.durationSec }];
+        });
+        return { project: updated, clip, recentProjects: listProjectSummaries() };
+      };
+      let result;
+      if (args.action === "open") {
+        result = await openGoogleFlow();
+      } else if (args.action === "image") {
+        result = await saveImage(decodeDataUrl(args.dataUrl, MAX_INLINE_UPLOAD_BYTES)?.buffer);
+      } else if (args.action === "upload" || args.action === "cancel") {
+        result = await importFlowVideo(args, signal, saveClip);
+      } else {
+        if (["generate", "latest", "macImport", "macCollect", "browserConfirm", "browserReceive"].includes(args.action)) {
+          if (projectId && !loadProject(projectId)) throw new Error("请重新选择本地工程。");
+          if (args.mode === "video" && !canImportFlowVideo()) {
+            if(windowsFlow)throw new Error("Windows 视频组件不可用。请检查系统媒体功能，或安装 FFmpeg 与 FFprobe。未提交任务。");
+            throw new Error("请先安装 FFmpeg 和 FFprobe 以导入视频。未提交任务。");
+          }
+        }
+        const save = async (source, mode) => {
+            signal?.throwIfAborted();
+            if (mode === "video") {
+              ensureDownloadProject("video");
+              return commitFlowMp4(source, signal, saveClip);
+            }
+            if (fs.statSync(source).size > MAX_INLINE_UPLOAD_BYTES) throw new Error("图片超过 6 MB。");
+            return saveImage(fs.readFileSync(source), true);
+        };
+        const options = { signal, save, progress: (progress, total, message) => onProgress({progress, total, message}) };
+        if (String(args.action).startsWith("browser")) result = await flowBrowser.app(args, save);
+        else if (windowsFlow || String(args.action).startsWith("mac") || String(args.linkId).startsWith("mac-") ||
+                 (args.action === "status" && desktopFlow.active())) result = await desktopFlow.request(args, options);
+        else {
+          result = await flowStudio.request(args, options);
+          if (args.action === "status" || args.action === "disconnect") result.mac = await desktopFlow.support(signal);
+        }
+        if(windowsFlow && result && !String(args.action).startsWith("browser"))result={...result,desktop:"windows"};
+      }
+      return { content: [{ type: "text", text: "Google Flow" }], structuredContent: result };
+    }
+
+    if (name === "studio_google_account") {
+      const result = await googleAccount(args.action, signal);
+      return {
+        content: [{ type: "text", text: "Craft Flow account: " + result.state }],
+        structuredContent: result,
+      };
     }
 
     if (name === "studio_vertex_login") {

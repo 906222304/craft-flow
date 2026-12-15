@@ -7,18 +7,34 @@ DATA_DIR="${HOME}/.gemini/antigravity/plugin_data/craft-flow"
 
 MODE="install"
 PURGE_DATA="0"
+WITH_FLOW_LINK="0"
 
 for arg in "$@"; do
   case "$arg" in
     --status) MODE="status" ;;
+    --with-flow-link) WITH_FLOW_LINK="1" ;;
     --uninstall) MODE="uninstall" ;;
     --purge-data) PURGE_DATA="1" ;;
     -h|--help)
-      echo "Usage: bash ./install.sh [--status | --uninstall [--purge-data]]"
+      echo "Usage: bash ./install.sh [--with-flow-link | --status | --uninstall [--purge-data]]"
+      echo "Optional on macOS: --with-flow-link also installs the local helper. Load the printed extension directory in Chrome yourself."
+      echo "Optional for publishers: set CRAFT_FLOW_GOOGLE_CLIENT_FILE to a private Google Desktop client JSON file at install time."
       exit 0
       ;;
   esac
 done
+
+if [[ "${WITH_FLOW_LINK}" == "1" && ( "${MODE}" != "install" || "${OSTYPE:-}" != darwin* || ! -f "${ROOT_DIR}/flow-link/install.mjs" ) ]]; then
+  echo "✗ 请在 macOS 源码仓库中单独使用 --with-flow-link。"
+  exit 1
+fi
+
+install_optional_link() {
+  if [[ "${WITH_FLOW_LINK}" == "1" ]]; then
+    node "${ROOT_DIR}/flow-link/install.mjs"
+    echo "在 Chrome 的扩展程序管理页加载上面的文件夹。升级后请重新加载 Craft Flow Link。"
+  fi
+}
 
 resolve_path() {
   python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$1" 2>/dev/null || readlink -f "$1" 2>/dev/null || echo "$1"
@@ -26,14 +42,14 @@ resolve_path() {
 
 check_deps() {
   if ! command -v node >/dev/null 2>&1; then
-    echo "✗ 未检测到 Node.js (>= 20)。请先安装 Node.js 20+ 后重试。"
+    echo "✗ 源码安装脚本需要 Node.js 20+。普通用户可改用对应平台的预编译 ZIP。"
     exit 1
   fi
   local node_ver node_major
   node_ver="$(node -v)"
   node_major="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
   if [[ "${node_major}" -lt 20 ]]; then
-    echo "✗ 当前 Node.js 版本过低 (${node_ver})，Craft Flow 需要 Node.js >= 20。"
+    echo "✗ 当前 Node.js 版本过低 (${node_ver})，源码安装脚本需要 Node.js >= 20。"
     exit 1
   fi
   echo "✓ Node.js: ${node_ver} (>= 20)"
@@ -80,11 +96,43 @@ check_deps() {
   if [[ -n "$chrome_bin" ]]; then
     echo "✓ Chrome/Chromium 已就绪（服务端无头 SVG 栅格预览/导出可用）"
   else
-    echo "! 提示：未检测到本机 Chrome/Chromium（仅无头 SVG 栅格预览与导出 PNG 需要；交互式 SVG 编辑不受影响）"
+    echo "! 提示：未检测到本机 Chrome/Chromium（无头 SVG 栅格预览与导出 PNG 需要；交互式 SVG 编辑不受影响）"
   fi
 }
 
+install_google_client() {
+  [[ -n "${CRAFT_FLOW_GOOGLE_CLIENT_FILE:-}" ]] || return 0
+  # Read only an explicitly supplied Desktop client. Never package or log its contents.
+  node - "${CRAFT_FLOW_GOOGLE_CLIENT_FILE}" "${DATA_DIR}" <<'NODE'
+const fs = require("node:fs");
+const path = require("node:path");
+const [source, dir] = process.argv.slice(2);
+const dest = path.join(dir, "google-client.json");
+try {
+  const { client_id, client_secret } = JSON.parse(fs.readFileSync(source, "utf8")).installed || {};
+  if (typeof client_id !== "string" || !/^[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(client_id) ||
+      typeof client_secret !== "string" || !client_secret.trim()) throw Error();
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  if (fs.existsSync(dest)) {
+    const existing = JSON.parse(fs.readFileSync(dest, "utf8")).installed;
+    if (existing?.client_id !== client_id || existing?.client_secret !== client_secret) {
+      console.error("✗ 已有其他 Google 登录配置，未覆盖。");
+      process.exit(1);
+    }
+  } else {
+    fs.writeFileSync(dest, JSON.stringify({ installed: { client_id, client_secret } }), { flag: "wx", mode: 0o600 });
+  }
+} catch {
+  console.error("✗ 无法安装 Google 登录配置。请检查桌面客户端 JSON 文件及目录权限。");
+  process.exit(1);
+}
+NODE
+}
+
 check_key_status() {
+  if [[ -f "${DATA_DIR}/google-client.json" ]]; then
+    echo "✓ 已配置可选的 Craft Flow 个人资料"
+  fi
   if [[ -f "${DATA_DIR}/config.json" ]] && grep -q '"apiKey"[[:space:]]*:[[:space:]]*"[^"]' "${DATA_DIR}/config.json" 2>/dev/null; then
     echo "✓ Gemini API Key: 已在 Craft Flow 本地设置配置"
   elif [[ -n "${GEMINI_API_KEY:-}" || -n "${GOOGLE_API_KEY:-}" ]]; then
@@ -92,8 +140,22 @@ check_key_status() {
   elif grep -qsE '^(export[[:space:]]+)?(GEMINI_API_KEY|GOOGLE_API_KEY)=' "${HOME}/.baoyu-skills/.env" "${HOME}/.gemini/.env" "${HOME}/.env" 2>/dev/null; then
     echo "✓ Gemini API Key: 检测到本机 .env 配置"
   else
-    echo "• Gemini API Key: 尚未配置（安装后点右上角「配置 Key」填入即可）"
+    echo "• Gemini API Key 未配置。使用 Google Flow 积分可跳过。"
   fi
+}
+
+show_next_steps() {
+  echo ""
+  echo "✔ Craft Flow 安装完成！"
+  echo "  1. 在 Antigravity App 2.34.0 或更新版本中打开 Craft Flow → Google Flow。"
+  if [[ "${OSTYPE:-}" == darwin* ]]; then
+    echo "  2. 使用普通版 Google Chrome。连接前请了解 macOS 辅助功能权限，并在 Chrome 中亲自登录 Google。"
+    echo "  3. 在面板核对账号和项目，点「查看所需积分」即可检查连接，无需确认生成或安装扩展。"
+    echo "  Mac guide · ${TARGET_DIR}/docs/FLOW_QUICKSTART.md"
+  else
+    echo "  2. 可在官网生成后拖入原件。免扩展连接普通 Chrome 请使用 Mac 版或独立的 Windows x64 预览版 ZIP。"
+  fi
+  echo "  Google Flow 积分模式无需 API Key。可选 API 服务单独计费。"
 }
 
 if [[ "$MODE" == "status" ]]; then
@@ -152,6 +214,10 @@ if [[ "${REAL_ROOT}" == "${REAL_TARGET}" ]]; then
   if command -v agy >/dev/null 2>&1; then
     agy plugin validate "${TARGET_DIR}" --strict
   fi
+  install_google_client
+  install_optional_link
+  check_key_status
+  show_next_steps
   exit 0
 fi
 
@@ -172,33 +238,41 @@ trap cleanup EXIT
 echo "→ 在临时目录组装纯净插件包（无运行期 node_modules）..."
 rm -rf "${STAGING_DIR}"
 mkdir -p "${STAGING_DIR}"
-cp "${ROOT_DIR}/plugin.json" "${ROOT_DIR}/mcp_config.json" "${ROOT_DIR}/README.md" "${STAGING_DIR}/"
+cp "${ROOT_DIR}/plugin.json" "${ROOT_DIR}/mcp_config.json" "${STAGING_DIR}/"
 if [[ -f "${ROOT_DIR}/LICENSE" ]]; then
   cp "${ROOT_DIR}/LICENSE" "${STAGING_DIR}/"
 fi
-mkdir -p "${STAGING_DIR}/docs"
-cp "${ROOT_DIR}/docs/README.zh-CN.md" "${ROOT_DIR}/docs/INSTALL_AGENT.md" "${ROOT_DIR}/docs/FLOW_PACK_AUTHORING.md" "${STAGING_DIR}/docs/"
-cp -R "${ROOT_DIR}/assets" "${ROOT_DIR}/dist" "${ROOT_DIR}/skills" "${STAGING_DIR}/"
+# Only the Windows ZIP ships the Windows executables. Avoid copying any
+# other files left in the dist root by local builds.
+mkdir -p "${STAGING_DIR}/dist" "${STAGING_DIR}/docs"
+cp "${ROOT_DIR}/dist/server.cjs" "${ROOT_DIR}/dist/app.html" "${STAGING_DIR}/dist/"
+cp -R "${ROOT_DIR}/dist/workflows" "${ROOT_DIR}/dist/plaza" "${STAGING_DIR}/dist/"
+cp -R "${ROOT_DIR}/assets" "${ROOT_DIR}/skills" "${STAGING_DIR}/"
 
-# Rewrite relative docs/screenshots links inside INSTALLED README copies to GitHub raw URLs
-# so the lean runtime install (which omits 11 MB docs/screenshots/) has zero broken image links.
-node -e '
-  const fs = require("fs");
-  const rawBase = "https://raw.githubusercontent.com/ZSeven-W/craft-flow/main/docs/screenshots/";
-  const enPath = process.argv[1];
-  const zhPath = process.argv[2];
-  if (fs.existsSync(enPath)) {
-    const s = fs.readFileSync(enPath, "utf8").replace(/docs\/screenshots\//g, rawBase);
-    fs.writeFileSync(enPath, s, "utf8");
+# Retain the guides and cover images locally. The secondary gallery remains
+# on GitHub, whether linked from the main README or a guide under docs/.
+node - "${ROOT_DIR}" "${STAGING_DIR}" <<'NODE'
+const fs = require("node:fs");
+const path = require("node:path");
+const [source, target] = process.argv.slice(2);
+const gallery = "https://raw.githubusercontent.com/ZSeven-W/craft-flow/main/docs/screenshots/";
+function installGuide(file) {
+  const text = fs.readFileSync(path.join(source, file), "utf8");
+  const copy = text.replace(/((?:src|href)\s*=\s*["']|\]\(\s*)(?:\.{1,2}\/)?(?:docs\/)?screenshots\//g, "$1" + gallery);
+  fs.writeFileSync(path.join(target, file), copy);
+}
+installGuide("README.md");
+for (const entry of fs.readdirSync(path.join(source, "docs"), {withFileTypes: true})) {
+  if (!entry.isFile()) continue;
+  const file = path.join("docs", entry.name);
+  if (entry.name.endsWith(".md")) installGuide(file);
+  if (["hero-preview.png", "hero-preview-zh.png"].includes(entry.name)) {
+    fs.copyFileSync(path.join(source, file), path.join(target, file));
   }
-  if (fs.existsSync(zhPath)) {
-    const s = fs.readFileSync(zhPath, "utf8").replace(/\.\/screenshots\//g, rawBase);
-    fs.writeFileSync(zhPath, s, "utf8");
-  }
-' "${STAGING_DIR}/README.md" "${STAGING_DIR}/docs/README.zh-CN.md"
+}
+NODE
 
-# Always resolve and write the verified absolute Node (>=20) binary path into the INSTALLED mcp_config.json
-# so GUI/Dock cold-launch with minimal /usr/bin:/bin PATH NEVER fails with exit 127 (repo mcp_config.json stays portable "node")!
+# Pin the verified Node path for source installs launched with a limited GUI PATH.
 NODE_BIN="$(command -v node)"
 if [[ -n "${NODE_BIN}" && -x "${NODE_BIN}" ]]; then
   node -e '
@@ -219,6 +293,7 @@ if command -v agy >/dev/null 2>&1; then
   agy plugin validate "${STAGING_DIR}" --strict
 fi
 
+install_google_client
 echo "→ 安全替换安装至 ${TARGET_DIR}..."
 if [[ -e "${TARGET_DIR}" ]]; then
   mv "${TARGET_DIR}" "${BACKUP_DIR}"
@@ -235,9 +310,6 @@ else
   exit 1
 fi
 
+install_optional_link
 check_key_status
-echo ""
-echo "✔ Craft Flow 安装完成！"
-echo "  1. 打开 Antigravity，点击右侧栏「+」→「Craft Flow」（或左侧边栏全屏打开）"
-echo "  2. 点击右上角「配置 Key」填入 GEMINI_API_KEY（已配置环境变量或 ~/.baoyu-skills/.env 会自动就绪）"
-echo "  3. 也可以直接拖入图片对 Agent 说：用 Craft Flow 把这张图拆成透明图层并做破框裸眼 3D"
+show_next_steps

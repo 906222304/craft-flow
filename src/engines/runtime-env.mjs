@@ -3,11 +3,12 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 
-const PREFERRED_BIN_DIRS =
+const windows=process.platform==="win32";
+const PREFERRED_BIN_DIRS = windows ? [] :
   process.platform === "darwin"
     ? ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"]
     : ["/usr/local/bin"];
-const SYSTEM_FALLBACK_BIN_DIRS = ["/usr/bin", "/bin"];
+const SYSTEM_FALLBACK_BIN_DIRS = windows ? [] : ["/usr/bin", "/bin"];
 
 let macCltInstalledCache = null;
 function isMacCltInstalled() {
@@ -24,6 +25,8 @@ function isMacCltInstalled() {
 
 const CHROME_CANDIDATES = [
   process.env.CRAFT_FLOW_CHROME_PATH,
+  ...(windows ? [process.env.ProgramFiles,process.env["ProgramFiles(x86)"],process.env.LOCALAPPDATA]
+    .filter(Boolean).map(dir=>path.join(dir,"Google","Chrome","Application","chrome.exe")) : []),
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   "/Applications/Chromium.app/Contents/MacOS/Chromium",
   "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
@@ -57,6 +60,15 @@ function collectCandidatePaths(envOverride, binName) {
   };
 
   if (envOverride) push(envOverride);
+  if(windows){
+    for(const raw of (process.env.PATH||"").split(path.delimiter)){
+      const dir=raw.replace(/^"|"$/g,"");
+      if(!path.isAbsolute(dir) || /[\\/]WindowsApps[\\/]?$/i.test(dir))continue;
+      push(path.join(dir,binName+".exe"));
+      if(binName==="python3")push(path.join(dir,"python.exe"));
+    }
+    return list;
+  }
 
   // Explicit Homebrew / standard dirs first (essential when Antigravity launches from macOS Dock!)
   for (const dir of PREFERRED_BIN_DIRS) {
@@ -96,7 +108,7 @@ function probePythonCandidate(pyPath) {
         "-c",
         "import sys, json\ntry:\n import PIL\n v = getattr(PIL, '__version__', '0.0')\nexcept Exception:\n v = ''\nprint(json.dumps({'py': f'{sys.version_info[0]}.{sys.version_info[1]}.{sys.version_info[2]}', 'pil': v}))",
       ],
-      { encoding: "utf8", timeout: 4000, stdio: ["ignore", "pipe", "ignore"] }
+      { encoding: "utf8", timeout: 4000, windowsHide:true, stdio: ["ignore", "pipe", "ignore"] }
     );
     const parsed = JSON.parse(out.trim());
     const [maj, min] = parseSemverPair(parsed.pil);
@@ -145,7 +157,7 @@ function resolveFfprobe(ffmpegPath) {
     return path.resolve(process.env.CRAFT_FLOW_FFPROBE);
   }
   if (ffmpegPath) {
-    const sibling = path.join(path.dirname(ffmpegPath), "ffprobe");
+    const sibling = path.join(path.dirname(ffmpegPath), windows ? "ffprobe.exe" : "ffprobe");
     if (isExecutableFile(sibling)) return sibling;
   }
   const candidates = collectCandidatePaths(null, "ffprobe");

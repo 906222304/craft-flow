@@ -272,6 +272,7 @@ export async function proxyFetch(
     timeoutMs = 180_000,
     maxBytes = DEFAULT_MAX_BYTES,
     httpsOnly = false,
+    followRedirects = true,
     allowedHostPattern = null,
     signal = null,
     _redirects = 0,
@@ -371,7 +372,7 @@ export async function proxyFetch(
   }
 
   // Follow redirects safely (full origin check, block HTTPS->HTTP downgrade on auth requests, no cross-origin POST body replay)
-  if ([301, 302, 303, 307, 308].includes(result.status) && result.headers?.location && _redirects < 5) {
+  if (followRedirects && [301, 302, 303, 307, 308].includes(result.status) && result.headers?.location && _redirects < 5) {
     const prevParsed = new URL(url);
     const nextParsed = new URL(result.headers.location, url);
     if (!["http:", "https:"].includes(nextParsed.protocol)) {

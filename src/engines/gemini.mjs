@@ -406,7 +406,7 @@ export async function callGeminiModel(pluginConfigPath, modelId, payload, timeou
     if (!cfg.vertexStatus?.ready) {
       throw new Error(
         cfg.vertexStatus?.warning ||
-          "Google OAuth (Vertex AI ADC) 尚未就绪。请在「API 设置」点击「浏览器登录 Google (ADC)」并填写 Google Cloud Project ID。"
+          "Google OAuth (Vertex AI ADC) 尚未就绪。请在「AI 生成服务」点击「连接 Vertex AI (ADC)」并填写 Google Cloud Project ID。"
       );
     }
     url = buildVertexModelUrl({
@@ -427,7 +427,7 @@ export async function callGeminiModel(pluginConfigPath, modelId, payload, timeou
   } else {
     if (!cfg.apiKey) {
       throw new Error(
-        "未检测到 GEMINI_API_KEY 或已登录的 Google OAuth (Vertex ADC)。请在 Craft Flow 右上角「API 设置」填入 Gemini API Key，或切换到 Google OAuth (Vertex AI) 登录。"
+        "AI 生成服务未连接。请在顶栏的「生成设置」填入 Gemini API Key 或连接 Vertex AI。登录 Google 账号仅用于验证身份。"
       );
     }
     url = `${cfg.baseUrl}/v1beta/models/${targetModel}:generateContent`;

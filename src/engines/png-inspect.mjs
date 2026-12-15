@@ -207,7 +207,7 @@ export function inspectPngBuffer(buf, alphaThreshold = 14) {
   }
 }
 
-function hasValidPngChunks(buf) {
+export function hasValidPngChunks(buf, strict = false) {
   if (buf.length < 33) return false;
   if (
     buf[0] !== 0x89 ||
@@ -230,13 +230,17 @@ function hasValidPngChunks(buf) {
     const chunkType = buf.toString("ascii", pos + 4, pos + 8);
     const chunkEnd = pos + 12 + chunkLen;
     if (chunkEnd > buf.length) return false;
+    if (strict) {
+      if (pos === 8 && chunkType !== "IHDR") return false;
+      if (zlib.crc32 && zlib.crc32(buf.subarray(pos + 4, chunkEnd - 4)) !== buf.readUInt32BE(chunkEnd - 4)) return false;
+    }
     if (chunkType === "IHDR") {
       if (seenIhdr || chunkLen !== 13) return false;
       seenIhdr = true;
     } else if (chunkType === "IDAT") {
-      seenIdat = true;
+      if (!strict || chunkLen > 0) seenIdat = true;
     } else if (chunkType === "IEND") {
-      if (chunkLen !== 0) return false;
+      if (chunkLen !== 0 || (strict && chunkEnd !== buf.length)) return false;
       seenIend = true;
       break;
     }
