@@ -82,7 +82,7 @@ function releaseBytes(name,source) {
   if (name==="skills/craft-flow/SKILL.md") {
     // Retain the common studio instructions and adapt only the platform notes.
     const skill=text.replace(/## Google Flow membership[\s\S]*?(?=\*\*Sign in to Flow with Google\*\*)/,
-      "## Google Flow membership\n\nWindows x64 preview. Windows device verification is pending. Open **Craft Flow → Google Flow**. "+
+      "## Google Flow membership\n\nWindows x64 preview. Windows device verification is pending. Open the Google Flow panel in Craft Flow. "+
       "The Windows helper uses UI Automation with the visible controls in regular Chrome. Keep Chrome and Antigravity at standard privileges. "+
       "Leave sign-in, verification, welcome prompts, permissions, new project creation and spending to the user. "+
       "Never assume a balance or that a request succeeded. If verification fails, stop and offer manual import.\n\n")

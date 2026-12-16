@@ -40539,7 +40539,7 @@ function summarizeProjectMarkdown(project, svgManifest = null) {
   return lines.join("\n");
 }
 var server = new Server(
-  { name: "craft-flow", version: "0.4.1" },
+  { name: "craft-flow", version: "0.4.2" },
   { capabilities: { tools: {}, resources: {} } }
 );
 server.setRequestHandler(ListResourcesRequestSchema, async () => ({

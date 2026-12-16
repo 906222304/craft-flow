@@ -147,7 +147,7 @@ check_key_status() {
 show_next_steps() {
   echo ""
   echo "✔ Craft Flow 安装完成！"
-  echo "  1. 在 Antigravity App 2.34.0 或更新版本中打开 Craft Flow → Google Flow。"
+  echo "  1. 在 Antigravity App 2.34.0 或更新版本中打开 Craft Flow → Google Flow。首次使用请点「登录 Google Flow」。"
   if [[ "${OSTYPE:-}" == darwin* ]]; then
     echo "  2. 使用普通版 Google Chrome。连接前请了解 macOS 辅助功能权限，并在 Chrome 中亲自登录 Google。"
     echo "  3. 在面板核对账号和项目，点「查看所需积分」即可检查连接，无需确认生成或安装扩展。"

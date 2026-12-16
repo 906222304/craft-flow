@@ -8,7 +8,7 @@ English instructions are in the “English · Mac quick start” section below.
 
 ## 安装一次
 
-日常使用推荐 [Mac 正式版 0.3.6](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.3.6)。想试用 Flow Music 和 Lyria 4，可选 [Mac 0.4.1 音乐预览版](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.1-preview)。两版使用同一插件目录，请只安装一个版本。
+日常使用推荐 [Mac 正式版 0.3.6](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.3.6)。想试用 Flow Music 和 Lyria 4，可选 [Mac 0.4.2 音乐预览版](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.2-preview)。两版使用同一插件目录，请只安装一个版本。
 
 升级前请先完成取回，把旧的 craft-flow 文件夹移到插件目录以外作为备份，避免合并两个版本。
 
@@ -21,7 +21,7 @@ English instructions are in the “English · Mac quick start” section below.
 
        ~/.gemini/config/plugins/craft-flow/plugin.json
 
-4. 打开 Antigravity 左侧的 Plugins，选择 Craft Flow，再点顶部的 Google Flow。找不到插件时，先确认没有多套一层文件夹。仍未显示时，保存工作，等其他任务完成后再重新打开 Antigravity。
+4. 打开 Antigravity 左侧的 Plugins，选择 Craft Flow。预览版点顶部的「登录 Google Flow」，正式版点「Google Flow」。预览版识别到已连接或已保存的项目后，按钮也会显示「Google Flow」。找不到插件时，先确认没有多套一层文件夹。仍未显示时，保存工作，等其他任务完成后再重新打开 Antigravity。
 
 升级后，请等当前任务结束，在 Customizations → Installed → Craft Flow → MCP 中重启 **studio**，关闭旧面板再打开。无需重启其他插件。
 
@@ -48,9 +48,9 @@ macOS 的「辅助功能」允许 Antigravity 控制其他应用。Craft Flow �
 
 **哪些功能另收费？** Google Flow 面板使用当前连接账号的积分。自动拆层、Omni API 和部分工作流使用另行配置的服务，按该服务计费。聊天里的视频工具不使用 Flow 积分。剪辑和导出可能需要 FFmpeg。
 
-## 给短片配乐 · Mac 0.4.1 音乐预览版
+## 给短片配乐 · Mac 0.4.2 音乐预览版
 
-**以下 Lyria 4 功能仅在 Mac 0.4.1 音乐预览版中提供。正式版 0.3.6 仍使用 Lyria 3.5。** 在左侧点 **配音乐** 打开 **音轨工坊**，任选一种方式。
+**以下 Lyria 4 功能仅在 Mac 0.4.2 音乐预览版中提供。正式版 0.3.6 仍使用 Lyria 3.5。** 在左侧点 **配音乐** 打开 **音轨工坊**，任选一种方式。
 
 ### Flow Music · 免 Key
 
@@ -114,7 +114,7 @@ Use your own Google Flow credits to create images and videos in Craft Flow. You�
 
 ### Install once
 
-Choose [Mac 0.3.6 stable](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.3.6) for everyday use or the [Mac 0.4.1 music preview](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.1-preview) to try Flow Music and Lyria 4. Both use the same folder. Install only one version at a time.
+Choose [Mac 0.3.6 stable](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.3.6) for everyday use or the [Mac 0.4.2 music preview](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.2-preview) to try Flow Music and Lyria 4. Both use the same folder. Install only one version at a time.
 
 If upgrading, finish any pending imports and move the old craft-flow folder outside the plugins directory as a backup. Avoid merging versions.
 
@@ -127,7 +127,7 @@ If upgrading, finish any pending imports and move the old craft-flow folder outs
 
        ~/.gemini/config/plugins/craft-flow/plugin.json
 
-4. Open Plugins → Craft Flow → Google Flow in Antigravity. If it’s missing, check for an extra nested folder. If necessary, save your work and let running tasks finish before reopening Antigravity.
+4. Open Plugins → Craft Flow in Antigravity. Choose **Sign in to Google Flow** in the preview or **Google Flow** in the stable version. The preview also shows **Google Flow** once it recognizes your project. If the plugin is missing, check for an extra nested folder. If necessary, save your work and let running tasks finish before reopening Antigravity.
 
 After upgrading, wait for active jobs to finish. Restart **studio** under Customizations → Installed → Craft Flow → MCP and reopen the panel. For best results, use Chrome and Flow in English or Simplified Chinese. Controls in other languages may go unrecognized.
 
@@ -152,9 +152,9 @@ Check your email, project and balance. If the balance is missing, choose **Check
 
 **Other costs** — Automated layer extraction, Omni API and some workflows use separately billed services. The chat video tool does not use Flow credits. Editing or exporting may require FFmpeg.
 
-### Add a soundtrack · Mac 0.4.1 music preview
+### Add a soundtrack · Mac 0.4.2 music preview
 
-**The Lyria 4 controls below are in the Mac 0.4.1 music preview. The stable 0.3.6 release uses Lyria 3.5.** Select **Audio** to open **Audio Studio**.
+**The Lyria 4 controls below are in the Mac 0.4.2 music preview. The stable 0.3.6 release uses Lyria 3.5.** Select **Audio** to open **Audio Studio**.
 
 #### Flow Music · no API key
 

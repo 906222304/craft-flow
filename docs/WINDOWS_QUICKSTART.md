@@ -1,4 +1,4 @@
-# Craft Flow · Windows x64 预览版 0.4.1
+# Craft Flow · Windows x64 预览版 0.4.2
 
 在 Antigravity 里用自己的 Google Flow 账号查价、确认生成，并尝试把原图或视频带回工程。这个流程不需要 Chrome 扩展或 API Key。英文说明见下方。
 
@@ -19,7 +19,7 @@
 
    `%USERPROFILE%\.gemini\config\plugins\craft-flow\plugin.json`
 
-4. 打开 Antigravity，在 Customizations → Installed 中确认 Craft Flow 已启用，再打开 Craft Flow → Google Flow。找不到时，检查是否多套了一层同名文件夹。保存工作并等其他任务结束后，可重新打开 Antigravity。
+4. 打开 Antigravity，在 Customizations → Installed 中确认 Craft Flow 已启用，打开 Craft Flow，点顶部的「登录 Google Flow」。识别到已连接或已保存的项目后，按钮会显示「Google Flow」。找不到时，检查是否多套了一层同名文件夹。保存工作并等其他任务结束后，可重新打开 Antigravity。
 
 ## 第一次连接
 
@@ -59,7 +59,7 @@ Use [Antigravity App 2.34.0 or later](https://antigravity.google/docs/mcp-apps/)
 
    `%USERPROFILE%\.gemini\config\plugins\`
 
-3. Check Customizations → Installed, then open Craft Flow → Google Flow. Bring your existing Flow project’s library to the front of Chrome and choose Connect current project. Otherwise, choose Sign in to Flow with Google. Complete verification and any welcome prompts yourself. If the home page opens on Quick Flows, select Projects. Check the avatar before choosing Confirm account and create project. If the result is unclear, check Flow before creating another project.
+3. Check Customizations → Installed, then open Craft Flow and choose Sign in to Google Flow. Once Craft Flow recognizes your project, the button reads Google Flow. Bring your existing Flow project’s library to the front of Chrome and choose Connect current project. Otherwise, choose Sign in to Flow with Google. Complete verification and any welcome prompts yourself. If the home page opens on Quick Flows, select Projects. Check the avatar before choosing Confirm account and create project. If the result is unclear, check Flow before creating another project.
 4. Keep the project tab selected and the window open without minimizing it. For multiple accounts, select each project in its own Chrome window. Choose Switch account → Refresh list, or Add account to sign in yourself. Check the price again after switching.
 5. Check your email, project and balance. For an unknown balance, use Check connection or check Flow directly. Enter a prompt and choose Check credits. This selects the model and one output. Stop here to test without spending credits.
 6. To generate, verify the account, cost and settings, then choose Confirm generation once within two minutes. Google Flow charges the selected account. Optional services such as automatic layer extraction and Omni API are billed separately.

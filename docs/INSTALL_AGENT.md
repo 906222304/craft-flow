@@ -7,8 +7,8 @@
 | Platform | Setup |
 | --- | --- |
 | [macOS 0.3.6](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.3.6) | [Mac 安装与使用 · Mac quick start](FLOW_QUICKSTART.md). The user must grant Antigravity Accessibility access to control Chrome. Manual import remains available without it. |
-| [macOS 0.4.1 music preview](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.1-preview) | Install only when the user requests this preview. Otherwise choose 0.3.6 on Mac. Both use the same plugin folder. Automatic MP3 retrieval is experimental. |
-| [Windows x64 preview 0.4.1](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.1-windows-preview) | [Windows 安装与使用 · Windows quick start](WINDOWS_QUICKSTART.md) and [device checks](WINDOWS_VERIFY.md). Use the Windows ZIP under a standard user account. Its native helpers are unsigned. Live sign-in, credit spending and automatic return still need Windows device testing. |
+| [macOS 0.4.2 music preview](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.2-preview) | Install only when the user requests this preview. Otherwise choose 0.3.6 on Mac. Both use the same plugin folder. Automatic MP3 retrieval is experimental. |
+| [Windows x64 preview 0.4.2](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.2-windows-preview) | [Windows 安装与使用 · Windows quick start](WINDOWS_QUICKSTART.md) and [device checks](WINDOWS_VERIFY.md). Use the Windows ZIP under a standard user account. Its native helpers are unsigned. Live sign-in, credit spending and automatic return still need Windows device testing. |
 
 Use the [release assets](https://github.com/ZSeven-W/craft-flow/releases) for the intended version and platform. Check the asset name and published checksum, when available. Skip the automatically generated source archives for a normal install. If the matching package is missing, report that and keep the current installation intact.
 
@@ -23,7 +23,7 @@ Use the [release assets](https://github.com/ZSeven-W/craft-flow/releases) for th
 1. Confirm the target platform. For upgrades, check for pending imports, finish them first and back up the previous plugin outside the discovery directory. Keep local project data intact.
 2. Extract the package. Copy the complete `craft-flow` folder, with `plugin.json` directly inside, to the [global plugins directory](https://antigravity.google/docs/plugins/). Use `~/.gemini/config/plugins/` on Mac or `%USERPROFILE%\.gemini\config\plugins\` on Windows. Do not merge old and new copies.
 3. In **Customizations → Installed**, check that Craft Flow is enabled. Reopen any old Craft Flow tab. After a server update, restart only the **studio** service under **Craft Flow → MCP** when idle. If a new install is missing, check for duplicate nesting before considering an app restart.
-4. Open **Craft Flow → Google Flow**. Verify that image, video and import controls appear. Leave permissions, login, verification, project creation, site terms and generation confirmations to the user. Never request a password, verification code or API key in chat. Do not generate or submit a paid request during installation.
+4. Open **Craft Flow** and choose **Sign in to Google Flow** in the preview or **Google Flow** for a recognized project or the stable release. Verify that image, video and import controls appear. Leave permissions, login, verification, project creation, site terms and generation confirmations to the user. Never request a password, verification code or API key in chat. Do not generate or submit a paid request during installation.
 5. Report what actually ran. A successful package check does not establish that the user's account can sign in or that a generated image or video was imported.
 
 With the optional Antigravity CLI, validate the extracted plugin from its parent directory.

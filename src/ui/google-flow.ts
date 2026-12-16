@@ -1,8 +1,8 @@
 import { t } from "./i18n";
 
-export function flowHeader() {
+export function flowHeader(label: string) {
   return `<div class="cf-flow-web">
-    <button type="button" id="btn-open-flow" data-studio-launch class="cf-flow-open" title="${t("用 Google Flow 账号的额度生图、生视频", "Create images and videos with your Google Flow allowance")}">Google Flow</button>
+    <button type="button" id="btn-open-flow" data-studio-launch class="cf-flow-open" aria-haspopup="dialog" title="${t("打开 Google Flow 面板，使用会员积分生图、生视频，无需 API Key", "Open Google Flow to create images and videos with your credits. No API key needed.")}">${label}</button>
     <button type="button" id="btn-import-flow" class="cf-flow-import" title="${t("将下载的图片添加为图层，或将 MP4 加入时间线", "Add a downloaded image as a layer or an MP4 to the timeline")}">${t("导入", "Import")}</button>
     <input type="file" hidden id="cf-flow-download" accept="image/png,image/jpeg,image/webp,video/mp4,.mp4"/>
   </div>`;

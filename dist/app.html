@@ -30088,10 +30088,15 @@ container holding the app. Specify either width or maxWidth, and either height o
         void host.complete({ action: "generate", linkId: connection.linkId, mode, prompt: drafts[mode].trim(), quoteId, credits, projectId, downloadOriginal: mode === "video" && autoDownload });
       };
     }
+    function headerLabel() {
+      if (connection.connected || connection.remembered || connection.paused?.remembered || connection.paused?.created || recovering || tracking || review) return "Google Flow";
+      return t("\u767B\u5F55 Google Flow", "Sign in to Google Flow");
+    }
     return {
       begin,
       modal,
       bind,
+      headerLabel,
       showFailure: completionFailure,
       recover,
       close,
@@ -30129,9 +30134,9 @@ container holding the app. Specify either width or maxWidth, and either height o
   }
 
   // src/ui/google-flow.ts
-  function flowHeader() {
+  function flowHeader(label) {
     return `<div class="cf-flow-web">
-    <button type="button" id="btn-open-flow" data-studio-launch class="cf-flow-open" title="${t("\u7528 Google Flow \u8D26\u53F7\u7684\u989D\u5EA6\u751F\u56FE\u3001\u751F\u89C6\u9891", "Create images and videos with your Google Flow allowance")}">Google Flow</button>
+    <button type="button" id="btn-open-flow" data-studio-launch class="cf-flow-open" aria-haspopup="dialog" title="${t("\u6253\u5F00 Google Flow \u9762\u677F\uFF0C\u4F7F\u7528\u4F1A\u5458\u79EF\u5206\u751F\u56FE\u3001\u751F\u89C6\u9891\uFF0C\u65E0\u9700 API Key", "Open Google Flow to create images and videos with your credits. No API key needed.")}">${label}</button>
     <button type="button" id="btn-import-flow" class="cf-flow-import" title="${t("\u5C06\u4E0B\u8F7D\u7684\u56FE\u7247\u6DFB\u52A0\u4E3A\u56FE\u5C42\uFF0C\u6216\u5C06 MP4 \u52A0\u5165\u65F6\u95F4\u7EBF", "Add a downloaded image as a layer or an MP4 to the timeline")}">${t("\u5BFC\u5165", "Import")}</button>
     <input type="file" hidden id="cf-flow-download" accept="image/png,image/jpeg,image/webp,video/mp4,.mp4"/>
   </div>`;
@@ -33708,7 +33713,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
 
   // src/ui/app.ts
   var mockBridge = window.__CRAFT_FLOW_MOCK__ || null;
-  var mcpApp = mockBridge ? null : new l({ name: "Craft Flow", version: "0.4.1" }, {});
+  var mcpApp = mockBridge ? null : new l({ name: "Craft Flow", version: "0.4.2" }, {});
   var state = {
     ready: false,
     canMessage: false,
@@ -36326,6 +36331,8 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
     (message) => showToast(message, "info")
   );
   function redrawFlowStudio() {
+    const launcher = document.getElementById("btn-open-flow");
+    if (launcher) launcher.textContent = studio.headerLabel();
     renderModal();
     bindModalEvents();
   }
@@ -36541,7 +36548,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
           ${apiReady ? '<span class="cf-dot-status is-ready"></span>' : ""}
           <span>${apiReady ? state.apiStatus.effectiveAuthMode === "vertex_adc" ? "Vertex AI" : "API" : t("\u8BBE\u7F6E", "Settings")}</span>
         </button>
-        ${flowHeader()}
+        ${flowHeader(studio.headerLabel())}
         ${state.canUpdateContext ? `<button class="cf-btn cf-btn-attach" id="btn-attach-agent" title="${t("\u628A\u5F53\u524D\u753B\u5E03\u4E0E\u72B6\u6001\u9644\u5230\u4E0B\u4E00\u6761\u5BF9\u8BDD\u6D88\u606F", "Attach current canvas & selection to next chat message")}">${t("\u9644\u5230\u4E0B\u6761\u6D88\u606F", "Attach Context")}</button>` : ""}
         ${state.canMessage ? `<button class="cf-btn ${isFlowComposer() ? "" : "cf-btn-primary"}" id="btn-send-agent" title="${t("\u7ACB\u5373\u53D1\u9001\u5F53\u524D Craft Flow \u72B6\u6001\u7ED9 Agent \u534F\u540C\u4FEE\u6539", "Send current Craft Flow state to Agent now")}">${t("\u53D1\u7ED9 Agent", "Send to Agent")}</button>` : ""}
       </div>

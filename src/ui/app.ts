@@ -207,7 +207,7 @@ interface MockBridge {
 // ============================================================================
 
 const mockBridge: MockBridge | null = (window as any).__CRAFT_FLOW_MOCK__ || null;
-const mcpApp = mockBridge ? null : new App({ name: "Craft Flow", version: "0.4.1" }, {});
+const mcpApp = mockBridge ? null : new App({ name: "Craft Flow", version: "0.4.2" }, {});
 
 const state = {
   ready: false,
@@ -3212,6 +3212,9 @@ const google = accountControls(
 );
 
 function redrawFlowStudio() {
+  // A modal redraw leaves the toolbar and the user's draft mounted.
+  const launcher = document.getElementById("btn-open-flow");
+  if (launcher) launcher.textContent = studio.headerLabel();
   renderModal();
   bindModalEvents();
 }
@@ -3458,7 +3461,7 @@ function renderHeader(): string {
           ${apiReady ? '<span class="cf-dot-status is-ready"></span>' : ""}
           <span>${apiReady ? (state.apiStatus.effectiveAuthMode === "vertex_adc" ? "Vertex AI" : "API") : t("设置", "Settings")}</span>
         </button>
-        ${flowHeader()}
+        ${flowHeader(studio.headerLabel())}
         ${
           state.canUpdateContext
             ? `<button class="cf-btn cf-btn-attach" id="btn-attach-agent" title="${t("把当前画布与状态附到下一条对话消息", "Attach current canvas & selection to next chat message")}">${t("附到下条消息", "Attach Context")}</button>`

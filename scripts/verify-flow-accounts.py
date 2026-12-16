@@ -52,7 +52,14 @@ def verify(browser, uri, fixture, screenshots):
         page.add_init_script(fixture)
         page.goto(uri)
         update(page, **values)
-        page.locator("#btn-open-flow").click()
+        login = "登录 Google Flow" if locale.startswith("zh") else "Sign in to Google Flow"
+        launcher = page.locator("#btn-open-flow")
+        expect(launcher).to_have_accessible_name(login)
+        expect(launcher).to_have_attribute("aria-haspopup", "dialog")
+        assert launcher.evaluate("""e => e.scrollWidth <= e.clientWidth &&
+            e.getBoundingClientRect().left >= 0 && e.getBoundingClientRect().right <= innerWidth""")
+        assert calls(page) == []
+        launcher.click()
         expect(page.locator(PANEL)).to_be_visible()
         return page
 
@@ -155,11 +162,18 @@ def verify(browser, uri, fixture, screenshots):
 
     # Forgetting a connection also discards the visible Flow prompt.
     page = load()
+    expect(page.locator("#btn-open-flow")).to_have_text("Google Flow")
     page.locator("#flow-draft").fill(DRAFT)
     page.locator("[data-studio=disconnect]").click()
     expect(page.locator("[data-mac-open=macStart]")).to_be_enabled()
     page.locator("#btn-close-modal").click()
     expect(page.locator("#cf-intake-prompt")).to_have_value("")
+    expect(page.locator("#btn-open-flow")).to_have_text("登录 Google Flow")
+    with page.expect_file_chooser() as picker:
+        page.get_by_role("button", name="导入", exact=True).click()
+    assert picker.value.element.get_attribute("id") == "cf-flow-download"
+    picker.value.set_files([])
+    expect(page.locator(PANEL)).to_have_count(0)
     page.locator("#btn-open-flow").click()
     expect(page.locator("#flow-draft")).to_have_value("")
     finish(page, "status", "disconnect", "status")
@@ -304,6 +318,8 @@ def verify(browser, uri, fixture, screenshots):
     # No saved accounts on a new machine. An empty account list must not
     # fabricate an identity, create a project, or open a browser on its own.
     page = load("en-US", active=-1, accounts=[])
+    expect(page.locator("#btn-open-flow")).to_have_text("Sign in to Google Flow")
+    expect(page.locator("#btn-import-flow")).to_have_text("Import")
     menu(page)
     expect(page.locator(PANEL)).to_contain_text("No accounts to switch to yet")
     expect(page.locator(ACCOUNT)).to_have_count(0)
@@ -313,6 +329,7 @@ def verify(browser, uri, fixture, screenshots):
 
     # Pausing a queued task must not let users switch the account under it.
     page = load(recovery=True)
+    expect(page.locator("#btn-open-flow")).to_have_text("Google Flow")
     expect(page.locator(SWITCH + ":enabled")).to_have_count(0)
     page.locator("[data-resume-tracking]").click()
     page.clock.fast_forward(1)
@@ -339,12 +356,14 @@ def verify(browser, uri, fixture, screenshots):
 
     page = load(active=-1, desktop="windows")
     windows_panel(page)
+    expect(page.locator("#btn-open-flow")).to_have_text("登录 Google Flow")
     expect(page.locator(PANEL)).to_contain_text("无需扩展或 API Key")
     page.locator("[data-mac-open=macStart]").click()
     page.clock.fast_forward(1500)
     windows_panel(page)
     page.locator("[data-select-login]").click()
     expect(page.locator(CURRENT)).to_contain_text(SECOND)
+    expect(page.locator("#btn-open-flow")).to_have_text("Google Flow")
     expect(page.locator(BALANCE)).to_contain_text("25,050")
     expect(page.locator(PANEL)).to_contain_text("Windows 的「下载」文件夹")
     windows_panel(page)

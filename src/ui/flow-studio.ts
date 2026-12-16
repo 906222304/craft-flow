@@ -1057,6 +1057,13 @@ export function flowStudioPanel(host: FlowHost) {
       void host.complete({action:"generate", linkId:connection.linkId, mode, prompt:drafts[mode].trim(), quoteId, credits, projectId, downloadOriginal: mode === "video" && autoDownload});
     };
   }
-  return { begin, modal, bind, showFailure:completionFailure, recover, close, startTracking, refresh: () => request("status"),
+  // Use the connection already checked by the panel. Rendering the toolbar
+  // must not inspect Chrome or start another sign-in while recovering a result.
+  function headerLabel() {
+    if (connection.connected || connection.remembered || connection.paused?.remembered ||
+        connection.paused?.created || recovering || tracking || review) return "Google Flow";
+    return t("登录 Google Flow", "Sign in to Google Flow");
+  }
+  return { begin, modal, bind, headerLabel, showFailure:completionFailure, recover, close, startTracking, refresh: () => request("status"),
     imported: () => { pauseTracking(); clearReview(); recovering = false; } };
 }

@@ -12,14 +12,14 @@ description: >-
 # Craft Flow
 
 Use the `craft-flow_studio` MCP server to open the panel and edit local
-assets. For Google Flow credits, guide the user to **Google Flow** and
-let them confirm the cost there. The chat tool `generate_video` does
+assets. For Google Flow credits, guide the user to **Sign in to Google Flow**
+(or **Google Flow** for a recognized project) and let them confirm the cost there. The chat tool `generate_video` does
 not spend Flow credits. Never silently choose a paid API as a fallback.
 
 ## Google Flow membership
 
 For [eligible Google Flow accounts](https://support.google.com/flow/answer/16353333?hl=en)
-on macOS with regular Chrome, open **Craft Flow → Google Flow** in either view.
+on macOS with regular Chrome, open the Google Flow panel in either view.
 Direct mode uses the website’s visible controls. It needs no API key,
 extension or chat task. Explain that Mac Accessibility lets Antigravity
 control other apps. Leave permissions, sign-in, verification, new project
@@ -136,7 +136,7 @@ downloaded file manually without submitting another generation.
 Call `open_studio({ mode: "audio", projectId })` for the intended project.
 
 - **Flow Music** uses separate music credits without an API key. The Mac
-  connection in the 0.4.1 preview is experimental and still needs a full
+  connection in the 0.4.2 preview is experimental and still needs a full
   live plugin test. Never call the app-only `studio_flow_music` from chat.
   Guide the user to **Open Flow Music** in regular Chrome. Leave sign-in and
   optional Google One access to them. With Mac Accessibility access for
