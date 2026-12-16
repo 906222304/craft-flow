@@ -4,7 +4,7 @@ import {promisify} from "node:util";
 import {join,win32,posix} from "node:path";
 import {pickWindowsDownloads} from "./flow-windows-client.mjs";
 
-const folderError=()=>new Error("无法使用该下载文件夹。请重新选择 Chrome 下载到的本地文件夹，或恢复默认位置。");
+const folderError=()=>Object.assign(new Error("无法使用该下载文件夹。请重新选择 Chrome 下载到的本地文件夹，或恢复默认位置。"),{downloadFolderUnavailable:true});
 const validWindows=value=>typeof value==="string" && /^[A-Z]:\\[^\\]/i.test(value) &&
   !/[\x00-\x1f:*?"<>|/]/.test(value.slice(2)) && win32.normalize(value)===value &&
   !value.endsWith("\\") && value.length<=32767;

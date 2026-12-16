@@ -2,6 +2,12 @@
 
 本清单供测试人员使用。首次安装请按照 [快速上手](./WINDOWS_QUICKSTART.md) 复制插件文件夹。两个 Windows 组件尚未签名。已在 Windows 11 和 Chrome 158 上用已登录的项目验证了连接、账号和余额读取、模式切换及图片和视频查价。首次登录、实际扣点与自动取回仍待验证。若 Windows 或单位策略阻止运行，请记录提示并停止，保持安全保护开启。
 
+## 0.4.7 取回复测
+
+- 已选的下载目录不可用时，确认插件提示重新选择文件夹，且本次未发起下载。
+- 已请求下载但 60 秒内没有匹配的文件时，先核对工程和 Chrome 的实际下载位置。有文件时直接拖入，别重复下载。
+- 两种情况都应保留原任务。超过 30 分钟后，在原工程、原账号、原项目点「查找已生成的作品」。核对标题、图层数量和尺寸，分别记录查找、下载和导入结果。不要为测试超时再次生成。
+
 ## 不花积分的检查
 
 1. 在 Windows x64 中以普通权限打开 Antigravity App 2.34.0 或更新版本和普通 Chrome，确认 Craft Flow 出现在插件列表中。点顶部的「登录 Google Flow」打开面板，识别到项目后检查按钮是否显示「Google Flow」。截图前遮住邮箱、项目和作品。
@@ -18,9 +24,9 @@
 
 ## 音乐控件只读检查
 
-在常用 Chrome 里打开 [Flow Music 工作室](https://www.flowmusic.app/session)，按官网提示登录。确认原对话和曲库已加载，保持这个标签页选中，窗口未最小化。用 0.4.6 预览包里的 `.\verify-windows.ps1 -Music` 单独检查。Profile、Composer、Producer 和 Settings 各显示 1 表示四项控件可见。它不会打开设置、填写草稿、发送或下载。没有已登录的对话时可跳过此项。
+在常用 Chrome 里打开 [Flow Music 工作室](https://www.flowmusic.app/session)，按官网提示登录。确认原对话和曲库已加载，保持这个标签页选中，窗口未最小化。用 0.4.7 预览包里的 `.\verify-windows.ps1 -Music` 单独检查。Profile、Composer、Producer 和 Settings 各显示 1 表示四项控件可见。它不会打开设置、填写草稿、发送或下载。没有已登录的对话时可跳过此项。
 
-In the 0.4.6 preview, open the [studio](https://www.flowmusic.app/session) in regular Chrome, wait for the original chat and library to load and run `.\verify-windows.ps1 -Music`. A count of 1 for each control verifies visibility only. It never opens menus, writes a draft, sends or downloads.
+In the 0.4.7 preview, open the [studio](https://www.flowmusic.app/session) in regular Chrome, wait for the original chat and library to load and run `.\verify-windows.ps1 -Music`. A count of 1 for each control verifies visibility only. It never opens menus, writes a draft, sends or downloads.
 
 ## 可选诊断
 
@@ -49,6 +55,8 @@ In the 0.4.6 preview, open the [studio](https://www.flowmusic.app/session) in re
 请记录插件、Windows、Chrome、Antigravity 的版本，以及操作步骤、预期结果、实际结果、首次出错位置和是否扣点。请不要附带密码、验证码、Cookie、API Key、完整邮箱、项目链接或敏感作品。区分真实等待和人为延后检查。
 
 ## English
+
+In 0.4.7, distinguish an unavailable download folder from a 60-second timeout. Check the project and Chrome’s actual download folder before requesting another download. Both cases should retain the original job. Confirm that finding the work, downloading it and importing the layer each succeeded separately. Never resubmit to test recovery.
 
 For Chrome 158 and 159, use the script and helper from the same ZIP. Switch from Quick Flows to Projects and open a project containing date groups. In the classic layout expect `Heading 1` and turn Flow Agent off. In the English Chats layout, open **All media** with the sidebar expanded. Expect `DocumentTitle 1`, `MediaHeading 1` and `ChatsLink 1`. The old counters may show `Heading 0` and `Prompt 0` in chat. Direct mode should show `DirectBox 1` and `Prompt 1`. Check both prices in the panel. If prompted, type `/` in the empty web composer and click `/image` or `/video` without sending. Return to the panel and stop at the quote. Do not share email addresses, project URLs or credentials.
 

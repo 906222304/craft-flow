@@ -34,7 +34,7 @@ test("Windows picks a local download folder, remembers it privately, preserves i
   state.chosen=null;
   assert.deepEqual(await folders.change("windowsPickDownloads"),selected);
   state.available=false;
-  await assert.rejects(watch(),/下载文件夹/);
+  await assert.rejects(watch(),{downloadFolderUnavailable:true,message:/下载文件夹/});
   assert.deepEqual(await folders.change("windowsResetDownloads"),{custom:false});
   assert.equal(settings().resolve(),null);
   await watch();
@@ -98,6 +98,33 @@ test("Panel limits the folder picker to direct desktop connections and sends no 
   await new Promise(setImmediate);
   assert.doesNotMatch(panel.modal("x"),/windowsResetDownloads/);
   assert.deepEqual(calls.slice(2),[{action:"windowsPickDownloads"},{action:"windowsResetDownloads"}]);
+});
+
+test("Windows recovery explains folder and timeout failures and only refreshes the existing job",async()=>{
+  const {outputFiles}=buildSync({entryPoints:["src/ui/flow-studio.ts"],bundle:true,write:false,format:"cjs"});
+  const sandbox={module:{exports:{}},window:{clearTimeout},document:{querySelector:()=>null,getElementById:()=>null}};
+  vm.runInNewContext(outputFiles[0].text,sandbox);
+  const calls=[];
+  const panel=sandbox.module.exports.flowStudioPanel({
+    canAsk:()=>false,redraw(){},visible:()=>true,project:()=>"local",escape:v=>v,
+    async call({action}){
+      calls.push(action);
+      return {connected:false,mac:"ready",desktop:"windows",linkId:"a",downloads:{custom:false},
+        recovery:{mode:"image"},attempted:true,reviewUntil:Date.now()+86400000};
+    }
+  });
+  panel.begin("image");
+  await new Promise(setImmediate);
+  for(const [issue,text] of [["folder",/No download started/],["timeout",/60 seconds/]]){
+    panel.recover(false,"private system details",true,issue);
+    await new Promise(setImmediate);
+    const view=panel.modal("x");
+    assert.match(view,text);
+    assert.match(view,/windowsPickDownloads/);
+    assert.match(view,/data-recover/);
+    assert.doesNotMatch(view,/private system details|data-resume-tracking/);
+  }
+  assert.deepEqual(calls,["status","status","status"]);
 });
 
 test("Mac chooser preserves the last selection on cancel and never follows a replacement symlink",async t=>{

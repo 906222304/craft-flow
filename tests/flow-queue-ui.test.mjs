@@ -34,7 +34,11 @@ function fixture(modules) {
     content:[{type:"text", text}]});
   const track = stage => ({tracking:true, stage, linkId, mode:q.mode, expires:q.expires, reviewUntil:q.reviewUntil});
   const imported = () => ({project:{...project, title:"Imported", rev:2}});
-  const interrupted = () => error("FLOW_RECOVER", "[FLOW_RECOVER] 无法确认导入结果");
+  const interrupted = () => {
+    const result = error("FLOW_RECOVER", "[FLOW_RECOVER] 无法确认导入结果");
+    if(q.downloadIssue)result.structuredContent.downloadIssue=q.downloadIssue;
+    return result;
+  };
   const unexpected = message => {
     q.errors.push(message);
     throw new Error(message);

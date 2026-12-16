@@ -1,6 +1,8 @@
-# Craft Flow · Windows x64 预览版 0.4.6
+# Craft Flow · Windows x64 预览版 0.4.7
 
-**插件内更新**　0.4.5 及更早版本需要先手动安装一次 0.4.6。此后点顶栏的「设置」（也可能显示 API 或 Vertex AI）→「检查更新」。打开面板会从 GitHub 检查同平台、同渠道的版本，不发送账号、工程或密钥。确认后才下载。中断时会重试未完成的分段。仍失败时可选「选择 ZIP」，用同版 GitHub 安装包，插件会核对官方摘要。请先保存，等生成和取回结束。安装完成后在 Antigravity 里仅重启 Craft Flow 服务，再打开面板核对版本。旧版保存在用户主目录下的 `.gemini/config/craft-flow-backups/`，工程和设置仍在原处。
+**0.4.7 取回提示**　如果下载目录不可用，点「选择文件夹」选中 Chrome 实际下载位置，再点「查找已生成的作品」。若 60 秒后仍未匹配到原件，先检查工程和下载目录。已有原件可直接拖入，无需重新生成。
+
+**插件内更新**　0.4.5 及更早版本需手动安装一次 0.4.7。已用 0.4.6 预览版可直接点顶栏的「设置」（也可能显示 API 或 Vertex AI）→「检查更新」。打开面板会从 GitHub 检查同平台、同渠道的版本，不发送账号、工程或密钥。确认后才下载。中断时会重试未完成的分段。仍失败时可选「选择 ZIP」，用同版 GitHub 安装包，插件会核对官方摘要。请先保存，等生成和取回结束。安装完成后在 Antigravity 里仅重启 Craft Flow 服务，再打开面板核对版本。旧版保存在用户主目录下的 `.gemini/config/craft-flow-backups/`，工程和设置仍在原处。
 
 **Windows 经典界面**　开启 Flow Agent 时也能连接项目、核对账号。查价前请在官网关闭 Flow Agent。若同时看见普通设置和智能体设置，请等界面切换完成后重新查价。插件会暂停操作，不会自动提交。
 
@@ -14,7 +16,7 @@
 
 在 Antigravity 里用自己的 Google Flow 账号查价、确认生成，并尝试把原图或视频带回工程。这个流程不需要 Chrome 扩展或 API Key。英文说明见下方。
 
-0.4.3 已在 Windows 11、Chrome 158 上验证连接、账号和余额读取、模式切换及图片和视频查价。Chrome 159 经典界面用户也确认了连接和图片查价。0.4.5 已在真机识别新版英文 Chats 项目与 Flow Music 对话控件。中文报价和标点标题取回仍待真机复测。首次登录、实际扣点与自动取回仍待验证。请先用已有项目核对邮箱、余额和报价，不必花积分。包内两个 Windows 程序尚未签名。如果 Windows 或单位策略阻止运行，请停止使用并反馈提示，不要关闭安全保护。
+0.4.3 已在 Windows 11、Chrome 158 上验证连接、账号和余额读取、模式切换及图片和视频查价。Chrome 159 经典界面用户也确认了连接和图片查价。0.4.6 在已登录的英文 Chats 项目提交了一张报价为 0 积分的图片，超过 30 分钟后仍能找回作品。音乐仅检查对话控件。首次登录、中文查价、实际扣点和自动导入仍待验证。请先用已有项目核对邮箱、余额和报价，不必花积分。包内两个 Windows 程序尚未签名。如果 Windows 或单位策略阻止运行，请停止使用并反馈提示，不要关闭安全保护。
 
 ## 安装一次
 
@@ -65,7 +67,9 @@
 
 ## English · Windows x64 preview
 
-**In-panel updates** · Install 0.4.6 manually once if you have an older version. Then use **Settings** (also labeled **API** or **Vertex AI**) → **Check for updates**. Opening the panel checks GitHub for your platform and channel without sending accounts, projects or keys. Save changes and wait for generation and imports to finish. Confirm to download and verify the package. Interrupted downloads retry missing parts. Use **Choose ZIP** with the matching GitHub package if needed. Its digest must match the release. Restart just the Craft Flow service in Antigravity and reopen the panel to verify the version. The previous folder stays under `.gemini/config/craft-flow-backups/` in your home directory. Projects and settings stay in place.
+**Recover a download in 0.4.7** · If the folder is unavailable, use **Choose folder** to select Chrome’s actual download location, then **Find completed work**. If no match arrives within 60 seconds, check the project and the folder. Drop an existing original into the panel without generating again.
+
+**In-panel updates** · If you have 0.4.5 or earlier, install this preview manually. From the 0.4.6 preview, use **Settings** (also labeled **API** or **Vertex AI**) → **Check for updates**. Opening the panel checks GitHub for your platform and channel without sending accounts, projects or keys. Save changes and wait for generation and imports to finish. Confirm to download and verify the package. Interrupted downloads retry missing parts. Use **Choose ZIP** with the matching GitHub package if needed. Its digest must match the release. Restart just the Craft Flow service in Antigravity and reopen the panel to verify the version. The previous folder stays under `.gemini/config/craft-flow-backups/` in your home directory. Projects and settings stay in place.
 
 **Windows classic layout** · You can connect and check your account with Flow Agent on. Turn it off in Flow before requesting a quote. If both generation settings and Agent settings appear, Craft Flow stops before submitting. Wait for the controls to settle and request a new quote.
 
@@ -78,7 +82,7 @@
 > Check the account, model and balance. Prepare a draft and send once only if you accept the unknown music credit cost and song count. A single matching MP3 goes to an empty timeline or to Project tracks if a soundtrack already exists. Reconnect to check a delayed result without sending again. Windows music submission and retrieval still need device testing.
 
 
-In 0.4.3, we checked a signed-in project, account and balance display, mode switching and both quotes on Windows 11 with Chrome 158. A user confirmed connection and image quotes in Chrome 159's classic layout. In 0.4.5 we verified detection of English Chats and Flow Music controls on a Windows PC. Chinese quotes and punctuated titles still need live checks. First sign-in, spending and automatic downloads still need testing. Both Windows helper programs are unsigned. If Windows or your organization blocks them, stop and report the message. Keep security settings enabled.
+In 0.4.3, we checked a signed-in project, account and balance display, mode switching and both quotes on Windows 11 with Chrome 158. A user confirmed connection and image quotes in Chrome 159's classic layout. In 0.4.6, we submitted one image quoted at zero credits in English Chats and found it again after 30 minutes. We only checked control visibility for Flow Music. First sign-in, Chinese quotes, spending and automatic imports still need testing. Both Windows helper programs are unsigned. If Windows or your organization blocks them, stop and report the message. Keep security settings enabled.
 
 Use [Antigravity App 2.34.0 or later](https://antigravity.google/docs/mcp-apps/) and regular Google Chrome with standard user privileges. You need a personal Google account with [access to Flow](https://support.google.com/flow/answer/16353333?hl=en). No Chrome extension or API key is required for this workflow.
 

@@ -406,12 +406,16 @@ export function flowStudioPanel(host: FlowHost) {
     return t("检测到同名作品，已停止自动取回。请打开原项目，按画面核对并下载原件，再点「导入作品」。无需重新生成。",
       "Multiple results have the same name. Automatic import stopped. Open the original project, check the preview, download the original and choose Import media. No need to generate again.");
   }
-  function recover(uncertain = false, reason?: string, verifyImport = false) {
+  function recover(uncertain = false, reason?: string, verifyImport = false, downloadIssue?: string) {
     pauseTracking();
     clearReview();
     connection.canTrack = false;
     recovering = true;
-    const message = reason?.replace(/^\[FLOW_[A-Z_]+\]\s*/, "");
+    const message = downloadIssue === "folder"
+      ? t("下载目录不可用，本次未发起下载。点「选择文件夹」选中 Chrome 实际下载位置，再查找已生成的作品。无需重新生成。","Download folder unavailable. No download started. Choose the folder Chrome uses, then find the completed work. No need to generate again.")
+      : downloadIssue === "timeout"
+      ? t("60 秒内未匹配到原件。请检查 Chrome 下载位置。文件已下载可直接拖入工程，若未下载请核对文件夹后查找作品。无需重新生成。","No matching original arrived within 60 seconds. Check Chrome’s download location. Drop the downloaded file here, or check the folder and find the completed work. Do not generate again.")
+      : reason?.replace(/^\[FLOW_[A-Z_]+\]\s*/, "");
     if (verifyImport && host.visible() && draftProject === host.project()) {
       // A failed response could mean a conflict before download, a lost
       // download, or a successful save. Only the receipt knows which remains.
@@ -837,7 +841,7 @@ export function flowStudioPanel(host: FlowHost) {
       <strong>${label}${title ? " · "+esc(title) : ""}</strong>
       <p role="status">${help}</p>
       ${failure && !different ? `<p role="alert">${esc(failure)}</p>` : ""}
-      ${attempted && !different && !tooLate ? `<p>${t("已尝试下载。请先核对工程和下载目录，避免重复导入。","Download already attempted. Check your project and download folder before importing again.")}</p>` : ""}
+      ${attempted && !different && !tooLate ? `<p>${t("若已尝试下载，请先核对工程和下载目录，避免重复导入。","If you tried downloading, check the project and download folder before importing again.")}</p>` : ""}
       ${items.length > 1 ? `<select class="cf-select" data-review-select aria-label="${t("选择作品","Choose result")}" ${blocked}>
         <option value="">${t("请选择要取回的作品","Choose a result to import")}</option>
         ${items.map(item => `<option value="${item.index}" ${selected===item ? "selected":""}>${esc(item.title)}</option>`).join("")}

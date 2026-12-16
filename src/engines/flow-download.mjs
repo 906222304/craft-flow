@@ -7,6 +7,17 @@ const MUSIC_LIMIT = 64 * 1024 * 1024;
 const unavailable = "无法确认这次下载的原件。请将官网下载的图片或 MP4 拖入插件，无需重新生成。";
 const musicUnavailable = "无法确认这次下载的配乐。请将下载的 MP3 或 WAV 导入音轨工坊，无需重新生成。";
 
+// Only these fixed messages may cross the recovery boundary. Native errors
+// can contain a private path and must never be forwarded to the panel.
+export class OriginalDownloadError extends Error {
+  constructor(reason) {
+    super(reason === "folder"
+      ? "无法使用下载目录。请点「选择文件夹」，选中 Chrome 实际下载位置，再查找已生成的作品。本次未发起下载，无需重新生成。"
+      : "60 秒内未匹配到原件。请检查 Chrome 下载位置。若文件已下载，直接拖入工程，否则请核对文件夹后查找作品。无需重新生成。");
+    this.reason = reason;
+  }
+}
+
 // Match only the observed Flow naming convention. No path, URL or wildcard from the page.
 function portableTitle(text) {
   return typeof text === "string" && /^[\p{L}\p{N}“‘「『《【（('][\p{L}\p{M}\p{N} _.,!;、。，！？；：“”‘’「」『』《》【】（）()'&+·—–-]{0,159}$/u.test(text) &&
@@ -156,10 +167,10 @@ function watchOriginal(matches, output, {signal, mode, directory, timeout}) {
     watcher = fs.watch(directory, {recursive:false}, (_, name) => inspect(name));
     watcher.on("error", cancel);
   } catch {
-    throw new Error(music ? musicUnavailable : "无法接收「下载」文件夹中的原片。请下载后手动导入。");
+    throw music ? new Error(musicUnavailable) : new OriginalDownloadError("folder");
   }
-  deadline = setTimeout(() => stop(new Error(music ? "60 秒内未收到配乐。请将下载的 MP3 或 WAV 导入音轨工坊，无需重新生成。" :
-    "60 秒内未收到原件。请检查 Chrome 下载位置，或将作品拖入插件。")), limit);
+  deadline = setTimeout(() => stop(music ? new Error("60 秒内未收到配乐。请将下载的 MP3 或 WAV 导入音轨工坊，无需重新生成。") :
+    new OriginalDownloadError("timeout")), limit);
   signal?.addEventListener("abort", cancel, {once:true});
   return {result, cancel};
 }

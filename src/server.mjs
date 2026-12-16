@@ -96,6 +96,7 @@ import { resultMonitor, trackMusic, trackOriginal } from "./engines/flow-backgro
 import { createUpdater } from "./engines/plugin-update.mjs";
 import { createMacFlow } from "./engines/flow-mac.mjs";
 import { macDownloads, windowsDownloads } from "./engines/flow-windows-downloads.mjs";
+import { OriginalDownloadError } from "./engines/flow-download.mjs";
 import { createWindowsFlowDriver } from "./engines/flow-windows.mjs";
 import { accountBook } from "./engines/flow-account-book.mjs";
 import { macProjectBookmark } from "./engines/flow-mac-start.mjs";
@@ -186,7 +187,7 @@ function musicProject(projectId) {
 }
 const mediaMonitor=resultMonitor();
 const musicMonitor=resultMonitor();
-const pluginInfo = { name: "craft-flow", version: "0.4.6" };
+const pluginInfo = { name: "craft-flow", version: "0.4.7" };
 let activeCalls = 0;
 const updatePlugin = createUpdater({
   root: path.resolve(typeof __dirname === "string" ? __dirname : path.dirname(process.argv[1]), ".."),
@@ -6832,7 +6833,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     return {
       isError: true,
       content: [{ type: "text", text }],
-      ...(errCode ? { structuredContent: { errorCode: errCode } } : {}),
+      ...(errCode ? { structuredContent: { errorCode: errCode,
+        ...(err instanceof OriginalDownloadError ? {downloadIssue:err.reason} : {}) } } : {}),
     };
   } finally {
     activeCalls--;

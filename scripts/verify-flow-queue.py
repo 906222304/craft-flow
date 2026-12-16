@@ -177,6 +177,11 @@ def verify(browser, uri, fixture, screenshots=False):
     # One status read distinguishes an attempted download, a save conflict
     # before the download, and a lost acknowledgement with no receipt left.
     failed = ["status", "macTrack", "macImport", "status"]
+    for issue, hint in [("folder", "本次未发起下载"), ("timeout", "60 秒内未匹配到原件")]:
+        page = load(stage="ready", failImport=True, downloadIssue=issue)
+        resume(page)
+        expect(page.locator(".cf-flow-panel [role=alert]")).to_contain_text(hint)
+        manual(page, failed)
     page = load(stage="ready", conflict=True)
     resume(page)
     expect(page.locator(".cf-flow-panel")).to_contain_text("未保存的修改")

@@ -34531,6 +34531,12 @@ var LIMIT = 128 * 1024 * 1024;
 var MUSIC_LIMIT = 64 * 1024 * 1024;
 var unavailable = "\u65E0\u6CD5\u786E\u8BA4\u8FD9\u6B21\u4E0B\u8F7D\u7684\u539F\u4EF6\u3002\u8BF7\u5C06\u5B98\u7F51\u4E0B\u8F7D\u7684\u56FE\u7247\u6216 MP4 \u62D6\u5165\u63D2\u4EF6\uFF0C\u65E0\u9700\u91CD\u65B0\u751F\u6210\u3002";
 var musicUnavailable = "\u65E0\u6CD5\u786E\u8BA4\u8FD9\u6B21\u4E0B\u8F7D\u7684\u914D\u4E50\u3002\u8BF7\u5C06\u4E0B\u8F7D\u7684 MP3 \u6216 WAV \u5BFC\u5165\u97F3\u8F68\u5DE5\u574A\uFF0C\u65E0\u9700\u91CD\u65B0\u751F\u6210\u3002";
+var OriginalDownloadError = class extends Error {
+  constructor(reason) {
+    super(reason === "folder" ? "\u65E0\u6CD5\u4F7F\u7528\u4E0B\u8F7D\u76EE\u5F55\u3002\u8BF7\u70B9\u300C\u9009\u62E9\u6587\u4EF6\u5939\u300D\uFF0C\u9009\u4E2D Chrome \u5B9E\u9645\u4E0B\u8F7D\u4F4D\u7F6E\uFF0C\u518D\u67E5\u627E\u5DF2\u751F\u6210\u7684\u4F5C\u54C1\u3002\u672C\u6B21\u672A\u53D1\u8D77\u4E0B\u8F7D\uFF0C\u65E0\u9700\u91CD\u65B0\u751F\u6210\u3002" : "60 \u79D2\u5185\u672A\u5339\u914D\u5230\u539F\u4EF6\u3002\u8BF7\u68C0\u67E5 Chrome \u4E0B\u8F7D\u4F4D\u7F6E\u3002\u82E5\u6587\u4EF6\u5DF2\u4E0B\u8F7D\uFF0C\u76F4\u63A5\u62D6\u5165\u5DE5\u7A0B\uFF0C\u5426\u5219\u8BF7\u6838\u5BF9\u6587\u4EF6\u5939\u540E\u67E5\u627E\u4F5C\u54C1\u3002\u65E0\u9700\u91CD\u65B0\u751F\u6210\u3002");
+    this.reason = reason;
+  }
+};
 function portableTitle(text) {
   return typeof text === "string" && /^[\p{L}\p{N}“‘「『《【（('][\p{L}\p{M}\p{N} _.,!;、。，！？；：“”‘’「」『』《》【】（）()'&+·—–-]{0,159}$/u.test(text) && /[\p{L}\p{N}]/u.test(text);
 }
@@ -34665,9 +34671,9 @@ function watchOriginal(matches2, output, { signal, mode, directory, timeout }) {
     watcher = import_node_fs13.default.watch(directory, { recursive: false }, (_, name) => inspect(name));
     watcher.on("error", cancel);
   } catch {
-    throw new Error(music ? musicUnavailable : "\u65E0\u6CD5\u63A5\u6536\u300C\u4E0B\u8F7D\u300D\u6587\u4EF6\u5939\u4E2D\u7684\u539F\u7247\u3002\u8BF7\u4E0B\u8F7D\u540E\u624B\u52A8\u5BFC\u5165\u3002");
+    throw music ? new Error(musicUnavailable) : new OriginalDownloadError("folder");
   }
-  deadline = setTimeout(() => stop(new Error(music ? "60 \u79D2\u5185\u672A\u6536\u5230\u914D\u4E50\u3002\u8BF7\u5C06\u4E0B\u8F7D\u7684 MP3 \u6216 WAV \u5BFC\u5165\u97F3\u8F68\u5DE5\u574A\uFF0C\u65E0\u9700\u91CD\u65B0\u751F\u6210\u3002" : "60 \u79D2\u5185\u672A\u6536\u5230\u539F\u4EF6\u3002\u8BF7\u68C0\u67E5 Chrome \u4E0B\u8F7D\u4F4D\u7F6E\uFF0C\u6216\u5C06\u4F5C\u54C1\u62D6\u5165\u63D2\u4EF6\u3002")), limit2);
+  deadline = setTimeout(() => stop(music ? new Error("60 \u79D2\u5185\u672A\u6536\u5230\u914D\u4E50\u3002\u8BF7\u5C06\u4E0B\u8F7D\u7684 MP3 \u6216 WAV \u5BFC\u5165\u97F3\u8F68\u5DE5\u574A\uFF0C\u65E0\u9700\u91CD\u65B0\u751F\u6210\u3002") : new OriginalDownloadError("timeout")), limit2);
   signal?.addEventListener("abort", cancel, { once: true });
   return { result, cancel };
 }
@@ -36913,7 +36919,8 @@ function createMacFlow({ run = runMac, open: open2 = openMac, watch = watchFlowO
     tracker = null;
     try {
       return await importOriginal(result.ref, mediaTitle, result.items);
-    } catch {
+    } catch (error2) {
+      if (error2 instanceof OriginalDownloadError) throw Object.assign(error2, { code: "FLOW_RECOVER" });
       throw Object.assign(new Error("\u672A\u80FD\u786E\u8BA4\u5BFC\u5165\u3002\u8BF7\u5148\u6838\u5BF9\u5DE5\u7A0B\u548C\u4E0B\u8F7D\u6587\u4EF6\u5939\uFF0C\u518D\u5237\u65B0\u4F5C\u54C1\u53D6\u56DE\u3002\u672A\u91CD\u65B0\u751F\u6210\u3002"), { code: "FLOW_RECOVER" });
     }
   }
@@ -37036,8 +37043,14 @@ function createMacFlow({ run = runMac, open: open2 = openMac, watch = watchFlowO
       temp = import_node_fs19.default.mkdtempSync(import_node_path19.default.join(import_node_os11.default.tmpdir(), "cf-original-"));
       const file = import_node_path19.default.join(temp, mode === "video" ? "clip.mp4" : "image");
       progress(72, 100, "Google Flow \xB7 \u6B63\u5728\u53D6\u56DE\u539F\u4EF6");
-      const directory = folders?.resolve();
-      download = await watch(title, file, { signal, mode, tile: true, ...directory ? { directory } : {} });
+      try {
+        const directory = folders?.resolve();
+        download = await watch(title, file, { signal, mode, tile: true, ...directory ? { directory } : {} });
+      } catch (error2) {
+        signal?.throwIfAborted();
+        if (error2?.downloadFolderUnavailable) throw new OriginalDownloadError("folder");
+        throw error2;
+      }
       signal?.throwIfAborted();
       const result = await run({ op: "download", ref, title, mode, ...expectedItems ? { expectedItems } : {} }, signal);
       if (!result.downloaded) fail2("ORIGINAL");
@@ -37367,6 +37380,7 @@ function createMacFlow({ run = runMac, open: open2 = openMac, watch = watchFlowO
         if (link && ["quote", "macModels", "generate", "latest"].includes(action)) link.account = void 0;
       }
       if (submittedHere) {
+        if (error2 instanceof OriginalDownloadError) throw Object.assign(error2, { code: "FLOW_RECOVER" });
         const message2 = error2.macCode === "DUPLICATE" ? errors2.DUPLICATE : "\u5DF2\u70B9\u51FB\u751F\u6210\uFF0C\u5C1A\u672A\u786E\u8BA4\u5BFC\u5165\u3002\u8BF7\u6253\u5F00\u539F\u9879\u76EE\u6838\u5BF9\u7ED3\u679C\uFF0C\u4E0D\u8981\u91CD\u590D\u751F\u6210\u3002";
         throw Object.assign(new Error(message2), { code: "FLOW_RECOVER" });
       }
@@ -37391,7 +37405,7 @@ var import_node_fs20 = require("node:fs");
 var import_node_child_process11 = require("node:child_process");
 var import_node_util8 = require("node:util");
 var import_node_path20 = require("node:path");
-var folderError = () => new Error("\u65E0\u6CD5\u4F7F\u7528\u8BE5\u4E0B\u8F7D\u6587\u4EF6\u5939\u3002\u8BF7\u91CD\u65B0\u9009\u62E9 Chrome \u4E0B\u8F7D\u5230\u7684\u672C\u5730\u6587\u4EF6\u5939\uFF0C\u6216\u6062\u590D\u9ED8\u8BA4\u4F4D\u7F6E\u3002");
+var folderError = () => Object.assign(new Error("\u65E0\u6CD5\u4F7F\u7528\u8BE5\u4E0B\u8F7D\u6587\u4EF6\u5939\u3002\u8BF7\u91CD\u65B0\u9009\u62E9 Chrome \u4E0B\u8F7D\u5230\u7684\u672C\u5730\u6587\u4EF6\u5939\uFF0C\u6216\u6062\u590D\u9ED8\u8BA4\u4F4D\u7F6E\u3002"), { downloadFolderUnavailable: true });
 var validWindows = (value) => typeof value === "string" && /^[A-Z]:\\[^\\]/i.test(value) && !/[\x00-\x1f:*?"<>|/]/.test(value.slice(2)) && import_node_path20.win32.normalize(value) === value && !value.endsWith("\\") && value.length <= 32767;
 async function pickMacDownloads(signal) {
   const { stdout } = await (0, import_node_util8.promisify)(import_node_child_process11.execFile)("/usr/bin/osascript", ["-e", `try
@@ -40307,7 +40321,7 @@ function musicProject(projectId) {
 }
 var mediaMonitor = resultMonitor();
 var musicMonitor = resultMonitor();
-var pluginInfo = { name: "craft-flow", version: "0.4.6" };
+var pluginInfo = { name: "craft-flow", version: "0.4.7" };
 var activeCalls = 0;
 var updatePlugin = createUpdater({
   root: import_node_path26.default.resolve(typeof __dirname === "string" ? __dirname : import_node_path26.default.dirname(process.argv[1]), ".."),
@@ -46499,7 +46513,10 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
     return {
       isError: true,
       content: [{ type: "text", text }],
-      ...errCode ? { structuredContent: { errorCode: errCode } } : {}
+      ...errCode ? { structuredContent: {
+        errorCode: errCode,
+        ...err instanceof OriginalDownloadError ? { downloadIssue: err.reason } : {}
+      } } : {}
     };
   } finally {
     activeCalls--;

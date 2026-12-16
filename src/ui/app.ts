@@ -208,7 +208,7 @@ interface MockBridge {
 // ============================================================================
 
 const mockBridge: MockBridge | null = (window as any).__CRAFT_FLOW_MOCK__ || null;
-const appInfo = { name: "Craft Flow", version: "0.4.6" };
+const appInfo = { name: "Craft Flow", version: "0.4.7" };
 const mcpApp = mockBridge ? null : new App(appInfo, {});
 const updates = updatePanel(appInfo.version, esc,
   args => callTool("studio_plugin_update", args, {timeoutMs: 160_000}),
@@ -3289,9 +3289,9 @@ const studio = flowStudioPanel({
       const stopped = !activeAbortController || activeAbortController.signal.aborted;
       if ((!stopped || direct || importing) && state.project?.id === args.projectId) {
         state.modal = { kind: "flowStudio" };
-        if (importing) studio.recover(false, stopped ? undefined : e.message, true);
+        if (importing) studio.recover(false, stopped ? undefined : e.message, true, stopped ? undefined : e.structuredContent?.downloadIssue);
         else if (stopped || (direct && (e.structuredContent?.errorCode === "FLOW_UNCERTAIN" || e.message?.startsWith("[FLOW_UNCERTAIN]")))) studio.recover(true);
-        else if (e.structuredContent?.errorCode === "FLOW_RECOVER" || e.message?.startsWith("[FLOW_RECOVER]")) studio.recover();
+        else if (e.structuredContent?.errorCode === "FLOW_RECOVER" || e.message?.startsWith("[FLOW_RECOVER]")) studio.recover(false, undefined, false, e.structuredContent?.downloadIssue);
         else if (e.structuredContent?.errorCode === "FLOW_REVIEW" || e.message?.startsWith("[FLOW_REVIEW]")) await studio.refresh();
         else studio.showFailure(e.message || t("未取回作品，请检查 Flow。","Check Flow for your result."));
       }

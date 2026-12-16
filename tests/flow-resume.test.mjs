@@ -74,6 +74,7 @@ function fixture(t, mode = "video", fileCase) {
   const watch = (title, target, {mode:kind,tile}) => {
     events.push("watch");
     assert.deepEqual({title,mode:kind},result);
+    if(state.testFolder)return watchFlowOriginal(title,target,{mode:kind,tile,directory:state.testFolder,timeout:35});
     if(fileCase)return watchFlowOriginal(title,target,{mode:kind,tile,directory:dir,timeout:4000});
     fs.writeFileSync(target, "original");
     return {result:Promise.resolve(), cancel() {}};
@@ -925,6 +926,28 @@ test("Candidate and failed download hashes only allow the matching title at manu
     await assert.rejects(next(choose(inspect,review,{title:"Substitute",index:0})));
     assert.equal(events.filter(op=>op==="download").length,attempted?1:0);
   }
+});
+
+test("A missing folder and a timed-out download give distinct recovery steps without resubmitting",async t=>{
+  const {request,state,track,collect,complete,file,events,read,after,restart}=await panelJob(t);
+  state.waits=[complete,complete,complete];
+  assert.equal((await request(track)).stage,"ready");
+  const dir=path.dirname(file);
+  state.testFolder=path.join(dir,"private-missing-folder");
+  await assert.rejects(request(collect),{code:"FLOW_RECOVER",message:/选择文件夹.*未发起下载/});
+  assert.ok(!events.includes("download"));
+  const pinned=read().mediaHash;
+  assert.ok(pinned);
+  state.items=after;
+  state.testFolder=dir;
+  state.now+=31*60_000;
+  const next=restart().request;
+  const inspect={...track,action:"macReview"};
+  const selection=choose(inspect,(await next(inspect)).review);
+  await assert.rejects(next(selection),{code:"FLOW_RECOVER",message:/60 秒.*Chrome.*无需重新生成/});
+  assert.equal(read().mediaHash,pinned);
+  await assert.rejects(next(selection),{macCode:"STALE"});
+  assert.deepEqual(events.filter(x=>["submit","download","save"].includes(x)),["submit","download"]);
 });
 
 test("Failed manual downloads and saves require a fresh choice, then only the same work can be collected",async t=>{

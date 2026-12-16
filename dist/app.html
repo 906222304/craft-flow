@@ -29417,12 +29417,12 @@ container holding the app. Specify either width or maxWidth, and either height o
         "Multiple results have the same name. Automatic import stopped. Open the original project, check the preview, download the original and choose Import media. No need to generate again."
       );
     }
-    function recover(uncertain = false, reason, verifyImport = false) {
+    function recover(uncertain = false, reason, verifyImport = false, downloadIssue) {
       pauseTracking();
       clearReview();
       connection.canTrack = false;
       recovering = true;
-      const message = reason?.replace(/^\[FLOW_[A-Z_]+\]\s*/, "");
+      const message = downloadIssue === "folder" ? t("\u4E0B\u8F7D\u76EE\u5F55\u4E0D\u53EF\u7528\uFF0C\u672C\u6B21\u672A\u53D1\u8D77\u4E0B\u8F7D\u3002\u70B9\u300C\u9009\u62E9\u6587\u4EF6\u5939\u300D\u9009\u4E2D Chrome \u5B9E\u9645\u4E0B\u8F7D\u4F4D\u7F6E\uFF0C\u518D\u67E5\u627E\u5DF2\u751F\u6210\u7684\u4F5C\u54C1\u3002\u65E0\u9700\u91CD\u65B0\u751F\u6210\u3002", "Download folder unavailable. No download started. Choose the folder Chrome uses, then find the completed work. No need to generate again.") : downloadIssue === "timeout" ? t("60 \u79D2\u5185\u672A\u5339\u914D\u5230\u539F\u4EF6\u3002\u8BF7\u68C0\u67E5 Chrome \u4E0B\u8F7D\u4F4D\u7F6E\u3002\u6587\u4EF6\u5DF2\u4E0B\u8F7D\u53EF\u76F4\u63A5\u62D6\u5165\u5DE5\u7A0B\uFF0C\u82E5\u672A\u4E0B\u8F7D\u8BF7\u6838\u5BF9\u6587\u4EF6\u5939\u540E\u67E5\u627E\u4F5C\u54C1\u3002\u65E0\u9700\u91CD\u65B0\u751F\u6210\u3002", "No matching original arrived within 60 seconds. Check Chrome\u2019s download location. Drop the downloaded file here, or check the folder and find the completed work. Do not generate again.") : reason?.replace(/^\[FLOW_[A-Z_]+\]\s*/, "");
       if (verifyImport && host.visible() && draftProject === host.project()) {
         void request("status", message || t("\u53D6\u56DE\u5DF2\u505C\u6B62\u3002\u8BF7\u6838\u5BF9\u5DE5\u7A0B\u548C\u4E0B\u8F7D\u6587\u4EF6\u5939\u3002", "Import stopped. Check your project and Downloads."));
         return;
@@ -29839,7 +29839,7 @@ container holding the app. Specify either width or maxWidth, and either height o
       <strong>${label}${title ? " \xB7 " + esc3(title) : ""}</strong>
       <p role="status">${help}</p>
       ${failure2 && !different ? `<p role="alert">${esc3(failure2)}</p>` : ""}
-      ${attempted && !different && !tooLate ? `<p>${t("\u5DF2\u5C1D\u8BD5\u4E0B\u8F7D\u3002\u8BF7\u5148\u6838\u5BF9\u5DE5\u7A0B\u548C\u4E0B\u8F7D\u76EE\u5F55\uFF0C\u907F\u514D\u91CD\u590D\u5BFC\u5165\u3002", "Download already attempted. Check your project and download folder before importing again.")}</p>` : ""}
+      ${attempted && !different && !tooLate ? `<p>${t("\u82E5\u5DF2\u5C1D\u8BD5\u4E0B\u8F7D\uFF0C\u8BF7\u5148\u6838\u5BF9\u5DE5\u7A0B\u548C\u4E0B\u8F7D\u76EE\u5F55\uFF0C\u907F\u514D\u91CD\u590D\u5BFC\u5165\u3002", "If you tried downloading, check the project and download folder before importing again.")}</p>` : ""}
       ${items.length > 1 ? `<select class="cf-select" data-review-select aria-label="${t("\u9009\u62E9\u4F5C\u54C1", "Choose result")}" ${blocked}>
         <option value="">${t("\u8BF7\u9009\u62E9\u8981\u53D6\u56DE\u7684\u4F5C\u54C1", "Choose a result to import")}</option>
         ${items.map((item) => `<option value="${item.index}" ${selected === item ? "selected" : ""}>${esc3(item.title)}</option>`).join("")}
@@ -33969,7 +33969,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
 
   // src/ui/app.ts
   var mockBridge = window.__CRAFT_FLOW_MOCK__ || null;
-  var appInfo = { name: "Craft Flow", version: "0.4.6" };
+  var appInfo = { name: "Craft Flow", version: "0.4.7" };
   var mcpApp = mockBridge ? null : new l(appInfo, {});
   var updates = updatePanel(
     appInfo.version,
@@ -36663,9 +36663,9 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
         const stopped = !activeAbortController || activeAbortController.signal.aborted;
         if ((!stopped || direct || importing) && state.project?.id === args.projectId) {
           state.modal = { kind: "flowStudio" };
-          if (importing) studio.recover(false, stopped ? void 0 : e.message, true);
+          if (importing) studio.recover(false, stopped ? void 0 : e.message, true, stopped ? void 0 : e.structuredContent?.downloadIssue);
           else if (stopped || direct && (e.structuredContent?.errorCode === "FLOW_UNCERTAIN" || e.message?.startsWith("[FLOW_UNCERTAIN]"))) studio.recover(true);
-          else if (e.structuredContent?.errorCode === "FLOW_RECOVER" || e.message?.startsWith("[FLOW_RECOVER]")) studio.recover();
+          else if (e.structuredContent?.errorCode === "FLOW_RECOVER" || e.message?.startsWith("[FLOW_RECOVER]")) studio.recover(false, void 0, false, e.structuredContent?.downloadIssue);
           else if (e.structuredContent?.errorCode === "FLOW_REVIEW" || e.message?.startsWith("[FLOW_REVIEW]")) await studio.refresh();
           else studio.showFailure(e.message || t("\u672A\u53D6\u56DE\u4F5C\u54C1\uFF0C\u8BF7\u68C0\u67E5 Flow\u3002", "Check Flow for your result."));
         }

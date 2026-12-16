@@ -11,7 +11,7 @@ import {canonicalProject, macOnboarding} from "./flow-mac-start.mjs";
 import {reviewDeadline, trackingLifetime} from "./flow-receipt.mjs";
 import {accountKey} from "./flow-account-book.mjs";
 import {accountActions,flowAccounts,publicAccount} from "./flow-mac-accounts.mjs";
-import {flowDownloadName, flowDownloadStem, watchFlowOriginal} from "./flow-download.mjs";
+import {flowDownloadName, flowDownloadStem, watchFlowOriginal, OriginalDownloadError} from "./flow-download.mjs";
 
 const errors = {
   PERMISSION:"请在 Mac 系统设置的「隐私与安全性 → 辅助功能」中检查 Antigravity 的权限，然后重新检查。",
@@ -408,7 +408,8 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,f
     recovery=attempted;
     tracker=null;
     try {return await importOriginal(result.ref,mediaTitle,result.items);}
-    catch{
+    catch(error){
+      if(error instanceof OriginalDownloadError)throw Object.assign(error,{code:"FLOW_RECOVER"});
       throw Object.assign(new Error("未能确认导入。请先核对工程和下载文件夹，再刷新作品取回。未重新生成。"),{code:"FLOW_RECOVER"});
     }
   }
@@ -540,8 +541,14 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,f
       temp=fs.mkdtempSync(path.join(os.tmpdir(),"cf-original-"));
       const file=path.join(temp,mode==="video"?"clip.mp4":"image");
       progress(72,100,"Google Flow · 正在取回原件");
-      const directory=folders?.resolve();
-      download=await watch(title,file,{signal,mode,tile:true,...(directory?{directory}:{})});
+      try {
+        const directory=folders?.resolve();
+        download=await watch(title,file,{signal,mode,tile:true,...(directory?{directory}:{})});
+      } catch(error) {
+        signal?.throwIfAborted();
+        if(error?.downloadFolderUnavailable)throw new OriginalDownloadError("folder");
+        throw error;
+      }
       signal?.throwIfAborted();
       const result=await run({op:"download",ref,title,mode,...(expectedItems?{expectedItems}:{})},signal);
       if(!result.downloaded)fail("ORIGINAL");
@@ -836,6 +843,7 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,f
         if(link && ["quote","macModels","generate","latest"].includes(action))link.account=undefined;
       }
       if(submittedHere){
+        if(error instanceof OriginalDownloadError)throw Object.assign(error,{code:"FLOW_RECOVER"});
         const message=error.macCode==="DUPLICATE" ? errors.DUPLICATE : "已点击生成，尚未确认导入。请打开原项目核对结果，不要重复生成。";
         throw Object.assign(new Error(message),{code:"FLOW_RECOVER"});
       }
