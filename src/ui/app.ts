@@ -1,5 +1,6 @@
 import { App, applyDocumentTheme, applyHostStyleVariables } from "@modelcontextprotocol/ext-apps";
 import { flowStudioPanel } from "./flow-studio";
+import { updatePanel } from "./plugin-update";
 import { assembleAudioPreview, MAX_AUDIO_PREVIEW_BYTES } from "../audio-preview.mjs";
 import { accountControls, googleIcon } from "./google-account";
 import { bindGoogleFlow, flowAction, flowHeader, importFlowFile } from "./google-flow";
@@ -207,7 +208,16 @@ interface MockBridge {
 // ============================================================================
 
 const mockBridge: MockBridge | null = (window as any).__CRAFT_FLOW_MOCK__ || null;
-const mcpApp = mockBridge ? null : new App({ name: "Craft Flow", version: "0.4.5" }, {});
+const appInfo = { name: "Craft Flow", version: "0.4.6" };
+const mcpApp = mockBridge ? null : new App(appInfo, {});
+const updates = updatePanel(appInfo.version, esc,
+  args => callTool("studio_plugin_update", args, {timeoutMs: 160_000}),
+  async () => {
+    if (state.busy || state.conflictServerProject) return false;
+    const settings = document.getElementById("cf-update")?.closest(".cf-modal");
+    if (!settings || settings.querySelector("input:checked, input[data-edited], select[data-edited]")) return false;
+    return flushPendingSave();
+  });
 
 const state = {
   ready: false,
@@ -448,6 +458,7 @@ function safeAsyncRender() {
 // ============================================================================
 
 const NON_FLUSH_TOOLS = new Set([
+  "studio_plugin_update",
   "studio_google_account",
   "studio_save_project",
   "studio_check_rev",
@@ -519,7 +530,7 @@ async function callTool<T = any>(
       }
     },
   };
-  const sig = opts?.signal ?? (isLongOp && !flowLaunch && name !== "studio_google_account" ? activeAbortController?.signal : undefined);
+  const sig = opts?.signal ?? (isLongOp && !flowLaunch && name !== "studio_google_account" && name !== "studio_plugin_update" ? activeAbortController?.signal : undefined);
   if (sig) reqOpts.signal = sig;
 
   const res: any = await mcpApp.callServerTool({ name, arguments: args }, reqOpts);
@@ -3462,6 +3473,7 @@ function renderHeader(): string {
         <button class="cf-api-pill" id="btn-api-settings" title="${apiReady ? t("生成服务设置", "AI generation settings") + " · " + esc(state.apiStatus.source) : t("可选的 API 设置。使用 Google Flow 时可跳过。", "Optional API settings. Google Flow works without these.")}">
           ${apiReady ? '<span class="cf-dot-status is-ready"></span>' : ""}
           <span>${apiReady ? (state.apiStatus.effectiveAuthMode === "vertex_adc" ? "Vertex AI" : "API") : t("设置", "Settings")}</span>
+          <span id="cf-update-badge">${updates.badge()}</span>
         </button>
         ${flowHeader(studio.headerLabel())}
         ${
@@ -4645,6 +4657,7 @@ function renderModal() {
   const host = document.getElementById("modal-root");
   if (!host) return;
   if (!state.modal) {
+    updates.dismiss();
     host.innerHTML = "";
     return;
   }
@@ -4688,9 +4701,11 @@ function renderModal() {
     content = `
       <div class="cf-modal" style="width:min(560px,100%);">
         <div class="cf-modal-head">
-          <h3 class="cf-modal-title">${t("AI 生成服务", "AI generation settings")}</h3>
+          <h3 class="cf-modal-title">${t("设置", "Settings")}</h3>
           <button class="cf-icon-btn" id="btn-close-modal">${ICONS.close}</button>
         </div>
+        <section id="cf-update" class="cf-update" aria-live="polite">${updates.body()}</section>
+        <strong>${t("AI 生成服务", "AI generation settings")}</strong>
         <div style="font-size:12px;color:var(--cf-text-2);">
           ${t("当前生效通道", "Active Channel")}: <strong>${state.apiStatus.effectiveAuthMode === "vertex_adc" ? "Vertex AI (ADC)" : "Gemini API Key"}</strong> (${state.apiStatus.configured ? t("已就绪", "Ready") : (state.apiStatus as any).baseUrlInvalid ? t("已暂停（Base URL 无效）", "Paused (Invalid Base URL)") : t("未配置", "Unconfigured")} · ${t("来源", "Source")}: <span class="mono">${esc(state.apiStatus.source)}</span>)<br/>
           ${t("原生视频", "Native Video")}: <strong>${esc(state.apiStatus.omniVideoModel || "gemini-omni-1.2-flash")}</strong> ·
@@ -6356,6 +6371,10 @@ function bindSvgEditorEvents() {
 }
 
 function bindModalEvents() {
+  updates.bind();
+  document.getElementById("cf-update")?.closest(".cf-modal")?.querySelectorAll("input:not([type=file]), select").forEach(field => {
+    field.addEventListener("input", () => field.setAttribute("data-edited", "1"), {once:true});
+  });
   if (state.modal?.kind === "flowStudio") { studio.bind(); bindFlowLaunchers(); }
   google.bindHeader();
   google.bindModal();
@@ -6718,6 +6737,7 @@ async function boot() {
   state.ready = true;
   render();
   syncGoogleAccount();
+  void updates.auto();
 
   // Lightweight 2.5s revision poll while visible & idle so headless Agent edits sync automatically!
   if (revPollTimer) window.clearInterval(revPollTimer);

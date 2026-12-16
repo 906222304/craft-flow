@@ -98,6 +98,8 @@ try {
   assert.ok(result(1)?.serverInfo, "Plugin did not start");
   assert.equal(result(1).serverInfo.version, manifest.version, "Rebuild dist before packaging this version");
   const tools = result(2)?.tools || [];
+  assert.deepEqual(tools.find(t=>t.name==="studio_plugin_update")?._meta?.ui?.visibility, ["app"]);
+  assert.ok(read("dist/app.html").includes("cf-update-badge"), "Update panel missing");
   assert.ok(tools.some(t=>t.name==="studio_google_flow"), "Google Flow tools missing");
   assert.ok(result(3)?.contents?.[0]?.text===read("dist/app.html"), "App resource mismatch");
   if (hostNode) log("Antigravity bundled Node "+process.versions.node+" passed with no node on PATH");

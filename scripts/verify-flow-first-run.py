@@ -52,6 +52,12 @@ def verify(browser, uri, driver):
             locale:navigator.language, theme:innerWidth < 600 ? 'dark' : 'light',
             capabilities:{message:false},
             callServerTool:async (name, args={}) => {
+              if (name === "studio_plugin_update") {
+                (window.updateCalls ||= []).push(args);
+                return args.action === "install"
+                  ? {state:"installed",version:"9.0.0",backup:"v-test"}
+                  : {state:"available",platform:"Windows x64",version:"9.0.0",channel:"preview",size:1000000,id:"offer"};
+              }
               if (args.action === "macPoll" && window.holdNextPoll) {
                 window.holdNextPoll = false;
                 await new Promise(resolve => window.releasePoll = resolve);
@@ -79,6 +85,34 @@ def verify(browser, uri, driver):
         fits(page)
 
     try:
+        # The update itself uses a local fixture, including an unsigned Windows
+        # build. No request is allowed to escape the offline app.
+        for width, locale in [(375, "zh-CN"), (720, "en-US")]:
+            page = load(width, locale)
+            page.locator("#btn-api-settings").click()
+            update = page.locator("#cf-update")
+            page.locator('[data-update="check"]').click()
+            expect(update).to_contain_text("9.0.0")
+            page.locator('[data-update="review"]').click()
+            expect(update).to_contain_text("尚未签名" if width < 600 else "unsigned")
+            assert update.evaluate("e=>e.scrollWidth<=e.clientWidth")
+            page.locator('[data-update="cancel"]').click()
+            assert page.evaluate("window.updateCalls") == [{"action":"check"}]
+            if width < 600:
+                page.locator('[data-update-file]').set_input_files({
+                    "name": "sample.zip", "mimeType": "application/zip", "buffer": b"x"*1000000})
+                expect(update).to_contain_text("sample.zip")
+                assert page.evaluate("window.updateCalls.length") == 1
+            else:
+                page.locator('[data-update="review"]').click()
+            page.locator('[data-update="install"]').click()
+            expect(update).to_contain_text("v-test")
+            assert page.evaluate("window.updateCalls.length") == 2
+            assert page.evaluate("window.updateCalls.at(-1).action") == "install"
+            assert page.evaluate("window.updateCalls.at(-1).id") == "offer"
+            assert page.evaluate("atob(window.updateCalls.at(-1).archive || '').length") == (1000000 if width < 600 else 0)
+            page.context.close()
+        send("newUser")
         page = load(375, "zh-CN")
         panel = page.locator(".cf-flow-panel")
         draft = page.locator("#flow-draft")

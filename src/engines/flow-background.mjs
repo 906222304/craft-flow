@@ -38,7 +38,7 @@ export function resultMonitor({now=Date.now, schedule=setTimeout, cancel=clearTi
   function until(projectId,id) {
     return active && active.projectId===projectId && active.id===id && !active.stopping ? active.expires : undefined;
   }
-  return {start,take,until};
+  return {start,take,until,busy:()=>Boolean(active)};
 }
 
 export function trackOriginal(monitor,flow,{projectId,linkId,mode,expires},save) {

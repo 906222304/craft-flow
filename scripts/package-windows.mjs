@@ -132,6 +132,8 @@ function validateServer(folder,home) {
   const responses=output.trim().split("\n").map(line=>JSON.parse(line));
   const result=id=>responses.find(r=>r.id===id)?.result;
   assert.equal(result(1)?.serverInfo?.version,version,"Rebuild dist for this release");
+  assert.deepEqual(result(2)?.tools?.find(t=>t.name==="studio_plugin_update")?._meta?.ui?.visibility, ["app"]);
+  assert.ok(ui.includes("cf-update-badge"), "Update panel missing");
   const flow=result(2)?.tools?.find(tool=>tool.name==="studio_google_flow");
   const actions=flow?.inputSchema?.properties?.action?.enum;
   for (const action of ["macStart","macAccounts","macSwitch","quote","generate","macTrack","macImport","macReview"]) {

@@ -16,7 +16,7 @@
 
 <p align="center">
   <a href="https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.6/Craft-Flow-0.3.6-Mac.zip"><strong>下载 Mac 正式版 0.3.6</strong></a> &middot;
-  <a href="https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.5-preview">Mac 0.4.5 预览版</a> &middot;
+  <a href="https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.6-preview">Mac 0.4.6 预览版</a> &middot;
   <a href="https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.6/Craft-Flow-Mac.html">Mac 离线演示页</a> &middot;
   <a href="CREATIVE_TOOLS.zh-CN.md">创作工具与画廊</a> &middot;
   <a href="FLOW_QUICKSTART.md">Mac 安装说明</a> &middot;
@@ -47,7 +47,7 @@
 | 🧾 **先查价再确认，可恢复排队任务** | 点 **查看所需积分** 核对模型、比例和点数，再决定是否提交。提交后 30 分钟内可恢复检查，7 天内可尝试找回作品。找回时不会重新提交生成。 |
 | 👤 **多 Gmail 换号与草稿隔离** | 支持在面板里切换多个 Gmail 账号（本机仅以打码邮箱和摘要记住最近最多 10 个账号），换号自动隔离提示词草稿，避免串号误发。 |
 | 🧊 **4 层 RGBA 3D 拆层与可编辑 SVG** | 摆放图层、查看 3D 爆炸拆层、双击直改分层 SVG 矢量文字、裁剪时间线均可在本机完成。配置 Gemini API Key 或 Vertex AI 后还支持自动拆层和 8K 透明图层放大。 |
-| 🎵 **Lyria 4 / Flow Music 配乐与剪成片** | Mac 和 Windows 0.4.5 预览版均可试用免 Key 配乐。Mac 已实测 MP3 自动入轨，Windows 待实测。也可用单独计费的 Gemini API 生成 Lyria 4 配乐、修改指定片段。 |
+| 🎵 **Lyria 4 / Flow Music 配乐与剪成片** | Mac 和 Windows 0.4.6 预览版均可试用免 Key 配乐。Mac 已实测 MP3 自动入轨，Windows 待实测。也可用单独计费的 Gemini API 生成 Lyria 4 配乐、修改指定片段。 |
 | 🧩 **开放工作流广场与 SHA-256 审计** | 内置 12 个创作模块与 8 套精选工作流（含破框裸眼 3D、原生透明贴纸等），导入外部脚本工作流时可审查源码，插件用 SHA-256 校验目录内容是否发生变化。 |
 
 ## 实机画廊
@@ -106,8 +106,10 @@
 | 平台 | 选择安装包 | 使用前请留意 |
 | --- | --- | --- |
 | Mac | [下载 0.3.6 正式版 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.6/Craft-Flow-0.3.6-Mac.zip) · [安装与卸载](FLOW_QUICKSTART.md) | 连接 Chrome 需要为 Antigravity 开启辅助功能权限。可使用 App 自带的 Node.js。建议将 Chrome 和 Flow 界面设为简体中文或英文。 |
-| Mac 预览版 | [下载 0.4.5 预览版 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.4.5-preview/Craft-Flow-0.4.5-Mac-preview.zip) · [预览说明](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.5-preview) | 可试用中英文 Chats、模型选择、后台查收和 Flow Music 免 Key 配乐。正式版和预览版请二选一。 |
-| Windows x64 | [下载 0.4.5 预览版 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.4.5-windows-preview/Craft-Flow-0.4.5-Windows-x64-preview.zip) · [安装](WINDOWS_QUICKSTART.md) · [测试清单](WINDOWS_VERIFY.md) | 两个组件尚未签名。已在 Windows 真机识别英文 Chats 项目与 Flow Music 对话控件。首次登录、扣点与自动取回仍待验证。系统拦截时请停止，保留安全设置。 |
+| Mac 预览版 | [下载 0.4.6 预览版 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.4.6-preview/Craft-Flow-0.4.6-Mac-preview.zip) · [预览说明](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.6-preview) | 可试用中英文 Chats、模型选择、后台查收和 Flow Music 免 Key 配乐。正式版和预览版请二选一。 |
+| Windows x64 | [下载 0.4.6 预览版 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.4.6-windows-preview/Craft-Flow-0.4.6-Windows-x64-preview.zip) · [安装](WINDOWS_QUICKSTART.md) · [测试清单](WINDOWS_VERIFY.md) | 两个组件尚未签名。已在 Windows 真机识别英文 Chats 项目与 Flow Music 对话控件。首次登录、扣点与自动取回仍待验证。系统拦截时请停止，保留安全设置。 |
+
+**插件内更新**　0.4.5 及更早版本需要先手动安装一次 0.4.6。此后点顶栏的「设置」（也可能显示 API 或 Vertex AI）→「检查更新」。打开面板会从 GitHub 检查同平台、同渠道的版本，不发送账号、工程或密钥。确认后才下载。中断时会重试未完成的分段。仍失败时可选「选择 ZIP」，用同版 GitHub 安装包，插件会核对官方摘要。请先保存，等生成和取回结束。安装完成后在 Antigravity 里仅重启 Craft Flow 服务，再打开面板核对版本。旧版保存在用户主目录下的 `.gemini/config/craft-flow-backups/`，工程和设置仍在原处。
 
 1. 解压对应平台的 ZIP，找到含有 `plugin.json` 的整个 `craft-flow` 文件夹。等正在下载的文件完成，把旧版文件夹移出插件目录备份，保留插件数据。如果因标题标点无法取回，请保留本机记录，提交后 7 天内升级并在原工程点「查找已生成的作品」。
 2. 在 Mac 访达按 **⇧⌘G**，粘贴 `~/.gemini/config/plugins/`。在 Windows 资源管理器地址栏粘贴 `%USERPROFILE%\.gemini\config\plugins\`。缺少的目录可以逐级创建。
@@ -119,13 +121,13 @@
 
 1. **连接项目。** 已有项目时，把它的素材库放在 Chrome 最前面，回插件点 **连接当前项目**。首次使用点 **用 Google 账号登录 Flow**，在 Chrome 亲自选 Gmail、完成验证和首次提示。核对官网头像后按需点 **确认账号并新建项目**。
 2. **看报价。** 核对面板里的邮箱和项目，选 **生图**，输入「一只蓝色折纸船停在海边，晨光照亮了浅水中的贝壳」，点 **查看所需积分**。这会选择模型和单份输出。只想试用连接，到这里就可以停下。
-3. **决定是否生成。** 核对参数和[积分消耗](https://support.google.com/flow/answer/16526234?hl=zh-Hans)，两分钟内点一次 **确认生成**。保持面板开启、Chrome 项目标签页选中、窗口未最小化。插件默认从系统「下载」文件夹取回原件。0.4.5 预览版可先点 **查看可用模型**，更换模型后重新查价。Chrome 另存到其他目录时，点 **选择文件夹** 指定实际下载位置。官网改版、登录验证或下载设置都可能影响取回。
+3. **决定是否生成。** 核对参数和[积分消耗](https://support.google.com/flow/answer/16526234?hl=zh-Hans)，两分钟内点一次 **确认生成**。保持面板开启、Chrome 项目标签页选中、窗口未最小化。插件默认从系统「下载」文件夹取回原件。0.4.6 预览版可先点 **查看可用模型**，更换模型后重新查价。Chrome 另存到其他目录时，点 **选择文件夹** 指定实际下载位置。官网改版、登录验证或下载设置都可能影响取回。
 
 [查价面板](./screenshots/zh-flow-price.png) · [切换账号](./screenshots/zh-flow-accounts.png)　截图使用示例账号和报价。
 
 **换 Gmail**　点 **切换账号 → 刷新列表**。每个账号可在不同 Chrome 窗口中选中一个项目。缺少账号时点 **添加账号**，亲自登录后重新连接。切换后重新查价。余额未显示时请在官网头像下核对。
 
-**排队或误关面板**　0.4.5 预览版提示可以关闭后，插件服务可在后台查收。保持 Chrome 项目选中。提交后 30 分钟内可在原工程继续检查。7 天内可点 **查找已生成的作品**，在原账号和原项目中核对。找回不会重复生成。若标题重名或下载失败，请从官网下载原件拖入插件。每次只能保留一笔待取回记录，先处理完再换号或发起下一次生成。清除本机记录不会取消官网任务。
+**排队或误关面板**　0.4.6 预览版提示可以关闭后，插件服务可在后台查收。保持 Chrome 项目选中。提交后 30 分钟内可在原工程继续检查。7 天内可点 **查找已生成的作品**，在原账号和原项目中核对。找回不会重复生成。若标题重名或下载失败，请从官网下载原件拖入插件。每次只能保留一笔待取回记录，先处理完再换号或发起下一次生成。清除本机记录不会取消官网任务。
 
 ## 哪些功能用会员积分？
 
@@ -135,7 +137,7 @@
 | 自动拆层、生成 SVG、Omni API、Lyria 3.5 配乐等 | 可在 **设置** 选择 Gemini API Key 或 Vertex AI，按对应服务单独计费。聊天工具 `generate_video` 不使用会员积分。 |
 | 摆放图层、修改 SVG 文字、剪辑已有素材 | 在本机处理。渲染和导出可能需要 FFmpeg 或 Python。 |
 
-**Lyria 4 · 0.4.5 双平台预览版**　在 **配音乐 → 音轨工坊 → Flow Music** 连接 Chrome 中已登录的 [Flow Music 对话](https://www.flowmusic.app/session)，核对草稿后确认发送一次。音乐积分独立结算，单次扣点未知，余额可能延迟更新。插件会尝试取回唯一匹配的 MP3，时间线未配乐时自动加入。Mac 已实测一次生成、取回和自动入轨。Windows 已确认对话控件可见，发送和取回待实测。也可手动导入 MP3 或 WAV。详见[配乐指南](CREATIVE_TOOLS.zh-CN.md#lyria-4)。正式版 0.3.6 仍使用 Lyria 3.5。
+**Lyria 4 · 0.4.6 双平台预览版**　在 **配音乐 → 音轨工坊 → Flow Music** 连接 Chrome 中已登录的 [Flow Music 对话](https://www.flowmusic.app/session)，核对草稿后确认发送一次。音乐积分独立结算，单次扣点未知，余额可能延迟更新。插件会尝试取回唯一匹配的 MP3，时间线未配乐时自动加入。Mac 已实测一次生成、取回和自动入轨。Windows 已确认对话控件可见，发送和取回待实测。也可手动导入 MP3 或 WAV。详见[配乐指南](CREATIVE_TOOLS.zh-CN.md#lyria-4)。正式版 0.3.6 仍使用 Lyria 3.5。
 
 完整的 [12 个创作模块、8 套工作流与示例](CREATIVE_TOOLS.zh-CN.md) 与 [工作流开发指南](FLOW_PACK_AUTHORING.md) 包含依赖和费用说明。使用已有素材做本地运镜时，请为 Kinetic 提供首帧或可用图层，否则提示词可能触发图片 API。
 

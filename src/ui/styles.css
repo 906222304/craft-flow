@@ -3470,3 +3470,15 @@ input[type="range"]::-moz-range-thumb {
 .cf-aud-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cf-aud-studio .cf-media-row audio { min-width: 0; width: 100%; flex: 1 1 212px; }
 .cf-aud-studio .cf-role-pill { flex-shrink: 0; }
+
+/* In-panel updates */
+#cf-update-badge { font-weight: 650; color: var(--cf-accent); }
+#cf-update-badge:empty { display: none; }
+.cf-update {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 10px; background: var(--cf-raised); border: 1px solid var(--cf-line);
+  border-radius: 10px; padding: 12px; font-size: 12px; line-height: 1.5;
+}
+.cf-update > :first-child { flex: 1 1 220px; overflow-wrap: anywhere; }
+.cf-update-note { color: var(--cf-text-2); margin-top: 3px; }
+.cf-update-actions { display: flex; gap: 6px; flex-wrap: wrap; }

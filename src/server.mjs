@@ -93,6 +93,7 @@ import {
 } from "./engines/plaza.mjs";
 import { createFlowStudio } from "./engines/flow-studio.mjs";
 import { resultMonitor, trackMusic, trackOriginal } from "./engines/flow-background.mjs";
+import { createUpdater } from "./engines/plugin-update.mjs";
 import { createMacFlow } from "./engines/flow-mac.mjs";
 import { macDownloads, windowsDownloads } from "./engines/flow-windows-downloads.mjs";
 import { createWindowsFlowDriver } from "./engines/flow-windows.mjs";
@@ -185,6 +186,14 @@ function musicProject(projectId) {
 }
 const mediaMonitor=resultMonitor();
 const musicMonitor=resultMonitor();
+const pluginInfo = { name: "craft-flow", version: "0.4.6" };
+let activeCalls = 0;
+const updatePlugin = createUpdater({
+  root: path.resolve(typeof __dirname === "string" ? __dirname : path.dirname(process.argv[1]), ".."),
+  current: pluginInfo.version,
+  dataDir: DATA_DIR,
+  inUse: () => activeCalls > 0 || mediaMonitor.busy() || musicMonitor.busy(),
+});
 const studioMusic = createFlowMusic({
   directory: DATA_DIR,
   verifyProject: musicProject,
@@ -2955,7 +2964,7 @@ function summarizeProjectMarkdown(project, svgManifest = null) {
 // ============================================================================
 
 const server = new Server(
-  { name: "craft-flow", version: "0.4.5" },
+  pluginInfo,
   { capabilities: { tools: {}, resources: {} } }
 );
 
@@ -3538,6 +3547,21 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
 
     // ── App-Only UI Helpers ──
     {
+      name: "studio_plugin_update",
+      title: "Craft Flow updates",
+      description: "App-only release check and user-confirmed installation.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          action: { type: "string", enum: ["auto", "check", "install"] },
+          id: { type: "string", maxLength: 36 },
+          archive: { type: "string", maxLength: 5592408 },
+        },
+        required: ["action"], additionalProperties: false,
+      },
+      _meta: { ui: { visibility: ["app"] } },
+    },
+    {
       name: "studio_bootstrap",
       title: "Bootstrap Craft Flow",
       description: "App-only bootstrap payload.",
@@ -3855,6 +3879,11 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
   const signal = extra?.signal || null;
   const onProgress = makeProgressNotifier(request, extra);
 
+  if (name === "studio_plugin_update") {
+    const status = await updatePlugin(args, signal);
+    return { structuredContent: status, content: [{ type: "text", text: "Craft Flow update · " + status.state }] };
+  }
+  activeCalls++;
   try {
     // Centralized fail-closed storage preflight (including resolved target project dir!) BEFORE any billable AI call or file write!
     if (requiresWritableHardlinkStorage(name, args)) {
@@ -6805,6 +6834,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
       content: [{ type: "text", text }],
       ...(errCode ? { structuredContent: { errorCode: errCode } } : {}),
     };
+  } finally {
+    activeCalls--;
   }
 });
 

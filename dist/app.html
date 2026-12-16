@@ -3477,6 +3477,18 @@ input[type="range"]::-moz-range-thumb {
 .cf-aud-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cf-aud-studio .cf-media-row audio { min-width: 0; width: 100%; flex: 1 1 212px; }
 .cf-aud-studio .cf-role-pill { flex-shrink: 0; }
+
+/* In-panel updates */
+#cf-update-badge { font-weight: 650; color: var(--cf-accent); }
+#cf-update-badge:empty { display: none; }
+.cf-update {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 10px; background: var(--cf-raised); border: 1px solid var(--cf-line);
+  border-radius: 10px; padding: 12px; font-size: 12px; line-height: 1.5;
+}
+.cf-update > :first-child { flex: 1 1 220px; overflow-wrap: anywhere; }
+.cf-update-note { color: var(--cf-text-2); margin-top: 3px; }
+.cf-update-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 </style>
   </head>
   <body>
@@ -30211,6 +30223,138 @@ container holding the app. Specify either width or maxWidth, and either height o
     };
   }
 
+  // src/ui/plugin-update.ts
+  function explanation(reason) {
+    switch (reason) {
+      case "location":
+      case "unsupported":
+      case "config":
+        return t("\u4EC5\u652F\u6301\u6807\u51C6\u5B89\u88C5\u76EE\u5F55\u548C\u539F\u7248\u542F\u52A8\u914D\u7F6E\u3002\u8BF7\u6309\u5B89\u88C5\u6307\u5357\u624B\u52A8\u5347\u7EA7\u3002", "Use the install guide for custom folders, launch settings or unsupported platforms.");
+      case "changed":
+        return t("\u78C1\u76D8\u7248\u672C\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u52A0\u8F7D Craft Flow\u3002", "The installed version changed. Reload Craft Flow.");
+      case "busy":
+        return t("\u6709\u4EFB\u52A1\u6216\u4F5C\u54C1\u6B63\u5728\u7B49\u5F85\u5B8C\u6210\u3002\u8BF7\u7A0D\u540E\u518D\u68C0\u67E5\u66F4\u65B0\u3002", "A task or import is pending. Check again when it finishes.");
+      case "unsaved":
+        return t("\u8BF7\u5148\u4FDD\u5B58\u5DE5\u7A0B\u548C\u8BBE\u7F6E\uFF0C\u518D\u68C0\u67E5\u66F4\u65B0\u3002", "Save your project and settings first, then check again.");
+      case "disk":
+        return t("\u672A\u80FD\u5B89\u88C5\u3002\u8BF7\u68C0\u67E5\u78C1\u76D8\u7A7A\u95F4\u3001\u5199\u5165\u6743\u9650\u548C\u6587\u4EF6\u5360\u7528\u540E\u91CD\u8BD5\u3002", "Could not install. Check disk space, write access and files in use.");
+      case "restore":
+        return t("\u8FD8\u539F\u672A\u5B8C\u6210\u3002\u8BF7\u4ECE .gemini/config/craft-flow-backups \u6062\u590D\u65E7\u7248\u6587\u4EF6\u5939\u3002", "Restore the previous folder from .gemini/config/craft-flow-backups.");
+      case "invalid":
+      case "checksum":
+        return t("\u66F4\u65B0\u6587\u4EF6\u6821\u9A8C\u5931\u8D25\uFF0C\u5DF2\u505C\u6B62\u5B89\u88C5\u3002\u8BF7\u7A0D\u540E\u91CD\u65B0\u68C0\u67E5\u3002", "Verification failed. Installation stopped. Check again later.");
+      case "limit":
+        return t("GitHub \u6682\u65F6\u9650\u5236\u4E86\u8BF7\u6C42\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002", "GitHub is limiting requests. Try again later.");
+      case "expired":
+        return t("\u7248\u672C\u4FE1\u606F\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u91CD\u65B0\u68C0\u67E5\u3002", "This update offer expired. Check again.");
+      case "unknown":
+        return t("\u8FDE\u63A5\u4E2D\u65AD\u3002\u8BF7\u91CD\u65B0\u52A0\u8F7D Craft Flow \u5E76\u786E\u8BA4\u7248\u672C\u3002", "Connection interrupted. Reload Craft Flow and verify the version.");
+      default:
+        return t("\u6682\u65F6\u65E0\u6CD5\u8FDE\u63A5 GitHub\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002", "Could not reach GitHub. Try again later.");
+    }
+  }
+  function updatePanel(current, esc3, request, prepare) {
+    let result;
+    let local;
+    let phase = "idle";
+    function dismiss() {
+      if (phase === "confirm") {
+        phase = "idle";
+        local = void 0;
+      }
+    }
+    function badge() {
+      if (phase === "installing") return t("\u66F4\u65B0\u4E2D", "Updating");
+      if (result?.state === "installed") return t("\u5F85\u91CD\u8F7D", "Reload");
+      return result?.state === "available" ? t("\u6709\u65B0\u7248", "Update") : "";
+    }
+    function body() {
+      const r = result;
+      const title = ["Craft Flow " + current, r?.platform, r?.channel === "preview" ? t("\u9884\u89C8\u7248", "Preview") : r?.channel === "stable" ? t("\u6B63\u5F0F\u7248", "Stable") : ""].filter(Boolean).join(" \xB7 ");
+      const button = (action, label, primary = false) => '<button type="button" class="cf-btn' + (primary ? " cf-btn-primary" : "") + '" data-update="' + action + '">' + label + "</button>";
+      let details = t("\u6253\u5F00\u9762\u677F\u65F6\u81EA\u52A8\u68C0\u67E5\uFF0C\u786E\u8BA4\u540E\u624D\u4E0B\u8F7D\u3002", "Checks on open. Downloads only after confirmation.");
+      let actions = button("check", t("\u68C0\u67E5\u66F4\u65B0", "Check for updates"));
+      if (phase === "checking" || phase === "installing") {
+        details = phase === "checking" ? t("\u6B63\u5728\u68C0\u67E5\u65B0\u7248\u2026", "Checking for updates\u2026") : t("\u6B63\u5728\u51C6\u5907\u5E76\u6821\u9A8C\u5B89\u88C5\u5305\u3002\u8BF7\u4FDD\u6301\u9762\u677F\u5F00\u542F\u3002", "Preparing and verifying the package. Keep this panel open.");
+        actions = "";
+      } else if (r?.state === "installed") {
+        details = t("\u5DF2\u5B89\u88C5 ", "Installed ") + r.version + t("\u3002\u8BF7\u5728 Antigravity \u4E2D\u4EC5\u91CD\u542F Craft Flow \u670D\u52A1\uFF0C\u518D\u6253\u5F00\u9762\u677F\u3002\u65E7\u7248\u5907\u4EFD\u5728 .gemini/config/craft-flow-backups/", ". Restart just the Craft Flow service in Antigravity, then reopen the panel. Backup in .gemini/config/craft-flow-backups/") + r.backup;
+        actions = "";
+      } else if (r?.state === "available") {
+        details = t("\u53EF\u66F4\u65B0\u81F3 ", "Update available \xB7 ") + r.version + " \xB7 " + ((r.size || 0) / 1048576).toFixed(1) + " MB";
+        if (phase === "confirm") {
+          details += local ? t("\u3002\u6309 GitHub \u6458\u8981\u6821\u9A8C ", ". Check against GitHub's digest for ") + local.name : t("\u3002\u4ECE GitHub \u4E0B\u8F7D\u5E76\u6821\u9A8C", ". Download from GitHub and verify");
+          details += t("\u3002\u5907\u4EFD\u65E7\u7248\uFF0C\u4FDD\u7559\u5DE5\u7A0B\u548C\u8BBE\u7F6E\u3002\u5B89\u88C5\u540E\u9700\u91CD\u542F\u63D2\u4EF6\u670D\u52A1\u3002", ". Back up the previous version and keep projects and settings. Restart the plugin service afterwards.");
+          if (r.platform === "Windows x64") details += t(" Windows \u7EC4\u4EF6\u5C1A\u672A\u7B7E\u540D\u3002", " Windows components are unsigned.");
+          actions = button("cancel", t("\u53D6\u6D88", "Cancel")) + button("install", t("\u786E\u8BA4\u5B89\u88C5", "Confirm install"), true);
+        } else {
+          if (r.reason === "download") details += t("\u3002\u4E0B\u8F7D\u4E2D\u65AD\uFF0C\u8BF7\u91CD\u8BD5\u6216\u9009\u62E9\u4ECE GitHub \u4E0B\u8F7D\u7684\u540C\u7248 ZIP\u3002", ". Download interrupted. Retry or select the same ZIP from GitHub.");
+          actions = button("check", t("\u91CD\u65B0\u68C0\u67E5", "Recheck")) + ((r.size || 0) <= 4194304 ? '<input type="file" accept=".zip" hidden data-update-file>' + button("file", t("\u9009\u62E9 ZIP", "Choose ZIP")) : "") + button("review", t("\u66F4\u65B0", "Update"), true);
+        }
+      } else if (r?.state === "current") details = t("\u5F53\u524D\u5DF2\u662F\u6B64\u6E20\u9053\u7684\u6700\u65B0\u7248\u672C\u3002", "Up to date on this channel.");
+      else if (r?.state === "error") details = explanation(r.reason);
+      return "<div><strong>" + esc3(title) + '</strong><div class="cf-update-note">' + esc3(details) + "</div></div>" + (actions ? '<div class="cf-update-actions">' + actions + "</div>" : "");
+    }
+    function refresh() {
+      const dot = document.getElementById("cf-update-badge");
+      if (dot) dot.textContent = badge();
+      const panel = document.getElementById("cf-update");
+      if (panel) panel.innerHTML = body();
+    }
+    async function run(action) {
+      if (phase === "checking" || phase === "installing") return;
+      const install = action === "install";
+      const id = result?.id;
+      if (install && (!id || phase !== "confirm")) return;
+      phase = install ? "installing" : "checking";
+      refresh();
+      try {
+        if (install && !await prepare()) result = { current, state: "error", reason: "unsaved" };
+        else if (install && local) {
+          if (local.size !== result?.size || local.size > 4194304) {
+            result = { current, state: "error", reason: "checksum" };
+            return;
+          }
+          const file2 = local;
+          const archive = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result).split(",")[1]);
+            reader.onerror = reader.onabort = reject;
+            reader.readAsDataURL(file2);
+          });
+          result = await request({ action, id, archive });
+        } else result = await request(install ? { action, id } : { action });
+      } catch {
+        result = { current, state: "error", reason: install ? "unknown" : "network" };
+      } finally {
+        phase = "idle";
+        local = void 0;
+        refresh();
+      }
+    }
+    function bind() {
+      const panel = document.getElementById("cf-update");
+      if (!panel) return dismiss();
+      panel.onchange = (e) => {
+        const input2 = e.target;
+        if (!input2.matches("[data-update-file]") || !input2.files?.length || phase !== "idle") return;
+        local = input2.files[0];
+        phase = "confirm";
+        refresh();
+      };
+      panel.onclick = (e) => {
+        const action = e.target?.closest("button")?.dataset.update;
+        if (action === "file") return panel.querySelector("[data-update-file]")?.click();
+        if (action === "review") phase = "confirm";
+        else if (action === "cancel") dismiss();
+        else if (action === "check" || action === "install") return void run(action);
+        else return;
+        refresh();
+      };
+    }
+    return { badge, body, bind, dismiss, auto: () => run("auto") };
+  }
+
   // src/audio-preview.mjs
   var AUDIO_CHUNK_BYTES = 3 * 1024 * 1024;
   var MAX_AUDIO_PREVIEW_BYTES = 64 * 1024 * 1024;
@@ -33825,7 +33969,19 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
 
   // src/ui/app.ts
   var mockBridge = window.__CRAFT_FLOW_MOCK__ || null;
-  var mcpApp = mockBridge ? null : new l({ name: "Craft Flow", version: "0.4.5" }, {});
+  var appInfo = { name: "Craft Flow", version: "0.4.6" };
+  var mcpApp = mockBridge ? null : new l(appInfo, {});
+  var updates = updatePanel(
+    appInfo.version,
+    esc2,
+    (args) => callTool("studio_plugin_update", args, { timeoutMs: 16e4 }),
+    async () => {
+      if (state.busy || state.conflictServerProject) return false;
+      const settings = document.getElementById("cf-update")?.closest(".cf-modal");
+      if (!settings || settings.querySelector("input:checked, input[data-edited], select[data-edited]")) return false;
+      return flushPendingSave();
+    }
+  );
   var state = {
     ready: false,
     canMessage: false,
@@ -34033,6 +34189,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
     render();
   }
   var NON_FLUSH_TOOLS = /* @__PURE__ */ new Set([
+    "studio_plugin_update",
     "studio_google_account",
     "studio_save_project",
     "studio_check_rev",
@@ -34092,7 +34249,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
         }
       }
     };
-    const sig = opts?.signal ?? (isLongOp && !flowLaunch && name !== "studio_google_account" ? activeAbortController?.signal : void 0);
+    const sig = opts?.signal ?? (isLongOp && !flowLaunch && name !== "studio_google_account" && name !== "studio_plugin_update" ? activeAbortController?.signal : void 0);
     if (sig) reqOpts.signal = sig;
     const res = await mcpApp.callServerTool({ name, arguments: args }, reqOpts);
     if (res?.isError) {
@@ -36663,6 +36820,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
         <button class="cf-api-pill" id="btn-api-settings" title="${apiReady ? t("\u751F\u6210\u670D\u52A1\u8BBE\u7F6E", "AI generation settings") + " \xB7 " + esc2(state.apiStatus.source) : t("\u53EF\u9009\u7684 API \u8BBE\u7F6E\u3002\u4F7F\u7528 Google Flow \u65F6\u53EF\u8DF3\u8FC7\u3002", "Optional API settings. Google Flow works without these.")}">
           ${apiReady ? '<span class="cf-dot-status is-ready"></span>' : ""}
           <span>${apiReady ? state.apiStatus.effectiveAuthMode === "vertex_adc" ? "Vertex AI" : "API" : t("\u8BBE\u7F6E", "Settings")}</span>
+          <span id="cf-update-badge">${updates.badge()}</span>
         </button>
         ${flowHeader(studio.headerLabel())}
         ${state.canUpdateContext ? `<button class="cf-btn cf-btn-attach" id="btn-attach-agent" title="${t("\u628A\u5F53\u524D\u753B\u5E03\u4E0E\u72B6\u6001\u9644\u5230\u4E0B\u4E00\u6761\u5BF9\u8BDD\u6D88\u606F", "Attach current canvas & selection to next chat message")}">${t("\u9644\u5230\u4E0B\u6761\u6D88\u606F", "Attach Context")}</button>` : ""}
@@ -37633,6 +37791,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
     const host = document.getElementById("modal-root");
     if (!host) return;
     if (!state.modal) {
+      updates.dismiss();
       host.innerHTML = "";
       return;
     }
@@ -37672,9 +37831,11 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       content = `
       <div class="cf-modal" style="width:min(560px,100%);">
         <div class="cf-modal-head">
-          <h3 class="cf-modal-title">${t("AI \u751F\u6210\u670D\u52A1", "AI generation settings")}</h3>
+          <h3 class="cf-modal-title">${t("\u8BBE\u7F6E", "Settings")}</h3>
           <button class="cf-icon-btn" id="btn-close-modal">${ICONS.close}</button>
         </div>
+        <section id="cf-update" class="cf-update" aria-live="polite">${updates.body()}</section>
+        <strong>${t("AI \u751F\u6210\u670D\u52A1", "AI generation settings")}</strong>
         <div style="font-size:12px;color:var(--cf-text-2);">
           ${t("\u5F53\u524D\u751F\u6548\u901A\u9053", "Active Channel")}: <strong>${state.apiStatus.effectiveAuthMode === "vertex_adc" ? "Vertex AI (ADC)" : "Gemini API Key"}</strong> (${state.apiStatus.configured ? t("\u5DF2\u5C31\u7EEA", "Ready") : state.apiStatus.baseUrlInvalid ? t("\u5DF2\u6682\u505C\uFF08Base URL \u65E0\u6548\uFF09", "Paused (Invalid Base URL)") : t("\u672A\u914D\u7F6E", "Unconfigured")} \xB7 ${t("\u6765\u6E90", "Source")}: <span class="mono">${esc2(state.apiStatus.source)}</span>)<br/>
           ${t("\u539F\u751F\u89C6\u9891", "Native Video")}: <strong>${esc2(state.apiStatus.omniVideoModel || "gemini-omni-1.2-flash")}</strong> \xB7
@@ -39174,6 +39335,10 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
     });
   }
   function bindModalEvents() {
+    updates.bind();
+    document.getElementById("cf-update")?.closest(".cf-modal")?.querySelectorAll("input:not([type=file]), select").forEach((field) => {
+      field.addEventListener("input", () => field.setAttribute("data-edited", "1"), { once: true });
+    });
     if (state.modal?.kind === "flowStudio") {
       studio.bind();
       bindFlowLaunchers();
@@ -39500,6 +39665,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
     state.ready = true;
     render();
     syncGoogleAccount();
+    void updates.auto();
     if (revPollTimer) window.clearInterval(revPollTimer);
     revPollTimer = window.setInterval(async () => {
       if (document.visibilityState !== "visible" || state.busy || editSeq > savedSeq || state.dirty || saveInFlightPromise || state.conflictServerProject || state.modal || isTypingInField() || !state.project?.id) {
