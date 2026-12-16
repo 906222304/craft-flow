@@ -9,6 +9,7 @@ export const labels={
   start:/^(Start generation|开始生成)$/i,
   prompt:/^(What do you want to create\?|[你您](?:想|希望)创作什么[？?])$/i,
   ...controls,
+  agentSettings:/^(?:Agent settings|智能体设置|智慧代理設定|智能體設定)(?:[，,：:]\s*(?:Standard|Deep thinking|标准|深度思考|深度思维))?$/i,
   agent:/^Flow (?:Agent|智能体)$/i,
   one:/^[×x]\s*1$/i,
   details:/^(Account details|账号详情|帳號詳細資料|帳戶詳細資料)$/i,
@@ -49,8 +50,20 @@ export function projectIdentity(page,documentTitle,fail){
 export function composer(page,fail){
   const submit=page.get("Button",labels.start);
   if(page.layout==="classic"){
-    return {kind:"classic",submit,input:page.get("Edit",labels.prompt),
-      settings:page.get(["Button","ComboBox"],labels.trigger)};
+    const settings=page.find(["Button","ComboBox"],labels.trigger);
+    if(settings.length===1){
+      return {kind:"classic",submit,input:page.get("Edit",labels.prompt),settings:settings[0]};
+    }
+    // New classic projects can open with Flow Agent active (either in the right
+    // side panel or via the bottom Flow Agent toggle), which replaces Settings
+    // trigger with Agent settings. Allow connecting/reading the project while
+    // keeping quote/submit blocked with DRAFT until Flow Agent is turned off.
+    const agentActive=settings.length===0 &&
+      page.find(["Button","ComboBox"],labels.agentSettings).length===1 &&
+      (page.find(["CheckBox","Button"],labels.agent).some(n=>n.selected===true) ||
+       page.find("Edit",labels.prompt).length===1);
+    if(agentActive)return {kind:"agent",submit};
+    fail("CONTROL");
   }
   const chat=page.find("Edit",labels.chat);
   const direct=page.find("Edit",labels.direct);

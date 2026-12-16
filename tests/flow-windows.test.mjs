@@ -301,6 +301,37 @@ test("Windows Flow Agent button requires explicit off at quote and again after i
   assert.ok(!actions.includes("submit") && !actions.includes("agent"));
 });
 
+test("Windows classic Flow Agent panel or toggle connects and reads account, but blocks quote with DRAFT until turned off",async t=>{
+  for(const variant of ["panel","bottom"]){
+    const {s,win,run,connect,actions}=fixture(t);
+    s.zh=true;
+    s.level=1;
+    s.mutate=nodes=>{
+      const filtered=nodes.filter(n=>!["input","agent","settings","submit"].includes(n.id));
+      filtered.push({id:"agentSettings",role:"Button",name:"智能体设置",parent:"",enabled:true});
+      filtered.push({id:"submit",role:"Button",name:"开始生成",parent:"",enabled:false});
+      if(variant==="panel"){
+        filtered.push({id:"panelTitle",role:"Text",name:"未命名的会话",parent:"",enabled:true,heading:true,headingLevel:2});
+        filtered.push({id:"input",role:"Edit",name:"您希望创作什么？",parent:"",enabled:true,aria:"textbox",value:""});
+      }else{
+        filtered.push({id:"agent",role:"Button",name:"Flow 智能体",parent:"",enabled:true,selected:true});
+      }
+      return filtered;
+    };
+    const followed=await run({op:"follow",target:win,url:win.url});
+    assert.equal(followed.ref.title,s.title);
+    assert.equal(followed.ref.layout,"classic");
+    const ref=await connect();
+    const verified=await run({op:"account",ref});
+    assert.equal(verified.account.email,email);
+    await assert.rejects(run({op:"quote",mode:"image",ref,expectedEmail:email}),{macCode:"DRAFT"});
+    assert.ok(actions.every(id=>id==="owner" || id==="close"));
+  }
+  const {s,connect}=fixture(t);
+  s.mutate=nodes=>nodes.filter(n=>n.id!=="settings");
+  await assert.rejects(connect(),{macCode:"CONTROL"});
+});
+
 test("Windows Quick Flows prompts for Projects without switching tabs or creating a project",async t=>{
   const {run,s,win,actions}=fixture(t);
   win.url=home;

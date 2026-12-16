@@ -297,6 +297,20 @@ int cachedNumber(Element *el, PROPERTYID id) {
   if (value.v.vt == VT_BOOL) return value.v.boolVal != VARIANT_FALSE;
   return -1;
 }
+bool chromeInternalDocument(Element *doc) {
+  for (auto id : {UIA_ValueValuePropertyId, UIA_LegacyIAccessibleValuePropertyId}) {
+    Variant prop;
+    if (FAILED(doc->GetCurrentPropertyValueEx(id, TRUE, &prop.v)) ||
+        prop.v.vt != VT_BSTR || !prop.v.bstrVal || !SysStringLen(prop.v.bstrVal)) continue;
+    wstring url(prop.v.bstrVal, SysStringLen(prop.v.bstrVal));
+    // Chrome exposes built-in browser chrome WebUI frames (e.g. chrome://newtab-footer/)
+    // as live UIA Documents alongside the active web page. Skip only those internal
+    // documents so real split-view or duplicate web documents still fail MULTIPLE.
+    return (url.size() >= 9 && _wcsnicmp(url.c_str(), L"chrome://", 9) == 0) ||
+           (url.size() >= 19 && _wcsnicmp(url.c_str(), L"chrome-untrusted://", 19) == 0);
+  }
+  return false;
+}
 wstring currentUrl(Element *doc) {
   for (auto id : {UIA_ValueValuePropertyId, UIA_LegacyIAccessibleValuePropertyId}) {
     Variant prop;
@@ -381,8 +395,10 @@ struct Automation {
     children(root, false, budget, [&](const Com<Element> &e, int type) {
       switch (type) {
         case UIA_DocumentControlTypeId: {
-          const auto kind = documentKind(cachedNumber(e.p, UIA_IsControlElementPropertyId), selected.p != nullptr);
-          if (kind == DocumentKind::placeholder) break;
+          const int control = cachedNumber(e.p, UIA_IsControlElementPropertyId);
+          if (control == 0) break;
+          if (control == 1 && chromeInternalDocument(e.p)) break;
+          const auto kind = documentKind(control, selected.p != nullptr);
           require(kind != DocumentKind::unknown, "PAGE");
           require(kind != DocumentKind::multiple, "MULTIPLE");
           selected = e;
