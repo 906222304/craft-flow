@@ -166,6 +166,6 @@ Craft Flow 是 **[ZSeven-W](https://github.com/ZSeven-W)** AI 原生设计、创
 
 ## 许可与反馈
 
-[安装与开发说明](INSTALL_AGENT.md) · [反馈问题](https://github.com/ZSeven-W/craft-flow/issues) · [MIT 许可](../LICENSE)
+[安装与开发说明](INSTALL_AGENT.md) · [反馈故障或建议功能](https://github.com/ZSeven-W/craft-flow/issues/new/choose) · [查看已有问题](https://github.com/ZSeven-W/craft-flow/issues) · [MIT 许可](../LICENSE)
 
 反馈请注明系统、Chrome、Antigravity 和 Craft Flow 版本、卡在哪一步及是否扣点。请遮住邮箱、项目链接和密钥。Craft Flow 是独立插件，与 Google 无隶属关系。

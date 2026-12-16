@@ -166,6 +166,6 @@ Craft Flow is part of the **[ZSeven-W](https://github.com/ZSeven-W)** open-sourc
 
 ## License &amp; Support
 
-[Installation and development](docs/INSTALL_AGENT.md) · [Report an issue](https://github.com/ZSeven-W/craft-flow/issues) · [MIT license](LICENSE)
+[Installation and development](docs/INSTALL_AGENT.md) · [Report a bug or request a feature](https://github.com/ZSeven-W/craft-flow/issues/new/choose) · [Existing issues](https://github.com/ZSeven-W/craft-flow/issues) · [MIT license](LICENSE)
 
 Include your OS, Chrome, Antigravity and Craft Flow versions, the step that failed and whether credits were spent. Redact emails, project links and credentials. Craft Flow is an independent plugin unaffiliated with Google.
