@@ -2,6 +2,8 @@
 
 **插件内更新**　0.4.5 及更早版本需要先手动安装一次 0.4.6。此后点顶栏的「设置」（也可能显示 API 或 Vertex AI）→「检查更新」。打开面板会从 GitHub 检查同平台、同渠道的版本，不发送账号、工程或密钥。确认后才下载。中断时会重试未完成的分段。仍失败时可选「选择 ZIP」，用同版 GitHub 安装包，插件会核对官方摘要。请先保存，等生成和取回结束。安装完成后在 Antigravity 里仅重启 Craft Flow 服务，再打开面板核对版本。旧版保存在用户主目录下的 `.gemini/config/craft-flow-backups/`，工程和设置仍在原处。
 
+**Windows 经典界面**　开启 Flow Agent 时也能连接项目、核对账号。查价前请在官网关闭 Flow Agent。若同时看见普通设置和智能体设置，请等界面切换完成后重新查价。插件会暂停操作，不会自动提交。
+
 > **0.4.5 预览版新增功能**
 >
 > - **模型**　新版 Chats 展开「所有媒体」或 All media。输入框为空时，插件会尝试切到生图或生视频。点「查看可用模型」，选择官网当前可识别的模型。查价后切换模型要重新查价。已有草稿请先自行处理。
@@ -64,6 +66,8 @@
 ## English · Windows x64 preview
 
 **In-panel updates** · Install 0.4.6 manually once if you have an older version. Then use **Settings** (also labeled **API** or **Vertex AI**) → **Check for updates**. Opening the panel checks GitHub for your platform and channel without sending accounts, projects or keys. Save changes and wait for generation and imports to finish. Confirm to download and verify the package. Interrupted downloads retry missing parts. Use **Choose ZIP** with the matching GitHub package if needed. Its digest must match the release. Restart just the Craft Flow service in Antigravity and reopen the panel to verify the version. The previous folder stays under `.gemini/config/craft-flow-backups/` in your home directory. Projects and settings stay in place.
+
+**Windows classic layout** · You can connect and check your account with Flow Agent on. Turn it off in Flow before requesting a quote. If both generation settings and Agent settings appear, Craft Flow stops before submitting. Wait for the controls to settle and request a new quote.
 
 > **New in the 0.4.5 preview** · Keep All media open and the composer empty. Use **Check available models** and request a new quote whenever you change models. **Choose folder** sets the Chrome download location Craft Flow monitors for images, videos and music. It leaves Chrome settings untouched.
 >

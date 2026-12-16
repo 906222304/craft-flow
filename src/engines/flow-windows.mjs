@@ -98,6 +98,7 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
           if((title!==undefined && title!==identity.title) || (layout && layout!==identity.layout))fail("CHANGED");
           title=identity.title;
           layout=page.layout=identity.layout;
+          if(layout==="classic" && page.hasAgentSettings && (q.op==="quote" || q.op==="submit"))fail("DRAFT");
         }
         return page;
       }
@@ -135,6 +136,7 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
       function editor(s,empty){
         const control=composer(s,fail);
         const {input,submit,kind}=control;
+        if(kind==="agent")fail("DRAFT");
         if(kind!=="classic" && kind!==q.mode)fail("CHANGED");
         if(empty && (typeof input.value!=="string" || clean(input.value) || submit.enabled!==false ||
           s.find("Button",labels.clear).length || (kind==="classic" && !agentOff(s))))fail("DRAFT");

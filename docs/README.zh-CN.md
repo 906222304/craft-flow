@@ -111,6 +111,8 @@
 
 **插件内更新**　0.4.5 及更早版本需要先手动安装一次 0.4.6。此后点顶栏的「设置」（也可能显示 API 或 Vertex AI）→「检查更新」。打开面板会从 GitHub 检查同平台、同渠道的版本，不发送账号、工程或密钥。确认后才下载。中断时会重试未完成的分段。仍失败时可选「选择 ZIP」，用同版 GitHub 安装包，插件会核对官方摘要。请先保存，等生成和取回结束。安装完成后在 Antigravity 里仅重启 Craft Flow 服务，再打开面板核对版本。旧版保存在用户主目录下的 `.gemini/config/craft-flow-backups/`，工程和设置仍在原处。
 
+**Windows 经典界面**　开启 Flow Agent 时也能连接项目、核对账号。查价前请在官网关闭 Flow Agent。若同时看见普通设置和智能体设置，请等界面切换完成后重新查价。插件会暂停操作，不会自动提交。
+
 1. 解压对应平台的 ZIP，找到含有 `plugin.json` 的整个 `craft-flow` 文件夹。等正在下载的文件完成，把旧版文件夹移出插件目录备份，保留插件数据。如果因标题标点无法取回，请保留本机记录，提交后 7 天内升级并在原工程点「查找已生成的作品」。
 2. 在 Mac 访达按 **⇧⌘G**，粘贴 `~/.gemini/config/plugins/`。在 Windows 资源管理器地址栏粘贴 `%USERPROFILE%\.gemini\config\plugins\`。缺少的目录可以逐级创建。
 3. 把整个 `craft-flow` 文件夹放进去，确认只有一层同名目录。打开 Antigravity 的 **Plugins → Craft Flow**。预览版点顶部的 **登录 Google Flow**，正式版点 **Google Flow**。预览版识别到已连接或已保存的项目后，按钮也会显示 **Google Flow**。升级后等任务结束再重启 Craft Flow 的 **studio** 服务，重新打开面板。

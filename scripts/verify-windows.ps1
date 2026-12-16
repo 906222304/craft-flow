@@ -34,24 +34,31 @@ function Test-CraftFlowProjectControls([object[]]$Controls, [string]$DocumentTit
     $links = @($Controls | Where-Object { $_.role -eq 'Hyperlink' -or $_.aria -eq 'link' })
     $chats = @($links | Where-Object { $_.name -cmatch '^(?:Chats|\u804a\u5929|\u5bf9\u8bdd)$' })
     $modern = $chats.Count + $chat.Count + $direct.Count -gt 0
+    $buttons = @($Controls | Where-Object { $_.role -in 'Button','ComboBox' -or $_.aria -in 'button','combobox' })
+    $toggles = @($Controls | Where-Object {
+        ($_.role -in 'CheckBox','Button' -or $_.aria -in 'checkbox','button') -and $_.name -match '^Flow (?:Agent|\u667a\u80fd\u4f53)$'
+    })
+    $agentSettings = @($buttons | Where-Object {
+        $_.name -match '^(?:Agent settings|(?:\u667a\u80fd\u4f53|Agent|\u4ee3\u7406)\u8bbe\u7f6e|\u667a\u6167\u4ee3\u7406\u8a2d\u5b9a|\u667a\u80fd\u9ad4\u8a2d\u5b9a)(?:[\uff0c,\uff1a:]\s*(?:Standard|Deep thinking|\u6807\u51c6|\u6df1\u5ea6\u601d\u8003|\u6df1\u5ea6\u601d\u7ef4))?$'
+    })
     $checks = [ordered]@{
         Heading = $titles.Count
         DateOrOtherHeadings = $headings.Count - $titles.Count
         Prompt = @($edits | Where-Object { $null -ne $_.value }).Count
         Buttons = @($controls | Where-Object { $_.role -eq 'Button' }).Count
+        AgentSettings = $agentSettings.Count
+        DirectSettings = @($buttons | Where-Object { $_.name -match '^(Settings trigger|\u751f\u6210\u8bbe\u7f6e|\u8bbe\u7f6e\u89e6\u53d1\u5668)$' }).Count
+        Start = @($buttons | Where-Object { ($_.role -eq 'Button' -or $_.aria -eq 'button') -and $_.name -match '^(Start generation|\u5f00\u59cb\u751f\u6210)$' }).Count
     }
     if ($modern) {
-        $buttons = @($Controls | Where-Object { $_.role -in 'Button','ComboBox' -or $_.aria -in 'button','combobox' })
         $checks.DocumentTitle = [int]($DocumentTitle -cmatch '^Google Flow - (?=.{1,160}$).*\S.*$')
         $checks.MediaHeading = @($headings | Where-Object { $_.headingLevel -eq 2 -and $_.name -cmatch '^(?:All media|\u6240\u6709\u5a92\u4f53|\u5168\u90e8\u5a92\u4f53|\u6240\u6709\u7d20\u6750|\u5168\u90e8\u7d20\u6750)$' }).Count
         $checks.MediaLink = @($links | Where-Object { $_.name -cmatch '^(?:All media|\u6240\u6709\u5a92\u4f53|\u5168\u90e8\u5a92\u4f53|\u6240\u6709\u7d20\u6750|\u5168\u90e8\u7d20\u6750)$' }).Count
         $checks.ChatsLink = $chats.Count
         $checks.ChatBox = $chat.Count
         $checks.DirectBox = $direct.Count
-        $checks.AgentSettings = @($buttons | Where-Object { $_.name -cmatch '^(?:Agent settings, (?:Standard|Deep thinking)|(?:\u667a\u80fd\u4f53|Agent|\u4ee3\u7406)\u8bbe\u7f6e[\uff0c,\uff1a:]\s*(?:\u6807\u51c6|\u6df1\u5ea6\u601d\u8003|\u6df1\u5ea6\u601d\u7ef4))$' }).Count
+        $chatSettings = @($agentSettings | Where-Object { $_.name -cmatch '^(?:Agent settings, (?:Standard|Deep thinking)|(?:\u667a\u80fd\u4f53|Agent|\u4ee3\u7406)\u8bbe\u7f6e[\uff0c,\uff1a:]\s*(?:\u6807\u51c6|\u6df1\u5ea6\u601d\u8003|\u6df1\u5ea6\u601d\u7ef4))$' })
         $checks.RemoveCommand = @($buttons | Where-Object { $_.name -cmatch '^(?:Remove command|\u79fb\u9664\u547d\u4ee4|\u79fb\u9664\u6307\u4ee4|\u5220\u9664\u547d\u4ee4|\u5220\u9664\u6307\u4ee4)$' }).Count
-        $checks.DirectSettings = @($buttons | Where-Object { $_.name -cmatch '^(Settings trigger|\u751f\u6210\u8bbe\u7f6e|\u8bbe\u7f6e\u89e6\u53d1\u5668)$' }).Count
-        $checks.Start = @($buttons | Where-Object { $_.name -cmatch '^(Start generation|\u5f00\u59cb\u751f\u6210)$' }).Count
     }
     foreach ($item in $checks.GetEnumerator()) { Write-Output ("{0} {1}" -f $item.Key,$item.Value) }
     if ($modern) {
@@ -59,15 +66,31 @@ function Test-CraftFlowProjectControls([object[]]$Controls, [string]$DocumentTit
             $checks.MediaLink -eq 1 -and $checks.ChatsLink -eq 1 -and $checks.Start -eq 1 -and
             $edits.Count -eq 1 -and $chat.Count + $direct.Count -eq 1 -and $checks.AgentSettings -eq $chat.Count -and
             $checks.RemoveCommand -eq $direct.Count -and $checks.DirectSettings -eq $direct.Count -and
-            $checks.Prompt -eq $direct.Count) {
+            $toggles.Count -eq 0 -and $chatSettings.Count -eq $chat.Count -and $checks.Prompt -eq $direct.Count) {
             Write-Output 'Chats layout detected. Project visibility does not confirm a direct generation mode or price.'
             return
         }
         throw 'Project controls incomplete. No action was taken.'
     }
-    if ($checks.Heading -ne 1 -or ([string]$titles[0].name).Trim() -notmatch '^.{1,160}$' -or $checks.Prompt -ne 1 -or $checks.Buttons -lt 2) {
+    if ($checks.Heading -ne 1 -or ([string]$titles[0].name).Trim() -notmatch '^.{1,160}$' -or $checks.Start -ne 1) {
         throw 'Project controls incomplete. No action was taken.'
     }
+    $prompts = @($edits | Where-Object { $_.name -match '^(What do you want to create\?|[\u4f60\u60a8](?:\u60f3|\u5e0c\u671b)\u521b\u4f5c\u4ec0\u4e48[\uff1f?])$' })
+    if ($checks.AgentSettings -gt 0) {
+        # The bottom Agent toggle can replace the prompt entirely. Never infer
+        # Agent mode from a missing input or a missing toggle state alone.
+        $active = $toggles.Count -eq 1 -and $toggles[0].selected -is [bool] -and $toggles[0].selected
+        if ($checks.AgentSettings -ne 1 -or $checks.DirectSettings -ne 0 -or $toggles.Count -gt 1 -or
+            $prompts.Count -gt 1 -or ($prompts.Count -eq 0 -and -not $active)) {
+            throw 'Project controls incomplete. No action was taken.'
+        }
+        Write-Output 'Project visible. Turn off Flow Agent before checking prices or generating.'
+        return
+    }
+    if ($checks.DirectSettings -ne 1 -or $prompts.Count -ne 1 -or $checks.Prompt -ne 1 -or $null -eq $prompts[0].value) {
+        throw 'Project controls incomplete. No action was taken.'
+    }
+    Write-Output 'Selected project controls visible. Check account and cost separately inside Craft Flow.'
 }
 Test-CraftFlowComponent $ui 'UI Automation'
 Test-CraftFlowComponent $media 'Media Foundation'
@@ -128,7 +151,6 @@ try {
     $w = $selected[0]
     $page = Read-CraftFlowControls 'snapshot' @($w.pid, $w.window, $w.doc, $w.url)
     Test-CraftFlowProjectControls -Controls @($page.nodes) -DocumentTitle $page.documentTitle
-    Write-Output 'Selected project controls visible. Check account and cost separately inside Craft Flow.'
 } finally {
     if (-not $process.HasExited) {
         $process.StandardInput.Close()

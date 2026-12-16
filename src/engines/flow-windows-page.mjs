@@ -9,6 +9,7 @@ export const labels={
   start:/^(Start generation|开始生成)$/i,
   prompt:/^(What do you want to create\?|[你您](?:想|希望)创作什么[？?])$/i,
   ...controls,
+  agentSettings:/^(?:Agent settings|(?:智能体|Agent|代理)设置|智慧代理設定|智能體設定)(?:[，,：:]\s*(?:Standard|Deep thinking|标准|深度思考|深度思维))?$/i,
   agent:/^Flow (?:Agent|智能体)$/i,
   one:/^[×x]\s*1$/i,
   details:/^(Account details|账号详情|帳號詳細資料|帳戶詳細資料)$/i,
@@ -49,8 +50,20 @@ export function projectIdentity(page,documentTitle,fail){
 export function composer(page,fail){
   const submit=page.get("Button",labels.start);
   if(page.layout==="classic"){
-    return {kind:"classic",submit,input:page.get("Edit",labels.prompt),
-      settings:page.get(["Button","ComboBox"],labels.trigger)};
+    const settings=page.find(["Button","ComboBox"],labels.trigger);
+    if(settings.length===1){
+      return {kind:"classic",submit,input:page.get("Edit",labels.prompt),settings:settings[0]};
+    }
+    // New classic projects can open with Flow Agent active (either in the right
+    // side panel or via the bottom Flow Agent toggle), which replaces Settings
+    // trigger with Agent settings. Allow connecting/reading the project while
+    // keeping quote/submit blocked with DRAFT until Flow Agent is turned off.
+    const toggles=page.find(["CheckBox","Button"],labels.agent);
+    const prompts=page.find("Edit",labels.prompt);
+    const agentActive=settings.length===0 && page.hasAgentSettings && toggles.length<=1 &&
+      (prompts.length===1 || (prompts.length===0 && toggles[0]?.selected===true));
+    if(agentActive)return {kind:"agent",submit};
+    fail("CONTROL");
   }
   const chat=page.find("Edit",labels.chat);
   const direct=page.find("Edit",labels.direct);
@@ -129,8 +142,13 @@ export function windowsPage(nodes,fail) {
   }
   const find=(role,pattern=/.*/)=>all.filter(node=>(Array.isArray(role)?role.includes(node.role):node.role===role) && pattern.test(node.name));
   const get=(role,pattern,code)=>unique(find(role,pattern),fail,code);
+  // Check every snapshot, including price reads and the final read after
+  // writing the prompt. The bottom toggle may still report "off" mid-transition.
+  const agentSettings=find(["Button","ComboBox"],labels.agentSettings);
+  if(agentSettings.length>1 || (agentSettings.length && find(["Button","ComboBox"],labels.trigger).length))fail("DRAFT");
   const media=items.map(({title,mode})=>({title,mode}));
-  return {find,get,items,media,panels,pending:[...pending],welcome:find("Button",labels.welcome).length>0 && !find("Button",labels.start).length,
+  return {find,get,items,media,panels,hasAgentSettings:agentSettings.length===1,
+    pending:[...pending],welcome:find("Button",labels.welcome).length>0 && !find("Button",labels.start).length,
     menu:find(["Menu","MenuItem"]).length>0,settings:find("RadioButton",labels.one).length>0};
 }
 

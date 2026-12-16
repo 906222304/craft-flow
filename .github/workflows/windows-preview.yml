@@ -31,12 +31,15 @@ jobs:
           if ((Get-Content .\craft-flow\plugin.json -Raw | ConvertFrom-Json).version -ne $env:VERSION) { throw 'Version mismatch' }
       - name: Run native self-tests and check synthetic project controls without opening Chrome
         shell: powershell
+        env:
+          CRAFT_FLOW_VERSION: ${{ inputs.version }}
         run: |
           . .\craft-flow\verify-windows.ps1
           $base = @(
-            @{role='Edit'; value=''}
-            @{role='Button'}
-            @{role='Button'}
+            @{role='Edit'; name='What do you want to create?'; value=''}
+            @{role='Button'; name='Settings trigger'}
+            @{role='Button'; name='Start generation'}
+            @{role='CheckBox'; name='Flow Agent'; selected=$false}
           )
           $project = @{heading=$true; headingLevel=1; name='Project'}
           $date = @{heading=$true; headingLevel=2; name='Today'}
@@ -49,6 +52,35 @@ jobs:
             } catch {
               if ($_.Exception.Message -ne 'Project controls incomplete. No action was taken.') { throw }
             }
+          }
+          if ([version]$env:CRAFT_FLOW_VERSION -ge [version]'0.4.6') {
+            $agent = @{role='ComboBox'; name=[regex]::Unescape('\u667a\u80fd\u4f53\u8bbe\u7f6e')}
+            $toggle = @{aria='button'; name=[regex]::Unescape('Flow \u667a\u80fd\u4f53'); selected=$true}
+            $bottom = @($project, $date, $base[2], $agent, $toggle)
+            $panel = @($project, $date, $base[2], @{role='Button'; name='Agent settings'}, $base[0])
+            foreach ($case in @($bottom, $panel)) {
+              $report = @(Test-CraftFlowProjectControls -Controls $case)
+              if (-not ($report -like '*Turn off Flow Agent*')) { throw 'Missing Agent connection guidance' }
+              if ($case -contains $toggle -and $report -notcontains 'Prompt 0') { throw 'Expected a hidden prompt' }
+              $report
+            }
+            foreach ($invalid in @(
+              ($base + @($project, $agent)),
+              ($bottom + @($agent)),
+              ($bottom + @($toggle)),
+              @($project, $base[2], $agent, $base[3]),
+              @($project, $base[2], $agent),
+              @($project, $agent, $toggle)
+            )) {
+              try {
+                Test-CraftFlowProjectControls -Controls $invalid
+                throw 'Accepted ambiguous Flow Agent controls'
+              } catch {
+                if ($_.Exception.Message -ne 'Project controls incomplete. No action was taken.') { throw }
+              }
+            }
+            Test-CraftFlowProjectControls -Controls ($base + @($project, $date))
+            'Flow Agent panel, bottom toggle, invalid states and return to direct mode OK'
           }
           # Older public previews have no Chats support and can still be checked.
           if ((Get-Command Test-CraftFlowProjectControls).Parameters.ContainsKey('DocumentTitle')) {
@@ -87,3 +119,34 @@ jobs:
               }
             }
           }
+      - name: Check the packaged studio and update panel in an isolated Windows profile
+        shell: pwsh
+        run: |
+          if ([version](Get-Content .\craft-flow\plugin.json -Raw | ConvertFrom-Json).version -lt [version]'0.4.6') { return }
+          @'
+          const assert = require("node:assert/strict");
+          const {execFileSync} = require("node:child_process");
+          const path = require("node:path");
+          const root = path.resolve("craft-flow");
+          const home = path.resolve("test-home");
+          const data = path.join(home,"data");
+          require("node:fs").mkdirSync(data,{recursive:true});
+          const requests = [
+            {id:1,method:"initialize",params:{protocolVersion:"2024-11-05",capabilities:{},clientInfo:{name:"preview",version:"1"}}},
+            {method:"notifications/initialized",params:{}},
+            {id:2,method:"tools/list",params:{}},
+            {id:3,method:"resources/read",params:{uri:"ui://craft-flow/app.html"}}
+          ];
+          const output = execFileSync(process.execPath,["dist/server.cjs","--data-dir="+data],{
+            cwd:root,encoding:"utf8",timeout:30000,maxBuffer:12*1024*1024,
+            env:{HOME:home,USERPROFILE:home,SystemRoot:process.env.SystemRoot,PATH:process.env.PATH,TMP:home,TEMP:home},
+            input:requests.map(req=>JSON.stringify({jsonrpc:"2.0",...req})).join("\n")+"\n"
+          });
+          const rows = output.trim().split("\n").map(line=>JSON.parse(line));
+          const result = id=>rows.find(row=>row.id===id).result;
+          assert.equal(result(1).serverInfo.version,require("./craft-flow/plugin.json").version);
+          assert.deepEqual(result(2).tools.find(t=>t.name==="studio_plugin_update")._meta.ui.visibility,["app"]);
+          assert.ok(result(3).contents[0].text.includes("cf-update-badge"));
+          console.log("Packaged studio and update panel OK");
+          '@ | node -
+          if ($LASTEXITCODE -ne 0) { throw 'Studio startup check failed' }

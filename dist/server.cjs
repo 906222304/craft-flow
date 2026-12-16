@@ -37486,6 +37486,7 @@ var labels = {
   start: /^(Start generation|开始生成)$/i,
   prompt: /^(What do you want to create\?|[你您](?:想|希望)创作什么[？?])$/i,
   ...controls,
+  agentSettings: /^(?:Agent settings|(?:智能体|Agent|代理)设置|智慧代理設定|智能體設定)(?:[，,：:]\s*(?:Standard|Deep thinking|标准|深度思考|深度思维))?$/i,
   agent: /^Flow (?:Agent|智能体)$/i,
   one: /^[×x]\s*1$/i,
   details: /^(Account details|账号详情|帳號詳細資料|帳戶詳細資料)$/i,
@@ -37521,12 +37522,15 @@ function projectIdentity(page, documentTitle, fail4) {
 function composer(page, fail4) {
   const submit = page.get("Button", labels.start);
   if (page.layout === "classic") {
-    return {
-      kind: "classic",
-      submit,
-      input: page.get("Edit", labels.prompt),
-      settings: page.get(["Button", "ComboBox"], labels.trigger)
-    };
+    const settings = page.find(["Button", "ComboBox"], labels.trigger);
+    if (settings.length === 1) {
+      return { kind: "classic", submit, input: page.get("Edit", labels.prompt), settings: settings[0] };
+    }
+    const toggles = page.find(["CheckBox", "Button"], labels.agent);
+    const prompts = page.find("Edit", labels.prompt);
+    const agentActive = settings.length === 0 && page.hasAgentSettings && toggles.length <= 1 && (prompts.length === 1 || prompts.length === 0 && toggles[0]?.selected === true);
+    if (agentActive) return { kind: "agent", submit };
+    fail4("CONTROL");
   }
   const chat = page.find("Edit", labels.chat);
   const direct = page.find("Edit", labels.direct);
@@ -37622,6 +37626,8 @@ function windowsPage(nodes, fail4) {
   }
   const find = (role, pattern = /.*/) => all.filter((node2) => (Array.isArray(role) ? role.includes(node2.role) : node2.role === role) && pattern.test(node2.name));
   const get = (role, pattern, code) => unique(find(role, pattern), fail4, code);
+  const agentSettings = find(["Button", "ComboBox"], labels.agentSettings);
+  if (agentSettings.length > 1 || agentSettings.length && find(["Button", "ComboBox"], labels.trigger).length) fail4("DRAFT");
   const media = items.map(({ title, mode }) => ({ title, mode }));
   return {
     find,
@@ -37629,6 +37635,7 @@ function windowsPage(nodes, fail4) {
     items,
     media,
     panels,
+    hasAgentSettings: agentSettings.length === 1,
     pending: [...pending],
     welcome: find("Button", labels.welcome).length > 0 && !find("Button", labels.start).length,
     menu: find(["Menu", "MenuItem"]).length > 0,
@@ -37757,6 +37764,7 @@ function createWindowsFlowDriver({ withClient = windowsClient(), sleep: sleep2 =
             if (title !== void 0 && title !== identity4.title || layout && layout !== identity4.layout) fail2("CHANGED");
             title = identity4.title;
             layout = page2.layout = identity4.layout;
+            if (layout === "classic" && page2.hasAgentSettings && (q.op === "quote" || q.op === "submit")) fail2("DRAFT");
           }
           return page2;
         }
@@ -37794,6 +37802,7 @@ function createWindowsFlowDriver({ withClient = windowsClient(), sleep: sleep2 =
         function editor(s, empty) {
           const control = composer(s, fail2);
           const { input: input2, submit, kind } = control;
+          if (kind === "agent") fail2("DRAFT");
           if (kind !== "classic" && kind !== q.mode) fail2("CHANGED");
           if (empty && (typeof input2.value !== "string" || clean(input2.value) || submit.enabled !== false || s.find("Button", labels.clear).length || kind === "classic" && !agentOff(s))) fail2("DRAFT");
           return control;

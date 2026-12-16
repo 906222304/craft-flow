@@ -301,6 +301,64 @@ test("Windows Flow Agent button requires explicit off at quote and again after i
   assert.ok(!actions.includes("submit") && !actions.includes("agent"));
 });
 
+test("Windows classic Flow Agent panel or toggle connects and reads account, but blocks quote with DRAFT until turned off",async t=>{
+  for(const variant of ["panel","bottom"]){
+    const {s,win,run,connect,actions}=fixture(t);
+    s.zh=true;
+    s.level=1;
+    s.mutate=nodes=>{
+      const filtered=nodes.filter(n=>!["input","agent","settings","submit"].includes(n.id));
+      filtered.push({id:"agentSettings",role:"Button",name:"智能体设置",parent:"",enabled:true});
+      filtered.push({id:"submit",role:"Button",name:"开始生成",parent:"",enabled:false});
+      if(variant==="panel"){
+        filtered.push({id:"panelTitle",role:"Text",name:"未命名的会话",parent:"",enabled:true,heading:true,headingLevel:2});
+        filtered.push({id:"input",role:"Edit",name:"您希望创作什么？",parent:"",enabled:true,aria:"textbox",value:""});
+      }else{
+        filtered.push({id:"agent",role:"Button",name:"Flow 智能体",parent:"",enabled:true,selected:true});
+      }
+      return filtered;
+    };
+    const followed=await run({op:"follow",target:win,url:win.url});
+    assert.equal(followed.ref.title,s.title);
+    assert.equal(followed.ref.layout,"classic");
+    const ref=await connect();
+    const verified=await run({op:"account",ref});
+    assert.equal(verified.account.email,email);
+    await assert.rejects(run({op:"quote",mode:"image",ref,expectedEmail:email}),{macCode:"DRAFT"});
+    assert.ok(actions.every(id=>id==="owner" || id==="close"));
+    s.mutate=undefined; // User closed Agent in the same project.
+    assert.equal((await run({op:"quote",mode:"image",ref,expectedEmail:email})).credits,0);
+  }
+  const {s,connect}=fixture(t);
+  s.mutate=nodes=>nodes.filter(n=>n.id!=="settings");
+  await assert.rejects(connect(),{macCode:"CONTROL"});
+});
+
+test("Windows refuses overlapping direct and Agent controls even with an off toggle",async t=>{
+  for(const [chats,mode,name] of [[false,"image","智能体设置"],[false,"video","Agent settings, Standard"],
+    [true,"image","Agent settings"],[true,"video","代理设置：标准"]]){
+    const {s,run,connect,actions}=fixture(t);
+    if(chats)Object.assign(s,{chats,direct:mode});
+    const ref=await connect();
+    s.mutate=nodes=>[...nodes,{id:"agentSettings",role:"ComboBox",name}];
+    await assert.rejects(run({op:"quote",mode,ref,expectedEmail:email}),{macCode:"DRAFT"});
+    assert.deepEqual(actions,[]);
+  }
+});
+
+test("Windows stops if Agent settings appear while pricing, after approval or after input",async t=>{
+  for(const stage of ["price","approved","input"]){
+    const {s,run,prepare,connect,actions}=fixture(t);
+    const request=stage==="price"?{op:"quote",mode:"image",ref:await connect(),expectedEmail:email}:await prepare();
+    let conflict=stage==="approved";
+    s.onAction=id=>{if(id===(stage==="price"?"model":"input"))conflict=true;};
+    s.mutate=nodes=>conflict?[...nodes,{id:"agentSettings",role:"Button",name:"Agent settings"}]:nodes;
+    await assert.rejects(run(request),{macCode:"DRAFT"});
+    assert.ok(!actions.includes("submit"));
+    assert.equal(actions.includes("input"),stage==="input");
+  }
+});
+
 test("Windows Quick Flows prompts for Projects without switching tabs or creating a project",async t=>{
   const {run,s,win,actions}=fixture(t);
   win.url=home;
