@@ -75,6 +75,7 @@ function releaseBytes(name,source) {
     const manifest=JSON.parse(text);
     assert.equal(manifest.name,"craft-flow");
     assert.equal(manifest.version,version);
+    manifest.displayName="Craft Flow (Windows Preview)";
     manifest.description="Windows x64 preview for Antigravity. Use Google Flow credits in regular Chrome with Windows UI Automation. No extra extension or API key for this workflow. Native helpers are unsigned. Windows device verification is pending. Independent plugin.";
     return Buffer.from(JSON.stringify(manifest,null,2)+"\n");
   }
@@ -85,7 +86,13 @@ function releaseBytes(name,source) {
       "The Windows helper uses UI Automation with the visible controls in regular Chrome. Keep Chrome and Antigravity at standard privileges. "+
       "Leave sign-in, verification, welcome prompts, permissions, new project creation and spending to the user. "+
       "Never assume a balance or that a request succeeded. If verification fails, stop and offer manual import.\n\n")
-      .replaceAll("This Mac","This PC");
+      .replaceAll("This Mac","This PC")
+      .replace(/^- \*\*Flow Music\*\* [\s\S]*?(?=^- \*\*Lyria API\*\* )/m,
+        "- **Flow Music** uses separate music credits without an API key. On Windows,\n"+
+        "  choose **Open Flow Music**. Let the user sign in, handle any Google One\n"+
+        "  prompts, generate on the website and download the track. In Audio Studio,\n"+
+        "  choose **Import audio** for a local MP3 or WAV up to 64 MiB. Never call\n"+
+        "  the app-only `studio_flow_music` from chat.\n");
     assert.ok(skill.includes("Windows x64 preview") && !/\bMac(?:OS)?\b/i.test(skill),"Review Windows skill instructions");
     return Buffer.from(skill);
   }

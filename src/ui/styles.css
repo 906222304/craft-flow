@@ -3440,3 +3440,33 @@ input[type="range"]::-moz-range-thumb {
 .cf-clip-info summary { cursor: pointer; }
 .cf-clip-info summary:hover { color: var(--cf-text-1); }
 .cf-clip-info .mono { display: block; margin-top: 4px; overflow-wrap: anywhere; user-select: text; font-size: 11px; }
+
+/* Audio Studio. Tracks and transport controls wrap independently in the sidebar. */
+.cf-aud-studio .cf-card { flex: none; min-width: 0; }
+.cf-aud-studio .cf-card-head,
+.cf-aud-studio .cf-media-row,
+.cf-aud-studio .cf-seg { flex-wrap: wrap; }
+.cf-aud-studio .cf-seg-btn { padding-inline: 8px; }
+.cf-aud-studio .cf-select { height: 30px; max-width: 100%; }
+.cf-aud-studio .cf-prompt-textarea { flex: none; width: 100%; }
+.cf-aud-actions,
+.cf-aud-track,
+.cf-aud-inline {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 12px;
+}
+.cf-aud-actions { flex-wrap: wrap; }
+.cf-aud-actions .cf-card-sub { margin: 0; flex: 1 1 152px; }
+.cf-aud-inline { color: var(--cf-text-2); gap: 5px; }
+.cf-aud-inline input[type="checkbox"] { accent-color: var(--cf-accent); margin: 0; }
+.cf-aud-inline input[type="number"] { width: 68px; }
+.cf-aud-studio #inp-aud-mood { flex: 1 0 115px; min-width: 0; }
+.cf-aud-submit { padding-top: 11px; border-top: 1px solid var(--cf-line); }
+.cf-aud-submit .cf-card-sub { flex: 1 1 190px; margin: 0; }
+.cf-aud-track { flex: 1 1 166px; }
+.cf-aud-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cf-aud-studio .cf-media-row audio { min-width: 0; width: 100%; flex: 1 1 212px; }
+.cf-aud-studio .cf-role-pill { flex-shrink: 0; }

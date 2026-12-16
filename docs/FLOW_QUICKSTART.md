@@ -8,6 +8,8 @@ English instructions are in the “English · Mac quick start” section below.
 
 ## 安装一次
 
+日常使用推荐 [Mac 正式版 0.3.6](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.3.6)。想试用 Flow Music 和 Lyria 4，可选 [Mac 0.4.1 音乐预览版](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.1-preview)。两版使用同一插件目录，请只安装一个版本。
+
 升级前请先完成取回，把旧的 craft-flow 文件夹移到插件目录以外作为备份，避免合并两个版本。
 
 1. 双击 Mac 版 ZIP 解压。找到包含 plugin.json 的 craft-flow 文件夹，保留这个访达窗口。
@@ -46,6 +48,27 @@ macOS 的「辅助功能」允许 Antigravity 控制其他应用。Craft Flow �
 
 **哪些功能另收费？** Google Flow 面板使用当前连接账号的积分。自动拆层、Omni API 和部分工作流使用另行配置的服务，按该服务计费。聊天里的视频工具不使用 Flow 积分。剪辑和导出可能需要 FFmpeg。
 
+## 给短片配乐 · Mac 0.4.1 音乐预览版
+
+**以下 Lyria 4 功能仅在 Mac 0.4.1 音乐预览版中提供。正式版 0.3.6 仍使用 Lyria 3.5。** 在左侧点 **配音乐** 打开 **音轨工坊**，任选一种方式。
+
+### Flow Music · 免 Key
+
+Mac 的自动取回功能仍在实验阶段，尚待插件内全流程实测。音乐积分与图片、视频分开计算，单次扣点和出歌数量未知，余额可能延迟更新。
+
+1. 在 **Flow Music** 点 **打开 Flow Music**。用常用 Chrome 登录，自行决定是否授权 Google One 权益。在制作人设置里选 **Lyria 4**，保持对话标签页选中、窗口未最小化。
+2. 确认 Antigravity 已有 Mac 辅助功能权限。回插件点 **连接当前音乐对话**，核对账号、模型和音乐积分余额。
+3. 写下配乐描述，点 **准备官网草稿**。这一步只填写官网输入框。核对无误且接受未知扣点时，点 **发送一次 · 扣点未知**。
+4. 保持面板打开。插件尝试下载唯一匹配的 MP3，在「下载」中最多用 60 秒匹配本次文件。空配乐轨会自动加入新曲。已有配乐时，新曲只存入 **工程音轨**。
+
+没收到时先检查原对话和「下载」。回原工程重新连接同一账号与对话，点 **检查作品**。插件不会自动重发。**结束本机跟踪** 只清除本机的待取回记录，不会取消官网任务。也可用 **导入本地音乐** 选择 MP3 或 WAV（最大 64 MiB）。
+
+### Lyria API · 单独计费
+
+使用已开通付费服务的 Gemini API Key，选 **Lyria 4**，写下配乐风格，按需 **添加器乐参考**，再点生成。对显示 **修改 · API** 的音轨，可指定要改的时间段，生成新版本。每次生成或修改都单独计费。
+
+**选择配乐段落**　若要切换配乐，试听后点 **挂入时间线**。在 **剪成片** 里播放原曲，听到想用的段落时点 **设为入点**，再填 **淡入淡出各（秒）**。
+
 ## 换一个 Gmail
 
 1. 先处理待取回的作品。点「切换账号」选择目标邮箱。可将两个账号的项目分别放在两个 Chrome 窗口，各自选中项目标签页，然后点「刷新列表」。
@@ -54,7 +77,7 @@ macOS 的「辅助功能」允许 Antigravity 控制其他应用。Craft Flow �
 
 ## 排队太久或没收到作品
 
-请先看原工程、官网项目和「下载」文件夹。**不要为了取回作品重复生成。**
+以下步骤适用于生图、生视频。配乐请用音轨工坊的 **检查作品**。请先看原工程、官网项目和「下载」文件夹。**不要为了取回作品重复生成。**
 
 - **提交后 30 分钟内**　关闭面板或点「暂停检查」会暂停自动检查。回到同一个本地工程，打开 Google Flow。若看到「继续检查并自动取回」，点它即可继续。
 - **提交后 7 天内**　暂停、自动检查到期、插件服务重启或取回失败后，可在原工程点「查找已生成的作品」。需要能访问原账号和原项目。查找不扣积分，不会重新生成或自动下载。
@@ -77,7 +100,8 @@ macOS 的「辅助功能」允许 Antigravity 控制其他应用。Craft Flow �
 Google 登录和验证由你在 Chrome 完成。插件从 Flow 网页读取当前邮箱和积分，不读取密码或 Cookie。提交时提示词会发给 Google Flow。每次取回原件最多用 60 秒匹配「下载」中的新文件名。导入的作品保存在本地工程中。
 
 - 本机记住上次的项目编号和网址中可选的账号数字路径，并为最近最多 10 个账号分别保存邮箱摘要、打码邮箱和最近项目路径。
-- 待取回记录包含项目路径、状态和比对摘要。可查找期为提交后 7 天，过期后插件会在下次读取时尝试清理。
+- 图片和视频的待取回记录包含项目路径、状态和比对摘要。可查找期为提交后 7 天，过期后插件会在下次读取时尝试清理。
+- Flow Music 为每个工程单独保存待取回任务编号、时间和账号对话及配乐描述的比对摘要。取回成功或点 **结束本机跟踪** 后清除。
 - 这些连接与找回记录不保存完整邮箱、余额、密码、Cookie、提示词或提交授权。若另行在「设置」中保存 API Key，密钥会写入本机配置文件。请勿分享该文件。
 
 点「切换账号 → 忘记 → 确认忘记」可忘记其他账号的项目，当前连接可点「断开并忘记」。这些操作会保留官网项目和 Google 登录状态。仍打开的项目还可能出现在列表中。
@@ -89,6 +113,8 @@ Google 登录和验证由你在 Chrome 完成。插件从 Flow 网页读取当�
 Use your own Google Flow credits to create images and videos in Craft Flow. You’ll need Antigravity App 2.34.0 or later, regular Google Chrome and [a personal Google account eligible for Flow](https://support.google.com/flow/answer/16353333?hl=en). You don’t need an API key, Chrome extension or separate Node.js installation for this workflow. If site changes or permission settings interrupt the connection, download the original from Flow and drag it into Craft Flow.
 
 ### Install once
+
+Choose [Mac 0.3.6 stable](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.3.6) for everyday use or the [Mac 0.4.1 music preview](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.1-preview) to try Flow Music and Lyria 4. Both use the same folder. Install only one version at a time.
 
 If upgrading, finish any pending imports and move the old craft-flow folder outside the plugins directory as a backup. Avoid merging versions.
 
@@ -126,13 +152,34 @@ Check your email, project and balance. If the balance is missing, choose **Check
 
 **Other costs** — Automated layer extraction, Omni API and some workflows use separately billed services. The chat video tool does not use Flow credits. Editing or exporting may require FFmpeg.
 
+### Add a soundtrack · Mac 0.4.1 music preview
+
+**The Lyria 4 controls below are in the Mac 0.4.1 music preview. The stable 0.3.6 release uses Lyria 3.5.** Select **Audio** to open **Audio Studio**.
+
+#### Flow Music · no API key
+
+Automatic retrieval on Mac is experimental and still needs end-to-end verification in the plugin. Music credits are separate from image and video credits. The cost and number of songs per request are unknown. The balance may update later.
+
+1. Under **Flow Music**, choose **Open Flow Music**. Sign in through regular Chrome and decide whether to grant access to Google One benefits. Select **Lyria 4** in Producer settings. Keep the chat tab selected and the window unminimized.
+2. Check that Antigravity has Mac Accessibility access. In the panel, choose **Connect current music chat**. Verify the account, model and music credit balance.
+3. Describe your music and choose **Prepare draft**. This only fills the website composer. Review the text and choose **Send once · cost unknown** if you accept the unknown charge.
+4. Leave the panel open. Craft Flow tries to download a single matching MP3 and watches Downloads for that file for up to 60 seconds. It adds the track to an empty music slot. If the timeline already has music, the new track stays in **Project tracks**.
+
+If the track is missing, check the original chat and Downloads first. Reconnect to the same account and chat from the original project and choose **Check track**. Craft Flow never resends automatically. **Stop tracking locally** clears the local record and leaves the website job running. You can also choose **Import audio** for an MP3 or WAV up to 64 MiB.
+
+#### Lyria API · separate billing
+
+With a paid Gemini API key, choose **Lyria 4**, describe your soundtrack, optionally add an **Instrumental reference** and generate. On tracks with **Edit · API**, specify the section to revise and create a new version. Every generation or edit is billed separately.
+
+**Choose a section.** To switch tracks, preview the new track and choose **Add to timeline**. In **Scenes**, play the source track and click **Set in-point** where the music should start. Set **Each fade (s)** for the intro and outro.
+
 ### Switch accounts
 
 Finish any pending import first. Choose **Switch account**. Keep each account’s project selected in its own Chrome window, choose **Refresh list** and select an email. Choose **Open in Chrome** for a remembered project that is closed, or **Add account** to switch or sign in yourself. Reconnect if needed. Check the new email and project and request a new quote. The optional Craft Flow profile and API settings stay unchanged.
 
 ### Recover a result
 
-Check your local project, the Flow website and Downloads first. **Never generate again to recover a download.**
+These steps apply to images and videos. For music, use **Check track** in Audio Studio. Check your local project, the Flow website and Downloads first. **Never generate again to recover a download.**
 
 - **Within 30 minutes of submission**, return to the same local project and choose **Resume and import** if offered. Closing the panel or choosing **Pause checks** pauses tracking.
 - **Within 7 days of submission**, choose **Find completed work** after a pause, timeout, service restart or failed import. You need the original account and project. Searching spends no credits and never submits or downloads anything.
@@ -154,7 +201,9 @@ If you started without a local project, wait for the import before opening a pro
 
 You handle sign-in and verification in Chrome. Craft Flow reads the email and balance shown on Flow, never passwords or cookies. Submitting sends your prompt to Flow. Each import checks new filenames in Downloads for up to 60 seconds. Imported work stays in your local project.
 
-This Mac remembers the last project ID and optional numeric account path. For up to 10 recent accounts it keeps an email hash, masked address and last project path. The recovery record contains the project path, status and comparison hashes. Recovery lasts 7 days from submission. Craft Flow tries to clear an expired record the next time it reads it.
+This Mac remembers the last project ID and optional numeric account path. For up to 10 recent accounts it keeps an email hash, masked address and last project path. The image and video recovery record contains the project path, status and comparison hashes. Recovery lasts 7 days from submission. Craft Flow tries to clear an expired record the next time it reads it.
+
+Flow Music keeps a separate pending record per project with the request ID, time and hashes of the account and chat combination and of the music prompt. Successful retrieval or **Stop tracking locally** clears it.
 
 These records omit full addresses, balances, passwords, cookies, prompts and submission approvals. If you separately save an API key in Settings, it is written to a local configuration file. Keep that file private.
 

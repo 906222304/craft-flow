@@ -143,7 +143,7 @@ function collectInheritedEnvSources() {
   };
 }
 
-export function resolveGeminiConfig(pluginConfigPath) {
+export function resolveGeminiConfig(pluginConfigPath, { useGeminiKey = false } = {}) {
   let saved = {};
   let configReadError = null;
   if (pluginConfigPath) {
@@ -178,7 +178,7 @@ export function resolveGeminiConfig(pluginConfigPath) {
   const rawAuthMode = String(saved?.authMode || process.env.CRAFT_FLOW_AUTH_MODE || "auto")
     .trim()
     .toLowerCase();
-  const authMode =
+  const authMode = useGeminiKey ? "api_key" :
     rawAuthMode === "vertex_adc" || rawAuthMode === "api_key" ? rawAuthMode : "auto";
   const vertexStatus = inspectVertexAdcStatus({
     configuredProject: typeof saved?.vertexProject === "string" ? saved.vertexProject : "",
@@ -388,8 +388,9 @@ async function sleepWithSignal(ms, signal = null) {
   });
 }
 
-export async function callGeminiModel(pluginConfigPath, modelId, payload, timeoutMs = 300_000, { signal = null } = {}) {
-  const cfg = resolveGeminiConfig(pluginConfigPath);
+export async function callGeminiModel(pluginConfigPath, modelId, payload, timeoutMs = 300_000,
+  { signal = null, retry = true, config = resolveGeminiConfig(pluginConfigPath) } = {}) {
+  const cfg = config;
   if (cfg.baseUrlInvalid || !cfg.baseUrl) {
     throw new Error(
       cfg.baseUrlWarning ||
@@ -433,7 +434,7 @@ export async function callGeminiModel(pluginConfigPath, modelId, payload, timeou
     url = `${cfg.baseUrl}/v1beta/models/${targetModel}:generateContent`;
   }
 
-  const maxAttempts = 4;
+  const maxAttempts = retry ? 4 : 1;
   let refreshedOn401 = false;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -452,6 +453,7 @@ export async function callGeminiModel(pluginConfigPath, modelId, payload, timeou
         method: "POST",
         headers,
         body: JSON.stringify(requestPayload),
+        followRedirects: retry,
         timeoutMs,
         signal,
       });
@@ -490,7 +492,8 @@ export async function callGeminiModel(pluginConfigPath, modelId, payload, timeou
     } catch (err) {
       if (err?.name === "AbortError") {
         if (signal?.aborted) throw new Error(`Gemini (${targetModel}) 请求已取消。`);
-        throw new Error(`Gemini (${targetModel}) 请求超时（>${Math.round(timeoutMs / 1000)}s），请重试。`);
+        const hint = retry ? "请重试。" : "服务器可能仍在处理，请先核对用量，避免重复付费。";
+        throw new Error(`Gemini (${targetModel}) 请求超时（>${Math.round(timeoutMs / 1000)}s）。${hint}`);
       }
       const msg = String(err?.message || "");
       const isTransientNet =

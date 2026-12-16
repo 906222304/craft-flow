@@ -5,7 +5,8 @@
  */
 
 import { renderFlowsView, bindFlowsEvents } from "./flows-panel";
-import { t, isEn } from "../i18n";
+import { t } from "../i18n";
+import { renderAudioView, bindAudioEvents } from "./audio-panel";
 import { flowAction } from "../google-flow";
 
 export interface PanelHost {
@@ -17,6 +18,7 @@ export interface PanelHost {
   hydrate: (payload: any) => void;
   scheduleSave: (includeSvg?: boolean) => void;
   setBusy: (title: string, sub: string) => void;
+  getBusySignal?: () => AbortSignal | undefined;
   clearBusy: () => void;
   toast: (msg: string, tone?: "info" | "accent" | "error") => void;
   render: () => void;
@@ -1747,188 +1749,6 @@ function bindVideoEvents(host: PanelHost) {
 }
 
 // ============================================================================
-// 9. AUDIO STUDIO (Lyria 3.5 BGM + Gemini 3.8 Flash TTS)
-// ============================================================================
-
-const VOICE_EN_LABELS: Record<string, string> = {
-  Kore: "Kore · Calm & Articulate",
-  Puck: "Puck · Bright & Natural",
-  Charon: "Charon · Deep & Resonant",
-  Aoede: "Aoede · Warm Narrator",
-  Fenrir: "Fenrir · Cinematic Trailer",
-  Zephyr: "Zephyr · Crisp & Airy",
-  Leda: "Leda · Soft & Relaxed",
-  Orus: "Orus · Sharp Broadcast",
-};
-
-function renderAudioView({ state, esc, icons }: PanelHost): string {
-  const tab = state.audioTab || "music";
-  const tracks = state.project?.audioTracks || [];
-  const voices = state.ttsVoices || [
-    { id: "Kore", label: t("Kore · 沉稳知性", "Kore · Calm & Articulate") },
-    { id: "Puck", label: t("Puck · 轻快自然", "Puck · Bright & Natural") },
-    { id: "Charon", label: t("Charon · 低沉磁性", "Charon · Deep & Resonant") },
-    { id: "Aoede", label: t("Aoede · 温暖叙事", "Aoede · Warm Narrator") },
-  ];
-
-  return `
-    <div class="cf-module-shell">
-      <div class="cf-module-main">
-        <div class="cf-card">
-          <div class="cf-card-head">
-            <div>
-              <h3 class="cf-card-title">${t("Audio Studio · Lyria 3.5 配乐 & Gemini 3.8 旁白", "Audio Studio · Lyria 3.5 BGM & Gemini 3.8 TTS")}</h3>
-              <p class="cf-card-sub">${t(
-                "使用你本机 Gemini API Key 直连 Lyria 3.5（MP3 配乐）与 Gemini 3.8 Flash TTS（WAV 旁白），一键挂入分镜时间线混音。",
-                "Generate MP3 scores with Lyria 3.5 and WAV voiceovers with Gemini 3.8 Flash TTS using your Gemini API Key, then attach directly to the timeline."
-              )}</p>
-            </div>
-            <div class="cf-seg">
-              <button class="cf-seg-btn ${tab === "music" ? "is-active" : ""}" id="btn-aud-music">${t("Lyria 3.5 配乐", "Lyria 3.5 BGM")}</button>
-              <button class="cf-seg-btn ${tab === "tts" ? "is-active" : ""}" id="btn-aud-tts">${t("Gemini 3.8 旁白", "Gemini 3.8 TTS")}</button>
-            </div>
-          </div>
-
-          ${
-            tab === "music"
-              ? `
-            <textarea id="inp-aud-prompt" class="cf-prompt-textarea" rows="2" placeholder="${t(
-              "描述配乐风格：例如「温暖极简电子环境音乐，轻柔模拟合成器铺底，舒缓鼓点，适合产品设计展示片」…",
-              "Describe the music style: e.g., warm minimalist ambient electronic, soft analog synth pads, gentle pulse for a product showcase…"
-            )}">${esc(state.audMusicPrompt || "")}</textarea>
-            <div class="cf-prompt-controls">
-              <div style="display:flex;gap:8px;align-items:center;">
-                <input id="inp-aud-mood" class="cf-input" style="width:150px;" value="${esc(state.audMood || "")}" placeholder="${t("情绪（如 Cinematic）", "Mood (e.g., Cinematic)")}" />
-                <input id="inp-aud-bpm" type="number" class="cf-input mono" style="width:92px;" value="${esc(state.audBpm || 96)}" placeholder="BPM" />
-              </div>
-              <button class="cf-btn cf-btn-primary" id="btn-aud-run">${icons.spark} ${t("生成 Lyria 3.5 配乐", "Generate Lyria 3.5 BGM")}</button>
-            </div>
-          `
-              : `
-            <textarea id="inp-aud-tts" class="cf-prompt-textarea" rows="3" placeholder="${t(
-              "输入旁白脚本文案（中英文皆可）：例如「欢迎来到 Craft Flow，在 Antigravity 侧边栏里直接拆图层、改文字、出成片。」…",
-              "Enter voiceover script (English or Chinese): e.g., Welcome to Craft Flow — extract layers, edit text, and render films right inside Antigravity…"
-            )}">${esc(state.audTtsText || "")}</textarea>
-            <div class="cf-prompt-controls">
-              <select id="sel-aud-voice" class="cf-select" style="height:30px;">
-                ${voices
-                  .map(
-                    (v: any) =>
-                      `<option value="${v.id}" ${(state.audVoice || "Kore") === v.id ? "selected" : ""}>${esc(isEn() ? v.enLabel || VOICE_EN_LABELS[v.id] || v.label || v.id : v.label)}</option>`
-                  )
-                  .join("")}
-              </select>
-              <button class="cf-btn cf-btn-primary" id="btn-aud-run">${icons.spark} ${t("生成 WAV 旁白", "Generate WAV Voiceover")}</button>
-            </div>
-          `
-          }
-        </div>
-
-        <div class="cf-card">
-          <div class="cf-insp-label"><span>${t(`本工程已生成音轨（${tracks.length} 条）`, `Project Audio Tracks (${tracks.length})`)}</span></div>
-          <div class="cf-media-list">
-            ${
-              tracks.length
-                ? [...tracks]
-                    .reverse()
-                    .map((tr: any) => {
-                      const u = state.imageCache.get(tr.path);
-                      return `<div class="cf-media-row">
-                        <div style="min-width:0;flex:1;">
-                          <div style="display:flex;align-items:center;gap:6px;">
-                            <span class="cf-role-pill">${esc(tr.kind)}</span>
-                            <strong style="font-size:12px;">${esc(tr.title)}</strong>
-                          </div>
-                          <div class="mono" style="font-size:10px;color:var(--cf-text-3);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(tr.path)}</div>
-                        </div>
-                        ${u ? `<audio controls src="${u}"></audio>` : `<button class="cf-chip" data-aud-load="${esc(tr.path)}">${t("试听", "Listen")}</button>`}
-                        <button class="cf-chip" data-aud-assign="${esc(tr.id)}" data-aud-kind="${esc(tr.kind)}">${t("挂入时间线", "Send to Timeline")}</button>
-                      </div>`;
-                    })
-                    .join("")
-                : `<div style="padding:18px;text-align:center;color:var(--cf-text-3);">${t("还没有生成音轨，试着生成一段 BGM 或旁白吧", "No audio tracks yet. Generate a BGM score or voiceover above.")}</div>`
-            }
-          </div>
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-function bindAudioEvents(host: PanelHost) {
-  const { state, callTool, ensureAsset, hydrate, scheduleSave, setBusy, clearBusy, toast, render } = host;
-
-  document.getElementById("btn-aud-music")?.addEventListener("click", () => {
-    state.audioTab = "music";
-    render();
-  });
-  document.getElementById("btn-aud-tts")?.addEventListener("click", () => {
-    state.audioTab = "tts";
-    render();
-  });
-  document.getElementById("inp-aud-prompt")?.addEventListener("input", (e) => {
-    state.audMusicPrompt = (e.target as HTMLTextAreaElement).value;
-  });
-  document.getElementById("inp-aud-mood")?.addEventListener("input", (e) => {
-    state.audMood = (e.target as HTMLInputElement).value;
-  });
-  document.getElementById("inp-aud-bpm")?.addEventListener("input", (e) => {
-    state.audBpm = Number((e.target as HTMLInputElement).value);
-  });
-  document.getElementById("inp-aud-tts")?.addEventListener("input", (e) => {
-    state.audTtsText = (e.target as HTMLTextAreaElement).value;
-  });
-  document.getElementById("sel-aud-voice")?.addEventListener("change", (e) => {
-    state.audVoice = (e.target as HTMLSelectElement).value;
-  });
-
-  document.querySelectorAll<HTMLElement>("[data-aud-load]").forEach((el) => {
-    el.addEventListener("click", async () => {
-      await ensureAsset(el.dataset.audLoad!);
-      render();
-    });
-  });
-
-  document.querySelectorAll<HTMLElement>("[data-aud-assign]").forEach((el) => {
-    el.addEventListener("click", () => {
-      const tr = state.project?.audioTracks?.find((x: any) => x.id === el.dataset.audAssign);
-      if (!tr || !state.project) return;
-      if (tr.kind === "music") state.project.timeline.bgmPath = tr.path;
-      else state.project.timeline.voicePath = tr.path;
-      scheduleSave(false);
-      toast(t(`已挂入 Scene Builder ${tr.kind === "music" ? "BGM" : "旁白"} 音轨`, `Assigned to Scene Builder ${tr.kind === "music" ? "BGM" : "Voice"} track`), "accent");
-    });
-  });
-
-  document.getElementById("btn-aud-run")?.addEventListener("click", async () => {
-    const isMusic = (state.audioTab || "music") === "music";
-    const prompt = isMusic ? state.audMusicPrompt : state.audTtsText;
-    if (!prompt?.trim()) return toast(isMusic ? t("请输入配乐风格描述", "Enter a music style prompt") : t("请输入旁白文稿", "Enter a voiceover script"), "error");
-    setBusy(
-      isMusic ? t("Lyria 3.5 正在创作 BGM 配乐", "Composing BGM with Lyria 3.5") : t("Gemini 3.8 Flash TTS 正在合成旁白", "Synthesizing Voiceover"),
-      isMusic ? t("约 25–40 秒，直出 MP3 音频", "Takes ~25–40s · outputs MP3") : t("约 5–10 秒，直出高清 WAV 语音", "Takes ~5–10s · outputs crisp WAV")
-    );
-    try {
-      const res = await callTool("generate_audio", {
-        projectId: state.project?.id,
-        kind: isMusic ? "music" : "tts",
-        prompt: prompt.trim(),
-        mood: state.audMood || undefined,
-        bpm: state.audBpm || undefined,
-        voiceName: state.audVoice || "Kore",
-      });
-      hydrate(res);
-      await ensureAsset(res.audio.path);
-      toast(isMusic ? t("BGM 配乐生成完成！", "BGM score generated!") : t("旁白语音生成完成！", "Voiceover generated!"), "accent");
-    } catch (err: any) {
-      toast(err?.message || t("音频生成失败", "Audio generation failed"), "error");
-    } finally {
-      clearBusy();
-    }
-  });
-}
-
-// ============================================================================
 // 10. SCENE BUILDER TIMELINE (Multi-Clip Stitch + Crossfade + Audio Mix MP4)
 // ============================================================================
 
@@ -1944,6 +1764,7 @@ function renderTimelineView({ state, esc, basename, icons }: PanelHost): string 
     renderedPath: null,
   };
   const finalUrl = tl.renderedPath ? state.imageCache.get(tl.renderedPath) : null;
+  const bgmUrl = tl.bgmPath && state.imageCache.get(tl.bgmPath);
 
   return `
     <div class="cf-module-shell">
@@ -2021,6 +1842,23 @@ function renderTimelineView({ state, esc, basename, icons }: PanelHost): string 
               <span class="mono" style="font-size:11px;color:var(--cf-text-2);">${Math.round((tl.bgmVolume ?? 0.28) * 100)}%</span>
               <input type="range" id="rng-tl-bgm" min="0" max="100" value="${Math.round((tl.bgmVolume ?? 0.28) * 100)}" style="width:90px;" />
             </div>
+            ${tl.bgmPath ? `
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:11px;color:var(--cf-text-2);">
+                <label>${t("配乐入点（秒）", "Music in-point (s)")}
+                  <input id="inp-tl-bgm-start" type="number" min="0" step="any" class="cf-input mono" style="width:76px;height:26px;" value="${esc(tl.bgmStartSec ?? 0)}" />
+                </label>
+                <label>${t("淡入淡出各（秒）", "Each fade (s)")}
+                  <input id="inp-tl-bgm-fade" type="number" min="0" step="any" class="cf-input mono" style="width:64px;height:26px;" value="${esc(tl.bgmFadeSec ?? 0)}" />
+                </label>
+                <span>${t("渲染时自动裁切或循环至片尾。填 0 关闭淡入淡出。", "Music trims or loops to fit. Set fade to 0 to disable.")}</span>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                ${bgmUrl ? `
+                  <audio id="tl-bgm-source" controls preload="metadata" style="height:32px;min-width:170px;flex:1;" aria-label="${t("试听原曲", "Preview source track")}" src="${esc(bgmUrl)}"></audio>
+                  <button class="cf-chip" id="btn-tl-bgm-mark">${t("设为入点", "Set in-point")}</button>
+                ` : `<button class="cf-chip" id="btn-tl-bgm-load">${t("试听原曲并选择入点", "Preview track and choose in-point")}</button>`}
+              </div>
+            ` : ""}
             <div class="cf-audio-track-bar">
               <span class="cf-role-pill">VOICE</span>
               <span class="mono" style="flex:1;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${tl.voicePath ? esc(basename(tl.voicePath)) : t("未挂载旁白（可在 Audio 生成）", "No voiceover attached (generate in Audio)")}</span>
@@ -2158,8 +1996,45 @@ function bindTimelineEvents(host: PanelHost) {
     scheduleSave(false);
   });
 
+  const player = document.getElementById("tl-bgm-source") as HTMLAudioElement | null;
+  const cue = document.getElementById("inp-tl-bgm-start") as HTMLInputElement | null;
+  const fade = document.getElementById("inp-tl-bgm-fade") as HTMLInputElement | null;
+  const trackSec = state.project?.audioTracks?.find((track: any) => track.path === tl?.bgmPath)?.durationSec;
+  const saveTiming = () => {
+    if (!tl?.bgmPath || !cue || !fade) return true;
+    const startSec = Number(cue.value);
+    const duration = Number.isFinite(player?.duration) ? player!.duration : trackSec;
+    const tooLate = duration > 0 && startSec >= duration;
+    cue.setCustomValidity(tooLate ? t(`入点须早于音轨结尾（${duration.toFixed(2)} 秒）。`, `Choose an in-point before ${duration.toFixed(2)} s.`) : "");
+    if (!cue.reportValidity() || !fade.reportValidity()) return false;
+    if (tl.bgmStartSec !== startSec || tl.bgmFadeSec !== Number(fade.value)) {
+      tl.bgmStartSec = startSec;
+      tl.bgmFadeSec = Number(fade.value);
+      scheduleSave(false);
+    }
+    return true;
+  };
+  document.getElementById("btn-tl-bgm-load")?.addEventListener("click", async () => {
+    const url = await ensureAsset(tl.bgmPath);
+    if (state.project?.timeline !== tl || state.activeModule !== "timeline") return;
+    if (url) render();
+    else toast(t("无法试听，请确认原配乐文件仍可读取。", "Could not load the source track."), "error");
+  });
+  const seekCue = () => {
+    if (player && tl?.bgmStartSec >= 0 && tl.bgmStartSec < player.duration) player.currentTime = tl.bgmStartSec;
+  };
+  if (player?.readyState) seekCue();
+  else player?.addEventListener("loadedmetadata", seekCue, { once: true });
+  cue?.addEventListener("change", () => { if (saveTiming()) seekCue(); });
+  fade?.addEventListener("change", saveTiming);
+  document.getElementById("btn-tl-bgm-mark")?.addEventListener("click", () => {
+    if (!cue || !player) return;
+    cue.value = String(Math.floor(player.currentTime * 1000) / 1000);
+    saveTiming();
+  });
+
   document.getElementById("btn-tl-render")?.addEventListener("click", async () => {
-    if (!state.project || !tl?.clips?.length) return;
+    if (!state.project || !tl?.clips?.length || !saveTiming()) return;
     setBusy(
       t("Scene Builder 正在拼接渲染最终成片", "Rendering Final MP4"),
       t("FFmpeg 裁剪拼接、淡入淡出转场并混音镜头原声 + BGM + 旁白", "Trimming, stitching crossfades, and mixing clip audio + BGM + voice via FFmpeg")
@@ -2170,6 +2045,8 @@ function bindTimelineEvents(host: PanelHost) {
         clips: tl.clips,
         bgmPath: tl.bgmPath || undefined,
         bgmVolume: tl.bgmVolume,
+        bgmStartSec: tl.bgmStartSec,
+        bgmFadeSec: tl.bgmFadeSec,
         voicePath: tl.voicePath || undefined,
         voiceVolume: tl.voiceVolume,
         preserveClipAudio: tl.preserveClipAudio !== false,

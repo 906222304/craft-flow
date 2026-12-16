@@ -66,9 +66,20 @@ Click **Refresh** in Craft Flow's `工作流 (Flows)` panel (or call `list_workf
     },
     {
       "id": "addMusic",
-      "label": "Add Lyria 3.5 BGM",
+      "label": "Add a scored 8-second clip (separate API charges)",
       "type": "boolean",
       "default": false
+    },
+    {
+      "id": "musicModel",
+      "label": "Music model (Gemini API pricing)",
+      "type": "select",
+      "required": true,
+      "default": "lyria-3.5",
+      "options": [
+        { "value": "lyria-3.5", "label": "Lyria 3.5 · $0.08 per request" },
+        { "value": "lyria-4", "label": "Lyria 4 · $0.10 per request" }
+      ]
     }
   ],
   "steps": [
@@ -81,6 +92,23 @@ Click **Refresh** in Craft Flow's `工作流 (Flows)` panel (or call `list_workf
       "id": "polish",
       "action": "nb3.polish",
       "args": { "prompt": "Harmonize lighting in '{{inputs.style}}' studio mood" }
+    },
+    {
+      "id": "score",
+      "action": "audio.music",
+      "when": "{{inputs.addMusic}}",
+      "args": { "model": "{{inputs.musicModel}}", "prompt": "Soft piano over a steady pulse", "bpm": 90 }
+    },
+    {
+      "id": "mix",
+      "action": "timeline.render",
+      "when": "{{inputs.addMusic}}",
+      "args": {
+        "clips": [{ "path": "{{steps.polish.path}}", "durationSec": 8 }],
+        "bgmPath": "{{steps.score.path}}",
+        "bgmStartSec": 2,
+        "bgmFadeSec": 0.5
+      }
     }
   ],
   "nextModule": "extract"
@@ -110,10 +138,23 @@ Template interpolation supports `{{inputs.<id>}}` and `{{steps.<stepId>.<field>}
 | `nb3.edit` | Single-layer `prompt_edit`, `upscale`, `cutout`, `outpaint` | `layerIndex`/`layerName`, `operation`, `prompt`, `targetSize`, `aspectRatio` |
 | `nb3.polish` | Headless composite + NB3 lighting harmonization | `prompt`, `imageSize` |
 | `compositor.parallax` | Render 30/60fps 2.5D parallax MP4 from current layers | `motion`, `durationSec`, `fps`, `intensity` |
-| `audio.music` | Generate Lyria 3.5 instrumental MP3 BGM | `prompt`, `mood`, `bpm`, `instrumental` |
+| `audio.music` | Generate a Lyria score and set it as the project's background music | `model`, `prompt`, `mood`, `bpm`, `instrumental` (default `true`) |
 | `audio.tts` | Generate Gemini 3.8 Flash TTS WAV voiceover | `text`, `voiceName`, `stylePrompt` |
 | `video.generate` | Generate video clip via `kinetic` or optional custom `veo` | `provider`, `prompt`, `startImagePath`, `endImagePath`, `aspectRatio`, `durationSeconds`, `motion` |
-| `timeline.render` | Stitch video/still clips + crossfade + mix BGM/voiceover | `clips`, `useProjectStickers`, `bgmPath`, `bgmVolume`, `voicePath`, `voiceVolume`, `transitionSec` |
+| `timeline.render` | Stitch video/still clips + crossfade + mix BGM/voiceover | `clips`, `useProjectStickers`, `bgmPath`, `bgmVolume`, `bgmStartSec`, `bgmFadeSec`, `voicePath`, `voiceVolume`, `transitionSec` |
+
+### Music billing and timing
+
+The **Lyria API** panel selects Lyria 4 initially. For compatibility, omitting `model` in `audio.music` or `generate_audio` keeps `lyria-3.5`. In version 1.1.0 of `sticker-to-reel`, `old-photo-revive` and `formfill-title-intro`, set `inputs.addMusic` to `true` and `inputs.musicModel` to `lyria-4` to use the newer model. Installed copies of Plaza packs keep their local manifests.
+
+Music generation uses separate API billing and leaves Flow Music credits untouched. The [Gemini API](https://aistudio.google.com/docs/music-generation) charges $0.08 for Lyria 3.5 and $0.10 for each Lyria 4 generation or edit. Other providers may have different rates. Before running a pack with Lyria 4, check that the active provider uses a paid Gemini API key. Earlier steps can incur charges before the score step runs.
+
+Flow Packs support text prompts for music. Use `generate_audio` with `kind="music"` and `model="lyria-4"` for an instrumental MP3/WAV reference (`referenceDataUrl`, 3–307 seconds, up to 6 MiB) **or** an edit (`editTrackId` of a track with `canEdit=true` in the same project, plus a change request in `prompt`). An edit creates a new take and leaves the current mix intact. Only `generate_audio` supports `useGeminiKey=true`, and only with the user's explicit approval to use their configured key at Google's official endpoint for that one Lyria 4 request. Workflow steps cannot switch providers.
+
+Lyria 4 generates about 45 seconds to 5 minutes of music. The example above uses seconds 2 through 10 of the recording for an 8-second clip. Set both timing fields in nonnegative seconds on a step with music. Rendering uses FFmpeg and FFprobe.
+
+- `bgmStartSec` selects a point **within the recording** before its end. Changing tracks resets it to zero unless you supply a new value.
+- `bgmFadeSec` sets the length of each fade, capped at half the scene duration. Zero disables fades.
 
 ---
 

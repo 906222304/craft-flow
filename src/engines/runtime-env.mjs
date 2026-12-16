@@ -185,6 +185,7 @@ export function getRuntimeHealth(forceRefresh = false) {
   const nodeMajor = Number(String(process.versions.node || "0").split(".")[0]) || 0;
 
   cachedHealth = {
+    musicSession: process.platform === "darwin",
     nodeVersion: process.versions.node,
     nodeSupported: nodeMajor >= 20,
     pythonPath: py.path,

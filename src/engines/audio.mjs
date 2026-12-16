@@ -3,12 +3,15 @@ import os from "node:os";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { callGeminiModel, extractParts } from "./gemini.mjs";
+import { callGeminiModel, extractParts, resolveGeminiConfig } from "./gemini.mjs";
+import { inspectMusic, readEditPart, referencePart } from "./music-file.mjs";
 import { getEnhancedPath, requireFfmpeg } from "./runtime-env.mjs";
 
 const execFileAsync = promisify(execFile);
 
-export const LYRIA_MODEL = "lyria-3.5";
+export const LYRIA_MODEL = "lyria-4";
+export const LEGACY_LYRIA_MODEL = "lyria-3.5";
+export const LYRIA_MODELS = [LYRIA_MODEL, LEGACY_LYRIA_MODEL];
 export const TTS_MODEL = "gemini-3.8-flash-tts";
 export const TRANSCRIBE_MODEL = "gemini-3.8-flash";
 
@@ -71,56 +74,63 @@ export function ensurePlayableWavBuffer(buffer, mimeType = "audio/wav") {
   };
 }
 
-/**
- * Generate background music via Gemini Lyria 3.5.
- * Live-verified wire format: responseModalities = ["AUDIO", "TEXT"], returns audio/mpeg.
- */
-export async function runLyriaMusic(
-  pluginConfigPath,
-  { prompt = "", mood = "", bpm = "", instrumental = true, signal = null }
-) {
-  if (!prompt?.trim()) throw new Error("请输入配乐风格描述。");
-  const fullPrompt = [
-    prompt.trim(),
-    mood?.trim() ? `Mood: ${mood.trim()}.` : "",
-    bpm ? `Tempo: around ${bpm} BPM.` : "",
-    instrumental ? "Instrumental only, no vocals." : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
+export function resolveLyriaConfig(pluginConfigPath, model, useGeminiKey = false) {
+  if (useGeminiKey && model !== LYRIA_MODEL) throw new Error("仅 Lyria 4 支持单次选择 Gemini API Key。");
+  const config = resolveGeminiConfig(pluginConfigPath, { useGeminiKey: useGeminiKey === true });
+  if (config.baseUrlInvalid) throw new Error(config.baseUrlWarning || "API 地址不可用。");
+  if (useGeminiKey && config.baseUrl !== "https://generativelanguage.googleapis.com")
+    throw new Error("仅在已配置 Google 官方接口时可单次使用 Gemini API Key。未发送请求。");
+  if (model === LYRIA_MODEL && (config.effectiveAuthMode !== "api_key" || !config.apiKey))
+    throw new Error("Lyria 4 需要已开通付费服务的 Gemini API Key。也可以通过 Flow Music 在官网创作后导入。");
+  return config;
+}
 
-  const json = await callGeminiModel(
-    pluginConfigPath,
-    LYRIA_MODEL,
-    {
-      contents: [{ parts: [{ text: fullPrompt }] }],
-      generationConfig: {
-        responseModalities: ["AUDIO", "TEXT"],
-      },
-    },
-    150_000,
-    { signal }
-  );
+// Keep legacy automation on its original price unless a model is explicitly selected.
+export async function runLyriaMusic(pluginConfigPath, {
+  model = LEGACY_LYRIA_MODEL, prompt = "", mood = "", bpm, instrumental = true,
+  referenceDataUrl, editTrack, projectDir, useGeminiKey = false, signal = null,
+}) {
+  if (!LYRIA_MODELS.includes(model)) throw new Error("不支持的配乐模型，请选择 Lyria 4 或 3.5。");
+  if (typeof prompt !== "string" || !prompt.trim()) throw new Error("请输入配乐描述或修改要求。");
+  if (model !== LYRIA_MODEL && (referenceDataUrl != null || editTrack))
+    throw new Error("参考音乐和继续修改需要选择 Lyria 4。");
+  if (editTrack && referenceDataUrl != null) throw new Error("继续修改和上传参考音乐不能同时使用。");
+  const config = resolveLyriaConfig(pluginConfigPath, model, useGeminiKey);
 
-  const extracted = extractParts(json);
-  const audio = extracted.audios[0];
+  const parts = [];
+  if (editTrack) parts.push(readEditPart(projectDir, editTrack, config.baseUrl));
+  else if (referenceDataUrl != null) parts.push(referencePart(referenceDataUrl));
+  // An edit instruction must not accidentally change vocals, mood or tempo.
+  const text = editTrack ? prompt.trim() : [
+    prompt.trim(), mood?.trim() ? `Mood: ${mood.trim()}.` : "",
+    bpm ? `Tempo: around ${bpm} BPM.` : "", instrumental ? "Instrumental only, no vocals." : "",
+  ].filter(Boolean).join(" ");
+  parts.push({ text });
+
+  const json = await callGeminiModel(pluginConfigPath, model, {
+    contents: [{ parts }], generationConfig: { responseModalities: ["AUDIO", "TEXT"] },
+  }, 360_000, { signal, retry: false, config });
+
+  // The edit signature belongs to the specific audio part, not the text/plan.
+  const audio = json.candidates[0]?.content?.parts?.find(p => {
+    const inline = p.inlineData ?? p.inline_data;
+    return !p.thought && inline?.data && (inline.mimeType ?? inline.mime_type)?.startsWith("audio/");
+  });
   if (!audio) {
-    const detail = extracted.finishReason && extracted.finishReason !== "STOP"
-      ? `（finishReason=${extracted.finishReason}${extracted.text ? `: ${extracted.text.slice(0, 120)}` : ""}）`
-      : extracted.text
-      ? `（模型返回：${extracted.text.slice(0, 120)}）`
-      : "";
-    throw new Error(`Lyria 3.5 未返回音频轨道${detail}，请换一种乐器或风格描述重试。`);
+    const reason = json.candidates[0]?.finishReason || "无音轨";
+    throw new Error(`${model} 未返回配乐（${reason}）。请先核对用量，未自动重试。`);
   }
-  const isMp3 = audio.mimeType.includes("mpeg") || audio.mimeType.includes("mp3");
-  const wrapped = isMp3 ? { buffer: audio.buffer, mimeType: audio.mimeType } : ensurePlayableWavBuffer(audio.buffer, audio.mimeType);
-  const ext = isMp3 ? ".mp3" : ".wav";
+  const inline = audio.inlineData ?? audio.inline_data;
+  const bytes = Buffer.from(inline.data, "base64");
+  const mime = inline.mimeType ?? inline.mime_type;
+  const buffer = model === LEGACY_LYRIA_MODEL && /l16|pcm|wav/i.test(mime)
+    ? ensurePlayableWavBuffer(bytes, mime).buffer : bytes;
+  const signature = audio.thoughtSignature ?? audio.thought_signature;
   return {
-    buffer: wrapped.buffer,
-    mimeType: wrapped.mimeType,
-    ext,
-    textNote: extracted.text,
-    usage: extracted.usage,
+    model, buffer, ...inspectMusic(buffer), endpoint: config.baseUrl,
+    signature: model === LYRIA_MODEL && typeof signature === "string" && signature.length <= 9_000_000
+      ? signature : null,
+    usage: json.usageMetadata || null,
   };
 }
 

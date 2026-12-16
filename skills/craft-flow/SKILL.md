@@ -4,7 +4,8 @@ description: >-
   Open Craft Flow in Antigravity to create images and videos with Google Flow
   credits. The user signs in through Chrome, then checks the price and
   confirms generation in the panel.
-  Also supports local layers, SVG editing, timeline clips and workflow packs.
+  Also supports local layers, SVG editing, timeline clips, workflow packs,
+  Flow Music imports and Lyria 4 API editing.
   Optional API tools for image extraction, audio and video use separate billing.
 ---
 
@@ -130,6 +131,57 @@ seconds and imports only a matching new MP4. Automatic retrieval of a newly
 generated original is opt-in before the quote. If retrieval fails, import the
 downloaded file manually without submitting another generation.
 
+## Music in Audio Studio
+
+Call `open_studio({ mode: "audio", projectId })` for the intended project.
+
+- **Flow Music** uses separate music credits without an API key. The Mac
+  connection in the 0.4.1 preview is experimental and still needs a full
+  live plugin test. Never call the app-only `studio_flow_music` from chat.
+  Guide the user to **Open Flow Music** in regular Chrome. Leave sign-in and
+  optional Google One access to them. With Mac Accessibility access for
+  Antigravity, keep the selected chat open in an unminimized window. Have
+  the user select Lyria 4 in Producer settings, choose
+  **Connect current music chat** and check their profile, model and balance.
+  **Prepare draft** only
+  fills the site composer. Leave **Send once · cost unknown** to the user.
+  Never guarantee the cost or song count. The balance can update later.
+  Keep the panel open. It tries to download one uniquely matched MP3 and
+  watches Downloads for that file for up to 60 seconds. It fills an empty
+  timeline music slot or keeps the new track in **Project tracks** without
+  replacing existing music. If missing, check the original chat and download
+  first. Reconnect in the same project and choose **Check track**. Never
+  resend automatically. **Stop tracking locally** clears the local record
+  without cancelling site generation. **Import audio** supports local MP3
+  or WAV files up to 64 MiB and is the only Flow Music route on other platforms.
+- **Lyria API** starts with Lyria 4. It uses separate API billing. Confirm the
+  user's choice of paid service and model before submitting. The Gemini API
+  charges $0.10 per Lyria 4 generation or edit and $0.08 per 3.5 generation.
+  Check provider pricing for Vertex or a custom gateway. If a submission times
+  out, check project tracks and usage before considering another paid request.
+
+For `generate_audio`, pass `kind="music"`, a `prompt` and the intended `projectId`.
+Specify `model="lyria-4"` for Lyria 4. Omitting the model keeps `lyria-3.5` for
+compatibility. New music defaults to instrumental. Use `instrumental=false` for
+a vocal prompt.
+
+Lyria 4 via `generate_audio` requires a paid Gemini API key. If Vertex is selected, only set
+`useGeminiKey=true` with the user's explicit approval to use the already
+configured key at Google's official endpoint for **this one** Lyria 4
+`generate_audio` request. The saved provider remains unchanged. Never ask the
+user to paste a key in chat or silently switch providers.
+
+For Lyria 4, start from a text prompt alone or add at most one of these inputs.
+
+- For a new track based on a reference, use `referenceDataUrl` with one
+  user-approved instrumental MP3 or WAV as a base64 data URL (3–307 seconds,
+  up to 6 MiB, ideally 3–30 seconds). Generating sends it to the configured API.
+- For an edit, choose a Lyria 4 track with `canEdit=true` in this project,
+  pass its ID as `editTrackId` and describe the change in `prompt`. The original
+  recording goes back to the same endpoint. The result is a new take. Keep the
+  original mix until the user chooses **Add to timeline** or requests a change.
+  Imported tracks cannot be edited with `editTrackId`.
+
 ## Tool Map Across All 12 Modules
 
 ### Core Editing & Consistency
@@ -162,7 +214,7 @@ downloaded file manually without submitting another generation.
   re-render the 3D room after moving/rotating furniture (`render`).
 
 ### Film & Audio Studio
-- `generate_audio`: `kind="music"` (Lyria 3.5 BGM MP3) or `kind="tts"` (Gemini
+- `generate_audio`: `kind="music"` (Lyria 4 or 3.5, see above) or `kind="tts"` (Gemini
   3.8 Flash TTS WAV across 8 voices).
 - `generate_video`: Default `omni` (**Gemini Omni 1.2 Flash** via Gemini
   Interactions API on standard `GEMINI_API_KEY` — supports `operation="generate"`
@@ -175,7 +227,12 @@ downloaded file manually without submitting another generation.
   and `auto`.
 - `build_scene_timeline`: Stitch video/image clips with per-clip `trimStart` /
   `trimEnd` trimming, native clip stereo audio preservation & crossfades + mix
-  BGM and TTS narration into a publication-ready MP4.
+  BGM and TTS narration into an MP4. Use `render=false` to save without rendering.
+  For short clips, select a section of the longer Lyria 4 recording (about
+  45 seconds to 5 minutes). `bgmStartSec` is the source position at frame one,
+  resetting to zero on track change unless supplied. `bgmFadeSec` sets each
+  fade-in and fade-out, capped at half the scene length. Both are nonnegative
+  seconds. Zero disables fades.
 - `caption_video`: Transcribe video/audio speech into timestamped SubRip `.srt`
   via `gemini-3.8-flash` (`action="transcribe"`), burn styled CJK+Latin
   captions (`pill` / `outline` / `editorial`) into any MP4 (`action="burn"`),
@@ -193,6 +250,14 @@ downloaded file manually without submitting another generation.
   otherwise packs default to `projectScope="new"` so running a pack never wipes
   an active project's layers (`naked-eye-3d` uses `projectScope="active"` when
   reusing current Extract layers).
+  In v1.1.0 of `sticker-to-reel`, `old-photo-revive` and `formfill-title-intro`,
+  `inputs.addMusic` enables scoring and `inputs.musicModel` defaults to
+  `lyria-3.5`. Sticker Reel enables music by default. Check installed inputs
+  before running, as existing Plaza copies can be older. For `lyria-4`, verify
+  Gemini API key mode **before** starting any paid steps. The `audio.music`
+  workflow action accepts text prompts and `model`, with no per-request key
+  override, reference or edit. `timeline.render` accepts the same BGM timing
+  controls as `build_scene_timeline`.
 - `create_flow_pack`: **"对话即造工具"** — scaffold a brand-new Level 1
   (`flow.json` chaining the 11 verified built-in primitives) or Level 2
   (`flow.json` + `run.py`/`run.mjs` with optional `preSteps`) workflow pack.

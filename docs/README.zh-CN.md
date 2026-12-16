@@ -1,20 +1,105 @@
-# Craft Flow
+<p align="center">
+  <img src="../assets/logo.svg" alt="Craft Flow" width="92" />
+</p>
 
-[English](../README.md) · **简体中文**　｜　[创作工具与画廊](CREATIVE_TOOLS.zh-CN.md) · [工作流开发](FLOW_PACK_AUTHORING.md)
+<h1 align="center">Craft Flow</h1>
+
+<p align="center">
+  <strong>在 Antigravity 侧栏用自己的 Google Flow 积分生图、生视频。原图进入图层，视频进入时间线。</strong><br />
+  <sub>Flow 积分流程无需 API Key 或 Chrome 扩展 &bull; 多 Gmail 隔离切换 &bull; 生图、生视频先查价再确认 &bull; 12 个创作模块 &bull; 8 套开源工作流 &bull; Mac 0.4.1 可预览 Lyria 4 &bull; MIT 开源</sub>
+</p>
+
+<p align="center">
+  <a href="../README.md">English</a> &middot; <b>简体中文</b>
+</p>
+
+<p align="center">
+  <a href="https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.6/Craft-Flow-0.3.6-Mac.zip"><strong>下载 Mac 正式版 0.3.6</strong></a> &middot;
+  <a href="https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.1-preview">Mac 0.4.1 音乐预览版</a> &middot;
+  <a href="https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.6/Craft-Flow-Mac.html">Mac 离线演示页</a> &middot;
+  <a href="CREATIVE_TOOLS.zh-CN.md">创作工具与画廊</a> &middot;
+  <a href="FLOW_QUICKSTART.md">Mac 安装说明</a> &middot;
+  <a href="WINDOWS_QUICKSTART.md">Windows x64 预览版</a> &middot;
+  <a href="#zseven-w-开源生态">ZSeven-W 生态</a>
+</p>
+
+<br />
+
+<p align="center">
+  <img src="hero-preview-zh.png" alt="海边的蓝色纸船和 Craft Flow 的 Google Flow 查价面板。账号与报价为示例。" width="100%" />
+</p>
+<p align="center"><sub>在常用 Chrome 里登录 Google，回到 Craft Flow 写提示词、核对积分报价并确认生成，原图自动进入图层、视频自动进入时间线。</sub></p>
+
+## 为什么做 Craft Flow
 
 **在 Antigravity 里用自己的 Google Flow 积分生图、生视频。** 在常用 Chrome 中登录 Google 后，回到 Craft Flow 写提示词、看报价、确认生成。取回的图片进入图层，视频进入时间线。这个流程无需 API Key，也无需另装 Chrome 扩展。
 
-**[下载 Mac 正式版 0.3.6](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.6/Craft-Flow-0.3.6-Mac.zip)** · [Mac 安装说明](FLOW_QUICKSTART.md) · [Windows x64 预览说明](WINDOWS_QUICKSTART.md) · [Mac 发布说明与校验值](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.3.6)
+| | |
+| --- | --- |
+| 🎟️ **使用自己的 Google Flow 积分** | 在常用 Chrome 登录，回到插件生成和取回作品。无需 API Key 或浏览器扩展，插件不读取密码或 Cookie。 |
+| 🧾 **先查价再确认，可恢复排队任务** | 点 **查看所需积分** 核对模型、比例和点数，再决定是否提交。提交后 30 分钟内可恢复检查，7 天内可尝试找回作品。找回时不会重新提交生成。 |
+| 👤 **多 Gmail 换号与草稿隔离** | 支持在面板里切换多个 Gmail 账号（本机仅以打码邮箱和摘要记住最近最多 10 个账号），换号自动隔离提示词草稿，避免串号误发。 |
+| 🧊 **4 层 RGBA 3D 拆层与可编辑 SVG** | 摆放图层、查看 3D 爆炸拆层、双击直改分层 SVG 矢量文字、裁剪时间线均可在本机完成。配置 Gemini API Key 或 Vertex AI 后还支持自动拆层和 8K 透明图层放大。 |
+| 🎵 **Lyria 4 / Flow Music 配乐与剪成片** | Mac 0.4.1 音乐预览版可试用免 Key 配乐与 MP3 自动取回。也可用单独计费的 Gemini API 生成 Lyria 4 配乐、修改指定片段。 |
+| 🧩 **开放工作流广场与 SHA-256 审计** | 内置 12 个创作模块与 8 套精选工作流（含破框裸眼 3D、原生透明贴纸等），导入外部脚本工作流时可审查源码，插件用 SHA-256 校验目录内容是否发生变化。 |
 
-![海边的蓝色纸船和 Craft Flow 的 Google Flow 查价面板。账号与报价为示例。](hero-preview-zh.png)
+## 实机画廊
+
+<table>
+  <tr>
+    <th width="50%">先查积分报价，再决定是否生成</th>
+    <th width="50%">多 Gmail 账号切换与草稿隔离</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="./screenshots/zh-flow-price.png" alt="Craft Flow Google Flow 查价面板（示例账号与报价）" width="82%" />
+      <p><sub>核对当前邮箱、项目、模型与积分报价后再点确认生成（截图使用示例账号与报价）。</sub></p>
+    </td>
+    <td align="center">
+      <img src="./screenshots/zh-flow-accounts.png" alt="Craft Flow 多 Gmail 账号切换面板（示例账号）" width="96%" />
+      <p><sub>支持跨 Chrome 窗口切换不同 Gmail 账号与项目，换号自动隔离草稿（截图使用示例账号）。</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <th>4 层 RGBA 画布与 3D 爆炸视图</th>
+    <th>分层可编辑 SVG 实时改字</th>
+  </tr>
+  <tr>
+    <td>
+      <img src="./screenshots/zh-extract-3d.png" alt="Craft Flow 4 层 RGBA 拆层与 3D 爆炸视图实机截图" width="100%" />
+      <p><sub>单图拆出像素对齐的透明图层与补全背景，支持 3D 立体旋转检查、逐层放大至 8K与局部精修。</sub></p>
+    </td>
+    <td>
+      <img src="./screenshots/zh-svg-editor.png" alt="Craft Flow 分层可编辑 SVG 实时修改文字界面" width="100%" />
+      <p><sub>双击画布矢量文字实时改字、调排版与滤镜，内嵌照片层还可继续局部 AI 重绘。</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <th>破框裸眼 3D 动态实测（内置工作流）</th>
+    <th>8 套工作流广场与 SHA-256 源码审计</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="./screenshots/naked-eye-3d-demo.webp" alt="Craft Flow 破框裸眼 3D 工作流 30fps 动态视差实测输出" width="68%" />
+      <p><sub>内置 <code>naked-eye-3d</code> 工作流实测：前景 RGBA 主体冲破画框四边并投射真实阴影，同步输出 30fps 视差 MP4。</sub></p>
+    </td>
+    <td>
+      <img src="./screenshots/zh-plaza.png" alt="Craft Flow 开放工作流广场 8 套工作流实机截图" width="100%" />
+      <p><sub>浏览 8 套精选工作流、导入自定义流水线，安装执行前可通过 <a href="./screenshots/source-audit-modal.png">SHA-256 源码核验弹窗</a> 审阅完整源码。</sub></p>
+    </td>
+  </tr>
+</table>
 
 ## 选择适合你的安装包
+
+**[下载 Mac 正式版 0.3.6](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.6/Craft-Flow-0.3.6-Mac.zip)** · [Mac 安装说明](FLOW_QUICKSTART.md) · [Windows x64 预览说明](WINDOWS_QUICKSTART.md) · [Mac 发布说明与校验值](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.3.6)
 
 需要 [Antigravity App 2.34.0 或更新版](https://antigravity.google/docs/mcp-apps/)、普通版 Google Chrome 和[可使用 Google Flow 的账号](https://support.google.com/flow/answer/16353333?hl=zh-Hans)。Google 要求年满 18 岁、通过年龄验证且所在地区受支持。部分功能需要订阅。单独使用 IDE 或命令行看不到创作面板。
 
 | 平台 | 选择安装包 | 使用前请留意 |
 | --- | --- | --- |
 | Mac | [下载 0.3.6 正式版 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.6/Craft-Flow-0.3.6-Mac.zip) · [安装与卸载](FLOW_QUICKSTART.md) | 连接 Chrome 需要为 Antigravity 开启辅助功能权限。可使用 App 自带的 Node.js。建议将 Chrome 和 Flow 界面设为简体中文或英文。 |
+| Mac 音乐预览 | [下载 0.4.1 预览版 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.4.1-preview/Craft-Flow-0.4.1-Mac-preview.zip) · [预览说明](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.1-preview) | 试用 Flow Music 或 Lyria 4 API。免 Key 音乐使用独立积分，自动取回仍待插件内全流程实测。正式版和预览版请二选一。 |
 | Windows x64 | [下载 0.3.5 预览版 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.5/Craft-Flow-0.3.5-Windows-x64-preview.zip) · [安装](WINDOWS_QUICKSTART.md) · [测试清单](WINDOWS_VERIFY.md) | 仅供测试。两个原生组件尚未签名，真实登录、扣点与自动取回待 Windows 真机验证。系统拦截时请停止，保留安全设置。 |
 
 1. 解压对应平台的 ZIP，找到含有 `plugin.json` 的整个 `craft-flow` 文件夹。升级前先取回待处理作品，把旧版文件夹移出插件目录备份。保留原有的插件数据目录。
@@ -40,16 +125,39 @@
 | 使用方式 | 费用和要求 |
 | --- | --- |
 | Google Flow 面板里的生图、生视频 | 使用当前 Flow 账号的积分，确认前显示报价。 |
-| 自动拆层、生成 SVG、Omni API、配乐等 | 可在 **设置** 选择 Gemini API Key 或 Vertex AI，按对应服务单独计费。聊天工具 `generate_video` 不使用会员积分。 |
+| 自动拆层、生成 SVG、Omni API、Lyria 3.5 配乐等 | 可在 **设置** 选择 Gemini API Key 或 Vertex AI，按对应服务单独计费。聊天工具 `generate_video` 不使用会员积分。 |
 | 摆放图层、修改 SVG 文字、剪辑已有素材 | 在本机处理。渲染和导出可能需要 FFmpeg 或 Python。 |
 
-完整的 [12 个创作模块、8 套工作流与示例](CREATIVE_TOOLS.zh-CN.md) 包含依赖和费用说明。使用已有素材做本地运镜时，请为 Kinetic 提供首帧或可用图层，否则提示词可能触发图片 API。
+**Lyria 4 · Mac 0.4.1 音乐预览版**　在 Mac 的 **配音乐 → 音轨工坊 → Flow Music** 连接 Chrome 中已登录的 [Flow Music 对话](https://www.flowmusic.app/)，核对草稿后确认发送一次。音乐积分独立结算，单次扣点未知，余额可能延迟更新。插件会尝试取回唯一匹配的 MP3，时间线未配乐时自动加入。这项实验功能仍待插件内全流程实测。也可手动导入 MP3 或 WAV。详见[配乐指南](CREATIVE_TOOLS.zh-CN.md#lyria-4)。正式版 0.3.6 仍使用 Lyria 3.5。
+
+完整的 [12 个创作模块、8 套工作流与示例](CREATIVE_TOOLS.zh-CN.md) 与 [工作流开发指南](FLOW_PACK_AUTHORING.md) 包含依赖和费用说明。使用已有素材做本地运镜时，请为 Kinetic 提供首帧或可用图层，否则提示词可能触发图片 API。
 
 ## 权限与隐私
 
 - Craft Flow 通过 Chrome 中可见的 Flow 网页控件工作。Mac 辅助功能可让 Antigravity 控制其他应用。Windows 预览版使用系统界面自动化。也可在官网下载原件后拖入插件。
 - 登录和验证由你在 Google 页面完成。插件核对网页显示的邮箱和积分，不读取密码或 Cookie。提交时提示词发送至 Google Flow。取回时最多用 60 秒匹配「下载」中的新文件名。
 - 本机为最近最多 10 个账号记住打码邮箱、比对摘要和上次项目路径。可在面板中忘记项目。设置中保存的可选 API Key 会写入本机配置文件。请勿分享配置文件，仅运行你信任的外部脚本。
+
+## ZSeven-W 开源生态
+
+Craft Flow 是 **[ZSeven-W](https://github.com/ZSeven-W)** AI 原生设计、创作工坊与 Agent 基础设施开源生态的一部分：
+
+### 设计、创作工坊与 Agent Skills
+- **[OpenPencil](https://github.com/ZSeven-W/openpencil)** — 开源 AI 原生矢量设计工具，支持多 Agent 并发协作画布（Design-as-Code `.op`），配套 **[DSH OpenPencil](https://github.com/ZSeven-W/dsh-openpencil)** 与 **[Codex OpenPencil](https://github.com/ZSeven-W/codex-openpencil)** 侧栏插件
+- **[DSH Game Studio](https://github.com/ZSeven-W/dsh-game-studio)** — 一句话做 2D / 3D 小游戏，侧栏边聊边玩、替换 AI 美术素材，一键发布 Web、GitHub Pages 或 `< 4 MB` 微信小游戏
+- **[Craft Skills](https://github.com/ZSeven-W/craft-skills)** — 面向 AI Agent 的研究实证与评测驱动技能集（日记漫画、原生透明生图、单路径微缩场景、Qwen 生图改写等）
+- **[OpenLark](https://github.com/ZSeven-W/openlark)** — 开源 AI 原生协同套件（文档、表格、多维表格、幻灯片、白板与 Rust MCP）
+
+### Agent 插件、真机驱动、QA 与记忆
+- **[DSH Crew](https://github.com/ZSeven-W/dsh-crew)** — 从 Claude Code、Codex、Antigravity 与 Grok 调度 DSH Agent 协作
+- **[DSH iOS](https://github.com/ZSeven-W/dsh-ios)** &amp; **[DSH Android](https://github.com/ZSeven-W/dsh-android)** — 在对话侧栏里实时操控 iOS 模拟器 / USB iPhone 与 Android 真机 / 模拟器
+- **[DSH QA](https://github.com/ZSeven-W/dsh-qa)**、**[DSH Browser](https://github.com/ZSeven-W/dsh-browser)** &amp; **[DSH Computer](https://github.com/ZSeven-W/dsh-computer)** — 留痕探索式自动化 QA、浏览器驱动与 macOS 桌面自动化插件
+- **[DSH Noema](https://github.com/ZSeven-W/dsh-noema)** / **[Noema](https://github.com/ZSeven-W/noema)** — 本地优先、可审计的 Coding Agent 长期记忆系统
+- **[DSH Harbor](https://github.com/ZSeven-W/dsh-harbor)** — 已装插件只读能力台账与跨配置版本漂移检查器
+- **[Rish App](https://github.com/ZSeven-W/rish-app)** — 运行在 iOS 与 Android 上的本地优先口袋 Agent，带真实工作区与操作审批
+- **[Jian](https://github.com/ZSeven-W/jian)** · **[Zode](https://github.com/ZSeven-W/zode)** · **[agent-rs](https://github.com/ZSeven-W/agent-rs)** — Rust 原生跨端 `.op` UI 框架、终端 AI 编程 CLI 与纯 Rust 异步 Agent 运行时
+
+## 许可与反馈
 
 [安装与开发说明](INSTALL_AGENT.md) · [反馈问题](https://github.com/ZSeven-W/craft-flow/issues) · [MIT 许可](../LICENSE)
 

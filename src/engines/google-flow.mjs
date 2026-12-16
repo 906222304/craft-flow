@@ -19,8 +19,20 @@ export async function openGoogleFlow(open = openBrowser) {
 }
 
 // The host caps stdio frames at 10 MiB. Accept only bounded, ordered fragments
-// of the MP4 the user selected, and never accept a caller-supplied disk path.
+// of the file the user selected, and never accept a caller-supplied disk path.
+// Music and video have separate transfer IDs, limits and final validators.
 export function createFlowVideoImport() {
+  return createFlowTransfer({ music: false });
+}
+
+export function createFlowMusicImport() {
+  return createFlowTransfer({ music: true });
+}
+
+function createFlowTransfer({ music }) {
+  const maxBytes = (music ? 64 : 128) * 1024 * 1024;
+  const action = music ? "import" : "upload";
+  const kind = music ? "配乐" : "视频";
   const pending = new Map();
   function discard(id) {
     const item = pending.get(id);
@@ -35,29 +47,29 @@ export function createFlowVideoImport() {
       try { discard(id); } catch {}
     }
   });
-  return async function importVideo(args, signal, commit) {
+  return async function importMedia(args, signal, commit) {
     let { transferId, offset, total, chunk, projectId } = args;
     if (args.action === "cancel") {
       discard(transferId);
       return { cancelled: true };
     }
-    if (args.action !== "upload" || !Number.isSafeInteger(total) || total < 1 || total > 128 * 1024 * 1024 ||
+    if (args.action !== action || !Number.isSafeInteger(total) || total < 1 || total > maxBytes ||
         !Number.isSafeInteger(offset) || offset < 0 || typeof chunk !== "string" || !chunk ||
         chunk.length > 4 * 1024 * 1024 || !/^[A-Za-z0-9+/]+={0,2}$/.test(chunk)) {
-      throw new Error("无效的视频数据，MP4 最大支持 128 MB。");
+      throw new Error(music ? "无效的配乐数据，MP3 或 WAV 最大支持 64 MiB。" : "无效的视频数据，MP4 最大支持 128 MB。");
     }
     const bytes = Buffer.from(chunk, "base64");
-    if (!bytes.length || offset + bytes.length > total) throw new Error("视频数据不完整，请重新导入。");
+    if (!bytes.length || offset + bytes.length > total) throw new Error(kind + "数据不完整，请重新导入。");
     if (offset === 0 && !transferId) {
-      if (pending.size >= 3) throw new Error("请等待其他视频导入完成。");
-      if (bytes.toString("ascii", 4, 8) !== "ftyp") throw new Error("请选择从 Google Flow 下载的 MP4 文件。");
+      if (pending.size >= 3) throw new Error(`请等待其他${kind}导入完成。`);
+      if (!music && bytes.toString("ascii", 4, 8) !== "ftyp") throw new Error("请选择从 Google Flow 下载的 MP4 文件。");
       transferId = crypto.randomUUID();
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cf-flow-"));
-      pending.set(transferId, { file: path.join(dir, "clip.mp4"), offset, total, projectId });
+      pending.set(transferId, { file: path.join(dir, music ? "audio.bin" : "clip.mp4"), offset, total, projectId, name: args.name });
     }
     const item = pending.get(transferId);
     if (!item || item.processing || item.offset !== offset || total !== item.total || projectId !== item.projectId) {
-      throw new Error("视频导入进度已变化，请重新选择文件。");
+      throw new Error(kind + "导入进度已变化，请重新选择文件。");
     }
     try {
       signal?.throwIfAborted();
@@ -70,6 +82,7 @@ export function createFlowVideoImport() {
         return { transferId, offset: item.offset };
       }
       item.processing = true;
+      if (music) return await commit(fs.readFileSync(item.file), item.name);
       return await commitFlowMp4(item.file, signal, commit, transferId);
     } catch (error) {
       discard(transferId);

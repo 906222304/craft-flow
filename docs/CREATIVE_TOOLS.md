@@ -7,10 +7,40 @@
 | What you want | Where to start | How usage is counted |
 | --- | --- | --- |
 | Make an image or video with your Google Flow credits | **Craft Flow → Google Flow**. Verify the account and project, then choose **Check credits**. | The panel shows a quote before you confirm. Google Flow sets the cost. No API key or Chrome extension is needed for this route. |
+| Make music with [Flow Music](#lyria-4) credits in the Mac 0.4.1 music preview | **Audio → Audio Studio → Flow Music**. Try the Mac connection or import a downloaded track. | Music credits are separate. The site may update the balance after a delay. |
 | Generate layers, SVGs, music, narration or a video via an API | **Settings** → Gemini API key or Vertex AI. Check the provider, project and billing before running a tool. | Your provider may charge for each request. A single workflow can make several requests. Switching Gmail accounts in the Flow panel leaves these settings unchanged. |
 | Arrange layers, change SVG text or cut existing media | Open existing files in the editor or timeline. | These edits run locally. Rendering and export may need the software listed below. |
 
 **Video has two entry points.** The panel starts on Google Flow. The chat tool `generate_video` defaults to Omni API and cannot spend Flow credits. Its `auto` option can contact a provider. To animate an existing image locally, select **Kinetic Local**, supply a valid start frame and use **Generate**. With no start frame, Kinetic can animate at least two visible project layers. If neither source is available and you supply a prompt, it calls the image API to create the first frame. **Extend** and **Edit** use Omni API.
+
+<a id="lyria-4"></a>
+
+## Score a clip with Lyria 4 · Mac 0.4.1 music preview
+
+**This section applies to the Mac 0.4.1 music preview. The stable 0.3.6 release uses Lyria 3.5.** Select **Audio** in the sidebar and choose a source in **Audio Studio**.
+
+### Flow Music without an API key
+
+The Mac connection is experimental and still needs end-to-end verification in the plugin. **Music credits are separate from image and video credits.** A balance can update late. The site may omit the price and number of songs before you send.
+
+1. In **Flow Music**, choose **Open Flow Music**. Sign in through regular Chrome and decide whether to grant access to [eligible Google One benefits](https://support.google.com/flow/answer/17083870?hl=en). Select **Lyria 4** in Producer settings. Keep the chat tab selected and the window unminimized.
+2. With Mac Accessibility access enabled for Antigravity, choose **Connect current music chat**. Check the profile, model and music credit balance. Enter a prompt such as “Felt piano and acoustic guitar, gently swaying in 6/8, no vocals.”
+3. Choose **Prepare draft** to fill the website composer. Review it and choose **Send once · cost unknown** only if you accept the unknown charge. Keep the panel open while it checks for your track.
+4. Craft Flow attempts to download only a single matching MP3. It watches Downloads for that file for up to 60 seconds. It fills an empty music slot automatically. If the timeline already has music, it saves the new track in **Project tracks** and keeps the current mix.
+
+**Missing track?** Check the chat and Downloads first. In the original project, reconnect to the same account and chat and choose **Check track**. This stops automatic checks and never sends another request. **Stop tracking locally** removes the pending record without cancelling creation on the site. If you already have the file, use **Import audio** for an MP3 or WAV up to 64 MiB. Imports stay on this device.
+
+### Lyria API with separate billing
+
+**Lyria API** uses a paid Gemini API key you select. Choose **Lyria 4** and describe the music, for example “Quiet piano with strings joining in the last eight bars.” Choose **Instrumental** for music without vocals. To guide the sound, add an **Instrumental reference** with no voices or speech. Use MP3 or WAV up to 6 MiB, ideally 3–30 seconds. Craft Flow sends the reference to your configured API only when you generate. The [Gemini API](https://aistudio.google.com/docs/music-generation) charges $0.10 per Lyria 4 generation or edit, separately from membership credits.
+
+**Revise one section.** On a Lyria 4 track with **Edit · API**, try “Change only the drums from 20 to 30 seconds to light percussion. Keep the melody.” Generate a new version to keep the original. Imported files lack the edit history for this feature.
+
+### Using a track in Scenes
+
+**Start on a specific beat.** Preview the track under **Project tracks** and choose **Add to timeline**. If it already says **On timeline**, go straight to **Scenes**. Play the source track and choose **Set in-point** at the desired beat, or enter **Music in-point (s)**. Set **Each fade (s)** to 1 for a one-second fade at each end, or 0 to disable fades. Rendering trims or loops the music to fit the picture.
+
+Music generation in chat uses the separately billed API. Use `generate_audio` with `kind="music"` and `model="lyria-4"`. Omitting the model keeps Lyria 3.5. In the three packs that offer music, enable the soundtrack and select Lyria 4 explicitly to use it.
 
 ## Three ways to try it
 
@@ -61,7 +91,7 @@ Chat and the side pane share a local project. Use `get_studio_state` to inspect 
 | Form Fill | Render letters in glass, clay or another material via API. | `create_form_fill` |
 | Blueprint | Analyze and redraw a room via API. Reposition furniture on the local floor plan. | `blueprint_studio` |
 | Video Studio | Use Google Flow in the panel. Chat offers Omni, configured Veo or Kinetic with the conditions above. | `generate_video` |
-| Audio Studio | Request Lyria music or Gemini narration via API. | `generate_audio` |
+| Audio Studio | Try Flow Music in the preview panel or request Lyria music or Gemini narration via API. | `generate_audio` (API only) |
 | Scene Builder | Trim clips, mix voice and music, burn existing subtitles and export locally. Automatic speech transcription uses the API. | `build_scene_timeline`, `caption_video`, `export_project` |
 
 The **Flows** tab adds `list_workflows`, `run_flow_pack`, `create_flow_pack` and `manage_flow_packs`. The separate `flow_browser_task` tool handles explicit requests from the experimental built-in browser mode. The ordinary Chrome connection works without a chat task.

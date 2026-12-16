@@ -6,8 +6,9 @@
   "badge": "REV",
   "category": "film",
   "author": "Craft Flow Official",
-  "version": "1.0.0",
-  "description": "将老照片或纪念照智能拆分为前背景透明层并做 2K 画质增强，再渲染出带呼吸感纵深的 2.5D 立体复活短片（可选搭配 Lyria 3.5 怀旧配乐）。",
+  "version": "1.1.0",
+  "description": "将照片拆为 2K 图层，制作有纵深感的 2.5D 短片。可选 Lyria 4 或 3.5 生成怀旧配乐。",
+  "enDescription": "Turn a photo into a layered 2K parallax clip with an optional nostalgic score by Lyria 4 or 3.5.",
   "runtime": "declarative",
   "inputs": [
     {
@@ -39,9 +40,22 @@
     },
     {
       "id": "addMusic",
-      "label": "同步生成一段 Lyria 3.5 怀旧钢琴弦乐并自动混音",
+      "label": "加入怀旧钢琴与弦乐",
+      "enLabel": "Add nostalgic piano and strings",
       "type": "boolean",
       "default": false
+    },
+    {
+      "id": "musicModel",
+      "label": "配乐模型（API 单独计费，不扣会员积分）",
+      "enLabel": "Music model (API billing, no membership credits)",
+      "type": "select",
+      "required": true,
+      "default": "lyria-3.5",
+      "options": [
+        { "value": "lyria-3.5", "label": "Lyria 3.5 · $0.08/次", "enLabel": "Lyria 3.5 · $0.08 per request" },
+        { "value": "lyria-4", "label": "Lyria 4 · $0.10/次 · 付费 Gemini API", "enLabel": "Lyria 4 · $0.10 per request · Paid Gemini API" }
+      ]
     }
   ],
   "steps": [
@@ -71,6 +85,7 @@
       "action": "audio.music",
       "when": "{{inputs.addMusic}}",
       "args": {
+        "model": "{{inputs.musicModel}}",
         "prompt": "Warm nostalgic solo piano with delicate vinyl warmth and gentle strings, cinematic memory score, slow 76 BPM",
         "mood": "warm nostalgic",
         "bpm": 76

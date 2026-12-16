@@ -1,5 +1,6 @@
 import { App, applyDocumentTheme, applyHostStyleVariables } from "@modelcontextprotocol/ext-apps";
 import { flowStudioPanel } from "./flow-studio";
+import { assembleAudioPreview, MAX_AUDIO_PREVIEW_BYTES } from "../audio-preview.mjs";
 import { accountControls, googleIcon } from "./google-account";
 import { bindGoogleFlow, flowAction, flowHeader, importFlowFile } from "./google-flow";
 import {
@@ -206,7 +207,7 @@ interface MockBridge {
 // ============================================================================
 
 const mockBridge: MockBridge | null = (window as any).__CRAFT_FLOW_MOCK__ || null;
-const mcpApp = mockBridge ? null : new App({ name: "Craft Flow", version: "0.3.6" }, {});
+const mcpApp = mockBridge ? null : new App({ name: "Craft Flow", version: "0.4.1" }, {});
 
 const state = {
   ready: false,
@@ -472,8 +473,10 @@ async function callTool<T = any>(
   opts?: { timeoutMs?: number; signal?: AbortSignal }
 ): Promise<T> {
   // Flush any pending unsaved UI edits BEFORE invoking mutating server tools so server sees latest transforms!
-  const flowImport = name === "studio_google_flow" && (args.action === "macImport" || args.action === "macCollect");
-  const flowLaunch = name === "studio_google_flow" && !flowImport && (String(args.action).startsWith("mac") ||
+  const flowImport = (name === "studio_google_flow" && (args.action === "macImport" || args.action === "macCollect")) ||
+    (name === "studio_flow_music" && args.projectId != null);
+  const flowLaunch = (name === "studio_flow_music" && ["open", "cancel", "inspect", "forget"].includes(String(args.action))) ||
+    name === "studio_google_flow" && !flowImport && (String(args.action).startsWith("mac") ||
     ["open", "cancel", "status", "disconnect", "quote", "browserStatus", "browserStop"].includes(String(args.action)));
   if (!flowLaunch && !NON_FLUSH_TOOLS.has(name) && state.project && (editSeq > savedSeq || saveTimer || state.conflictServerProject)) {
     const flushed = await flushPendingSave();
@@ -580,6 +583,20 @@ function sha256FallbackHex(bytes: Uint8Array): string {
   return [h0, h1, h2, h3, h4, h5, h6, h7].map((v) => v.toString(16).padStart(8, "0")).join("");
 }
 
+async function computeBytesSha256(bytes: Uint8Array): Promise<string> {
+  if (typeof globalThis.crypto?.subtle?.digest === "function") {
+    try {
+      const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+      return Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+    } catch {
+      // Fall through to deterministic pure-JS SHA-256 (e.g. opaque/non-secure iframe context)
+    }
+  }
+  return sha256FallbackHex(bytes);
+}
+
 async function computeDataUrlSha256(dataUrl: string): Promise<string | null> {
   const m = String(dataUrl || "").match(/^data:[^;]+;base64,([A-Za-z0-9+/=\s]+)$/i);
   if (!m) return null;
@@ -588,23 +605,36 @@ async function computeDataUrlSha256(dataUrl: string): Promise<string | null> {
     const bin = atob(b64);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    if (typeof globalThis.crypto?.subtle?.digest === "function") {
-      try {
-        const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
-        return Array.from(new Uint8Array(digest))
-          .map((b) => b.toString(16).padStart(2, "0"))
-          .join("");
-      } catch {
-        // Fall through to deterministic pure-JS SHA-256 (e.g. opaque/non-secure iframe context)
-      }
-    }
-    return sha256FallbackHex(bytes);
+    return await computeBytesSha256(bytes);
   } catch {
     return null;
   }
 }
 
 let assetCacheGen = 0;
+
+// Large previews are blob URLs, not persistent project data. Keep at most two
+// for side-by-side listening and release them on refresh or project change.
+const audioPreviewUrls = new Map<string, string>();
+
+function releaseAudioPreview(key: string) {
+  const url = audioPreviewUrls.get(key);
+  if (!url) return;
+  URL.revokeObjectURL(url);
+  audioPreviewUrls.delete(key);
+  if (state.imageCache.get(key) === url) state.imageCache.delete(key);
+}
+
+function cacheAudioPreview(key: string, preview: Blob): string {
+  const url = URL.createObjectURL(preview);
+  releaseAudioPreview(key);
+  if (audioPreviewUrls.size >= 2) releaseAudioPreview(audioPreviewUrls.keys().next().value!);
+  audioPreviewUrls.set(key, url);
+  state.failedAssets.delete(key);
+  state.assetErrors.delete(key);
+  state.imageCache.set(key, url);
+  return url;
+}
 
 async function ensureImageLoaded(
   filePath: string | null | undefined,
@@ -631,13 +661,24 @@ async function ensureImageLoaded(
   if (existingPromise) return existingPromise;
 
   state.loadingAssets.add(cacheKey);
+  const projectId = state.project?.id;
+  const audio = /\.(mp3|wav)$/i.test(filePath);
+  const current = () => reqGen === assetCacheGen && (!audio || projectId === state.project?.id);
   const p = (async (): Promise<string | null> => {
     try {
       const payload: Record<string, any> = { path: filePath };
       if (cleanSha) payload.expectedSha = cleanSha;
-      const res = await callTool<{ dataUrl?: string; svgText?: string; sha256?: string }>("studio_load_asset", payload);
+      if (audio) payload.audioChunk = 0;
+      const res = await callTool<{ dataUrl?: string; svgText?: string; sha256?: string; audioChunk?: number }>("studio_load_asset", payload);
       // Discard stale pre-refresh response so deleted/replaced media can NEVER repopulate after forceRefresh!
-      if (reqGen !== assetCacheGen) return null;
+      if (!current()) return null;
+      if (audio && res?.audioChunk === 0) {
+        const preview = await assembleAudioPreview(res, (audioChunk: number) => {
+          if (!current()) throw new Error("Audio preview cancelled");
+          return callTool("studio_load_asset", { path: filePath, audioChunk });
+        }, computeBytesSha256, cleanSha);
+        return current() ? cacheAudioPreview(cacheKey, preview) : null;
+      }
       if (res?.dataUrl) {
         if (cleanSha) {
           const actualSha = await computeDataUrlSha256(res.dataUrl);
@@ -664,7 +705,7 @@ async function ensureImageLoaded(
       state.failedAssets.add(cacheKey);
       state.assetErrors.set(cacheKey, t("媒体资源返回内容为空。", "Empty media asset payload."));
     } catch (loadErr: any) {
-      if (reqGen !== assetCacheGen) return null;
+      if (!current()) return null;
       state.failedAssets.add(cacheKey);
       state.assetErrors.set(cacheKey, String(loadErr?.message || t("无法载入该媒体文件", "Unable to load media file")));
     } finally {
@@ -816,6 +857,9 @@ function hydrateFromPayload(payload: any, opts?: { preserveMode?: boolean; allow
     }
 
     const seq = ++hydrateSeq;
+    if (payload.forceRefresh || !sameProject) {
+      for (const key of audioPreviewUrls.keys()) releaseAudioPreview(key);
+    }
     if (payload.forceRefresh) {
       assetCacheGen++;
       inflightAssetLoads.clear();
@@ -842,6 +886,20 @@ function hydrateFromPayload(payload: any, opts?: { preserveMode?: boolean; allow
     }
     if (!sameProject) state.flowDrafts.image = state.flowDrafts.video = "";
     state.project = proj;
+    // A local import already has the exact bytes. Reuse the selected File before
+    // prefetching, but only when the committed track kept its size and format.
+    const file = payload.audioPreviewFile;
+    if (file && file instanceof File && file.size > 0 && file.size <= MAX_AUDIO_PREVIEW_BYTES) {
+      const track = proj.audioTracks?.find(a => a.path === payload.audio?.path);
+      const mime = /\.mp3$/i.test(file.name) ? "audio/mpeg" : /\.wav$/i.test(file.name) ? "audio/wav" : "";
+      if (track?.path && track.sizeBytes === file.size && mime && track.mimeType === mime) {
+        try {
+          cacheAudioPreview(track.path, file.slice(0, file.size, mime));
+        } catch {
+          // Restricted host or stale File. Let the regular asset loader try instead.
+        }
+      }
+    }
     savedSeq = editSeq;
     dirtySvgSeq = 0;
     editProjectId = proj.id;
@@ -1196,6 +1254,12 @@ function cancelActiveBusy() {
       activeAbortController.abort();
     } catch {}
     activeAbortController = null;
+  }
+  if (state.activeModule === "audio") {
+    showToast(state.busy?.title?.includes("Lyria")
+      ? t("已停止等待。已提交的配乐仍可能计费，请先核对用量。", "Stopped waiting. Submitted music requests may still be billed. Check usage before trying again.")
+      : t("已请求取消音频操作。", "Audio cancellation requested."), "info");
+    return;
   }
   showToast(
     t(
@@ -3038,6 +3102,7 @@ function getPanelHost(): PanelHost {
     basename,
     callTool,
     ensureAsset: ensureImageLoaded,
+    getBusySignal: () => activeAbortController?.signal,
     hydrate: (payload: any) => hydrateFromPayload({ requestedMode: state.activeModule, ...payload }, { preserveMode: true }),
     scheduleSave: scheduleAutoSave,
     setBusy,
@@ -3258,7 +3323,7 @@ function isFlowComposer() {
 }
 
 function renderApiMissingBanner(): string {
-  if (state.apiStatus.configured || isFlowComposer()) return "";
+  if (state.apiStatus.configured || isFlowComposer() || state.activeModule === "audio") return "";
   return `
     <div class="cf-api-banner">
       <div style="display:flex;align-items:center;gap:8px;min-width:0;">
@@ -4548,11 +4613,12 @@ function renderSvgSlider(id: string, label: string, val: number, min: number, ma
 
 function renderProgressHud(): string {
   if (!state.busy) return "";
+  const audioModel = state.busy.title.match(/Lyria (?:4|3\.5)|Flow Music|Gemini 3\.8 Flash TTS/i)?.[0];
   return `
     <div class="cf-progress-hud">
       <div class="cf-progress-card">
         <div class="cf-progress-top">
-          <span class="cf-model-pill">${/\bFlow\b/.test(state.busy.title) ? "Google Flow" : esc(state.apiStatus.model)}</span>
+          <span class="cf-model-pill">${esc(audioModel || (/\bFlow\b/.test(state.busy.title) ? "Google Flow" : state.apiStatus.model))}</span>
           <span class="mono" id="cf-hud-elapsed" style="font-size:12px;color:var(--cf-amber);">${formatTimer(Date.now() - state.busy.startedAt)}</span>
         </div>
         <div class="cf-progress-title">${esc(state.busy.title)}</div>
@@ -4682,7 +4748,7 @@ function renderModal() {
             : ""
         }
         <label class="cf-field">
-          <span class="cf-field-label">${t("自定义 GEMINI_API_KEY（一键驱动 NB3 / Omni 1.2 Flash 视频 / Lyria 3.5 / TTS）", "Custom GEMINI_API_KEY (powers NB3 / Omni 1.2 Flash / Lyria 3.5 / TTS)")}</span>
+          <span class="cf-field-label">${t("自定义 GEMINI_API_KEY（一键驱动 NB3 / Omni 1.2 Flash 视频 / Lyria 4 & 3.5 / TTS）", "Custom GEMINI_API_KEY (powers NB3 / Omni 1.2 Flash / Lyria 4 & 3.5 / TTS)")}</span>
           <input type="password" id="inp-cfg-key" class="cf-input mono" placeholder="${t("留空沿用环境变量 / ~/.baoyu-skills/.env", "Leave blank to inherit from env / .env")}" />
         </label>
         <div class="cf-grid-2">

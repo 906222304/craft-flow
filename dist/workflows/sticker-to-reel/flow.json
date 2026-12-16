@@ -6,9 +6,9 @@
   "badge": "REEL",
   "category": "social",
   "author": "Craft Flow Official",
-  "version": "1.0.0",
-  "description": "纯声明式 Level 1 跨模块联动样板：生成原生透明 RGBA 贴纸套组 → 自动裁切 → 可选生成 Lyria 3.5 BGM 配乐 → 自动送入 Scene Builder 拼成带运镜和配乐的短视频。",
-  "enDescription": "Pure declarative Level 1 cross-module pipeline: generate native-alpha RGBA sticker sheets → auto-slice PNGs → optionally score with Lyria 3.5 BGM → sequence into a Scene Builder MP4 reel.",
+  "version": "1.1.0",
+  "description": "生成透明贴纸套组，自动裁切并排成动态短片。可选 Lyria 4 或 3.5 配乐。",
+  "enDescription": "Generate transparent stickers, slice them into a reel and optionally add music with Lyria 4 or 3.5.",
   "runtime": "declarative",
   "inputs": [
     {
@@ -34,10 +34,22 @@
     },
     {
       "id": "addMusic",
-      "label": "同步用 Lyria 3.5 生成配乐并混音成片",
-      "enLabel": "Generate Lyria 3.5 soundtrack & mix into final reel",
+      "label": "生成配乐并混入短片",
+      "enLabel": "Add music to the reel",
       "type": "boolean",
       "default": true
+    },
+    {
+      "id": "musicModel",
+      "label": "配乐模型（API 单独计费，不扣会员积分）",
+      "enLabel": "Music model (API billing, no membership credits)",
+      "type": "select",
+      "required": true,
+      "default": "lyria-3.5",
+      "options": [
+        { "value": "lyria-3.5", "label": "Lyria 3.5 · $0.08/次", "enLabel": "Lyria 3.5 · $0.08 per request" },
+        { "value": "lyria-4", "label": "Lyria 4 · $0.10/次 · 付费 Gemini API", "enLabel": "Lyria 4 · $0.10 per request · Paid Gemini API" }
+      ]
     },
     {
       "id": "musicPrompt",
@@ -63,6 +75,7 @@
       "action": "audio.music",
       "when": "{{inputs.addMusic}}",
       "args": {
+        "model": "{{inputs.musicModel}}",
         "prompt": "{{inputs.musicPrompt}}",
         "mood": "playful upbeat",
         "bpm": 108

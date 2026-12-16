@@ -3447,6 +3447,36 @@ input[type="range"]::-moz-range-thumb {
 .cf-clip-info summary { cursor: pointer; }
 .cf-clip-info summary:hover { color: var(--cf-text-1); }
 .cf-clip-info .mono { display: block; margin-top: 4px; overflow-wrap: anywhere; user-select: text; font-size: 11px; }
+
+/* Audio Studio. Tracks and transport controls wrap independently in the sidebar. */
+.cf-aud-studio .cf-card { flex: none; min-width: 0; }
+.cf-aud-studio .cf-card-head,
+.cf-aud-studio .cf-media-row,
+.cf-aud-studio .cf-seg { flex-wrap: wrap; }
+.cf-aud-studio .cf-seg-btn { padding-inline: 8px; }
+.cf-aud-studio .cf-select { height: 30px; max-width: 100%; }
+.cf-aud-studio .cf-prompt-textarea { flex: none; width: 100%; }
+.cf-aud-actions,
+.cf-aud-track,
+.cf-aud-inline {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 12px;
+}
+.cf-aud-actions { flex-wrap: wrap; }
+.cf-aud-actions .cf-card-sub { margin: 0; flex: 1 1 152px; }
+.cf-aud-inline { color: var(--cf-text-2); gap: 5px; }
+.cf-aud-inline input[type="checkbox"] { accent-color: var(--cf-accent); margin: 0; }
+.cf-aud-inline input[type="number"] { width: 68px; }
+.cf-aud-studio #inp-aud-mood { flex: 1 0 115px; min-width: 0; }
+.cf-aud-submit { padding-top: 11px; border-top: 1px solid var(--cf-line); }
+.cf-aud-submit .cf-card-sub { flex: 1 1 190px; margin: 0; }
+.cf-aud-track { flex: 1 1 166px; }
+.cf-aud-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cf-aud-studio .cf-media-row audio { min-width: 0; width: 100%; flex: 1 1 212px; }
+.cf-aud-studio .cf-role-pill { flex-shrink: 0; }
 </style>
   </head>
   <body>
@@ -30036,6 +30066,29 @@ container holding the app. Specify either width or maxWidth, and either height o
     };
   }
 
+  // src/audio-preview.mjs
+  var AUDIO_CHUNK_BYTES = 3 * 1024 * 1024;
+  var MAX_AUDIO_PREVIEW_BYTES = 64 * 1024 * 1024;
+  async function assembleAudioPreview(first, next, digest, expectedSha = "") {
+    const { mime, sizeBytes, sha256 } = first;
+    if (!["audio/mpeg", "audio/wav"].includes(mime) || !Number.isSafeInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > MAX_AUDIO_PREVIEW_BYTES || !/^[0-9a-f]{64}$/.test(sha256) || expectedSha && sha256 !== expectedSha) {
+      throw new Error("\u97F3\u9891\u5927\u5C0F\u3001\u7C7B\u578B\u6216\u6458\u8981\u4E0D\u7B26\uFF0C\u5DF2\u505C\u6B62\u8BD5\u542C\u3002");
+    }
+    const bytes = new Uint8Array(sizeBytes);
+    for (let offset = 0, index = 0; offset < sizeBytes; offset += AUDIO_CHUNK_BYTES, index++) {
+      const part = index === 0 ? first : await next(index);
+      const length = Math.min(sizeBytes - offset, AUDIO_CHUNK_BYTES);
+      if (part?.audioChunk !== index || part.sizeBytes !== sizeBytes || part.mime !== mime || typeof part.base64 !== "string" || part.base64.length !== 4 * Math.ceil(length / 3)) {
+        throw new Error("\u97F3\u9891\u5206\u6BB5\u4FE1\u606F\u4E0D\u4E00\u81F4\uFF0C\u5DF2\u505C\u6B62\u8BD5\u542C\u3002");
+      }
+      const raw = atob(part.base64);
+      if (raw.length !== length) throw new Error("\u97F3\u9891\u5206\u6BB5\u4E0D\u5B8C\u6574\uFF0C\u5DF2\u505C\u6B62\u8BD5\u542C\u3002");
+      for (let i2 = 0; i2 < length; i2++) bytes[offset + i2] = raw.charCodeAt(i2);
+    }
+    if (await digest(bytes) !== sha256) throw new Error("\u97F3\u9891\u5728\u8F7D\u5165\u4E2D\u53D1\u751F\u53D8\u5316\uFF0C\u5DF2\u505C\u6B62\u8BD5\u542C\u3002");
+    return new Blob([bytes], { type: mime });
+  }
+
   // src/ui/google-flow.ts
   function flowHeader() {
     return `<div class="cf-flow-web">
@@ -31115,6 +31168,624 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
         });
       });
     }
+  }
+
+  // src/ui/modules/audio-panel.ts
+  var VOICE_EN_LABELS = {
+    Kore: "Kore \xB7 Calm & Articulate",
+    Puck: "Puck \xB7 Bright & Natural",
+    Charon: "Charon \xB7 Deep & Resonant",
+    Aoede: "Aoede \xB7 Warm Narrator",
+    Fenrir: "Fenrir \xB7 Cinematic Trailer",
+    Zephyr: "Zephyr \xB7 Crisp & Airy",
+    Leda: "Leda \xB7 Soft & Relaxed",
+    Orus: "Orus \xB7 Sharp Broadcast"
+  };
+  var MiB = 1024 * 1024;
+  var MUSIC_CHECK_DELAYS = [12e3, 18e3, 25e3, 35e3];
+  function hasGeminiKey(state2) {
+    const api = state2.apiStatus;
+    return api?.configured && api.effectiveAuthMode !== "vertex_adc" && api.hasApiKey !== false;
+  }
+  function canChooseKeyOnce(state2) {
+    const api = state2.apiStatus;
+    return api?.effectiveAuthMode === "vertex_adc" && api.hasApiKey === true && api.baseUrl === "https://generativelanguage.googleapis.com";
+  }
+  function draftFor(state2) {
+    if (!state2.audDraft || state2.audDraft.projectId !== state2.project?.id) {
+      if (state2.audDraft) {
+        stopMusicChecks(state2.audDraft);
+        state2.audMusicPrompt = state2.audTtsText = "";
+      }
+      state2.audDraft = {
+        projectId: state2.project?.id,
+        source: state2.audioTab === "tts" ? "tts" : hasGeminiKey(state2) ? "music" : "flow",
+        model: "lyria-4",
+        instrumental: true
+      };
+    }
+    return state2.audDraft;
+  }
+  function editable(track) {
+    return track?.kind === "music" && track.model === "lyria-4" && track.canEdit === true;
+  }
+  function renderMusicSession({ esc: esc3 }, draft) {
+    const { flowConnection: page, flowPending, flowApproval } = draft;
+    const balance2 = page?.credits == null ? t("\u672A\u77E5", "unknown") : String(page.credits);
+    const promptLabel = t("\u914D\u4E50\u63CF\u8FF0", "Music description");
+    return `
+    <div class="cf-aud-actions">
+      <button type="button" class="cf-btn ${page || flowPending ? "" : "cf-btn-primary"}" id="btn-music-connect">${t("\u8FDE\u63A5\u5F53\u524D\u97F3\u4E50\u5BF9\u8BDD", "Connect current music chat")}</button>
+      <span class="cf-card-sub">${t("\u5148\u5728 Chrome \u9009\u4E2D\u5DF2\u767B\u5F55\u7684 Flow Music \u5BF9\u8BDD\u3002", "Select your signed-in Flow Music chat in Chrome first.")}</span>
+    </div>
+    ${page ? `<div>
+      <p class="cf-card-title">@${esc3(page.profile)} \xB7 ${esc3(page.model || t("\u672A\u8BC6\u522B\u6A21\u578B", "Model unknown"))}${page.plan ? " \xB7 " + esc3(page.plan) : ""}</p>
+      <p class="cf-card-sub">${t("\u97F3\u4E50\u79EF\u5206\u4F59\u989D", "Music credit balance")} ${esc3(balance2)} \xB7 ${t("\u5355\u6B21\u6263\u70B9\u672A\u77E5\uFF0C\u4F59\u989D\u53EF\u80FD\u5EF6\u8FDF\u66F4\u65B0\u3002\u4E0E\u56FE\u7247\u3001\u89C6\u9891\u5206\u5F00\u8BA1\u7B97\u3002", "Cost per request unknown. Balance updates may be delayed. Music credits are separate from images and videos.")}</p>
+      ${page.grantPending ? `<p class="cf-card-sub">${t("\u5B98\u7F51\u63D0\u793A\u5C1A\u672A\u6388\u6743 Google One \u4F1A\u5458\u6743\u76CA\u3002\u9700\u8981\u4F7F\u7528\u4F1A\u5458\u6743\u76CA\u65F6\uFF0C\u8BF7\u5728\u5B98\u7F51\u6388\u6743\u540E\u91CD\u65B0\u8FDE\u63A5\u3002", "Google One access is pending. To use your benefits, grant access on the site and reconnect.")}</p>` : ""}
+    </div>` : ""}
+    ${draft.flowNote ? `<p class="cf-card-sub" role="status">${esc3(draft.flowNote)}</p>` : ""}
+    ${flowApproval || flowPending ? `<p class="cf-card-sub">${t("\u53EA\u4E0B\u8F7D\u552F\u4E00\u5339\u914D\u7684 MP3\uFF0C\u6700\u591A 60 \u79D2\u5185\u53EA\u8BC6\u522B\u672C\u6B21\u4E0B\u8F7D\u3002\u65F6\u95F4\u7EBF\u6CA1\u6709\u914D\u4E50\u65F6\u81EA\u52A8\u52A0\u5165\uFF0C\u5DF2\u6709\u914D\u4E50\u65F6\u4EC5\u4FDD\u5B58\u5230\u5DE5\u7A0B\u97F3\u8F68\u3002", "Only a unique MP3 match is downloaded. Craft Flow watches for that download alone for up to 60 seconds. If the timeline already has music, the new track stays in Project tracks. Otherwise it goes straight to the timeline.")}</p>` : ""}
+    ${flowPending ? `
+      <p class="cf-card-sub">${draft.flowCheck ? t("\u6B63\u5728\u7B49\u5F85\u81EA\u52A8\u53D6\u56DE\u3002\u8BF7\u4FDD\u6301\u672C\u9762\u677F\u6253\u5F00\uFF0C\u5E76\u5728 Chrome \u9009\u4E2D\u539F\u5BF9\u8BDD\u3002\u624B\u52A8\u68C0\u67E5\u4F1A\u505C\u6B62\u81EA\u52A8\u67E5\u6536\u3002", "Waiting to retrieve your music automatically. Keep this panel open and the original Chrome chat selected. Checking manually stops automatic checks.") : t("\u8BF7\u9009\u4E2D\u539F\u5BF9\u8BDD\uFF0C\u70B9\u51FB\u300C\u68C0\u67E5\u4F5C\u54C1\u300D\u53D6\u56DE\u914D\u4E50\uFF0C\u4E5F\u53EF\u624B\u52A8\u5BFC\u5165\u3002", "Select the original chat and check for your track, or import it manually.")}</p>
+      <div class="cf-aud-actions">
+        <button type="button" class="cf-btn cf-btn-primary" id="btn-music-collect">${t("\u68C0\u67E5\u4F5C\u54C1", "Check track")}</button>
+        <button type="button" class="cf-chip" id="btn-music-forget">${t("\u7ED3\u675F\u672C\u673A\u8DDF\u8E2A", "Stop tracking locally")}</button>
+      </div>
+      <p class="cf-card-sub">${t("\u7ED3\u675F\u8DDF\u8E2A\u540E\u65E0\u6CD5\u518D\u81EA\u52A8\u53D6\u56DE\uFF0C\u4E0D\u4F1A\u53D6\u6D88\u5B98\u7F51\u521B\u4F5C\u3002", "Stopping tracking prevents retrieval here. Creation on the site will continue.")}</p>` : page?.model ? `
+      <textarea id="inp-music-prompt" class="cf-prompt-textarea" rows="3" maxlength="4000" aria-label="${promptLabel}"
+        placeholder="${t("\u63CF\u8FF0\u914D\u4E50\uFF0C\u4F8B\u5982\u8F7B\u67D4\u7684\u94A2\u7434\u72EC\u594F\uFF0C\u65E0\u4EBA\u58F0", "Describe the music, e.g. soft solo piano without vocals")}">${esc3(draft.flowPrompt || "")}</textarea>
+      ${flowApproval ? `<p class="cf-card-sub">${t("\u8349\u7A3F\u5DF2\u5199\u5165\u5B98\u7F51\uFF0C\u5C1A\u672A\u53D1\u9001\u3002\u8BF7\u6838\u5BF9\u8D26\u53F7\u548C\u63CF\u8FF0\u3002\u53D1\u9001\u53EF\u80FD\u6D88\u8017\u97F3\u4E50\u79EF\u5206\uFF0C\u968F\u540E\u4F1A\u81EA\u52A8\u53D6\u56DE\u914D\u4E50\u3002", "Draft ready on the site. Check your account and description. Sending may spend music credits and starts automatic retrieval.")}</p>
+        <div class="cf-aud-actions"><button type="button" class="cf-btn cf-btn-primary" id="btn-music-send">${t("\u53D1\u9001\u4E00\u6B21 \xB7 \u6263\u70B9\u672A\u77E5", "Send once \xB7 cost unknown")}</button></div>` : `<div class="cf-aud-actions">
+          <button type="button" class="cf-btn" id="btn-music-draft">${t("\u51C6\u5907\u5B98\u7F51\u8349\u7A3F", "Prepare draft")}</button>
+          <span class="cf-card-sub">${t("\u4EC5\u5199\u5165\u5B98\u7F51\u8F93\u5165\u6846\uFF0C\u4E0D\u53D1\u9001\u3002", "Fills the website composer without sending.")}</span>
+        </div>`}` : page ? `<p class="cf-card-sub">${t("\u8BF7\u5728\u5B98\u7F51\u9009\u62E9 Lyria 4 \u540E\u91CD\u65B0\u8FDE\u63A5\u3002", "Choose Lyria 4 on the site and reconnect.")}</p>` : ""}`;
+  }
+  function renderFlowMusic(host, draft) {
+    const enabled = host.state.runtimeHealth?.musicSession === true;
+    return `
+    <div>
+      <h3 class="cf-card-title">Google Flow Music \xB7 ${t("\u514D Key", "No API key")}</h3>
+      ${enabled ? "" : `<p class="cf-card-sub">${t(
+      "\u5728\u5B98\u7F51\u9009\u62E9 Lyria 4\uFF0C\u751F\u6210\u5E76\u4E0B\u8F7D\u97F3\u4E50\uFF0C\u518D\u5BFC\u5165\u8FD9\u91CC\u3002\u53EF\u6309\u9700\u6388\u6743 Google One \u4F1A\u5458\u6743\u76CA\u3002\u97F3\u4E50\u79EF\u5206\u4E0E\u56FE\u7247\u3001\u89C6\u9891\u79EF\u5206\u5206\u5F00\u8BA1\u7B97\u3002",
+      "Choose Lyria 4 on the site, generate and download your track, then import it here. Google One access is optional. Music credits are separate from image and video credits."
+    )}</p>`}
+    </div>
+    ${enabled ? renderMusicSession(host, draft) : ""}
+    <div class="cf-aud-actions">
+      <button class="cf-btn" id="btn-aud-open">${t("\u6253\u5F00 Flow Music \u2197", "Open Flow Music \u2197")}</button>
+      <button class="cf-btn ${enabled ? "" : "cf-btn-primary"}" id="btn-aud-import">${t("\u5BFC\u5165\u672C\u5730\u97F3\u4E50", "Import audio")}</button>
+      <input type="file" id="inp-aud-import" accept=".mp3,.wav" hidden />
+    </div>
+    <p class="cf-card-sub">${t("MP3 \u6216 WAV\uFF0C\u6700\u5927 64 MiB\u3002\u5BFC\u5165\u53EA\u5728\u672C\u673A\u5904\u7406\u3002", "MP3 or WAV up to 64 MiB. Imports stay on this device.")}</p>`;
+  }
+  function renderMusicApi({ state: state2, esc: esc3, icons }, draft) {
+    const v4 = draft.model === "lyria-4";
+    const oneTimeKey = v4 && canChooseKeyOnce(state2);
+    const ready = v4 ? hasGeminiKey(state2) || oneTimeKey : state2.apiStatus?.configured;
+    const gateway = state2.apiStatus?.baseUrl && state2.apiStatus.baseUrl !== "https://generativelanguage.googleapis.com" && state2.apiStatus.effectiveAuthMode !== "vertex_adc";
+    const billing = gateway ? t("\u5F53\u524D\u4F7F\u7528\u81EA\u5B9A\u4E49\u7F51\u5173\uFF0C\u5B9E\u9645\u8D39\u7528\u4EE5\u7F51\u5173\u4E3A\u51C6\u3002", "Your custom gateway sets the actual price.") : v4 ? t("Gemini API \u6BCF\u6B21\u751F\u6210\u6216\u4FEE\u6539 $0.10\uFF0C\u4E0D\u4F7F\u7528\u4F1A\u5458\u79EF\u5206\u3002", "Gemini API charges $0.10 per generation or edit. Membership credits do not apply.") : state2.apiStatus?.effectiveAuthMode === "vertex_adc" ? t("Vertex AI \u5355\u72EC\u8BA1\u8D39\uFF0C\u4E0D\u4F7F\u7528\u4F1A\u5458\u79EF\u5206\u3002", "Vertex AI bills separately from membership credits.") : t("Gemini API \u6BCF\u6B21\u751F\u6210 $0.08\uFF0C\u4E0D\u4F7F\u7528\u4F1A\u5458\u79EF\u5206\u3002", "Gemini API charges $0.08 per generation. Membership credits do not apply.");
+    const edit = state2.project?.audioTracks?.find((tr) => tr.id === draft.editTrackId && editable(tr));
+    const editing = Boolean(draft.editTrackId);
+    const placeholder = editing ? t("\u4F8B\u5982\u628A\u7B2C 20\u201330 \u79D2\u7684\u9F13\u70B9\u6362\u6210\u8F7B\u6253\u51FB\u4E50\uFF0C\u4FDD\u7559\u65CB\u5F8B", "Change the drums at 0:20\u20130:30 to light percussion. Keep the melody.") : t("\u63CF\u8FF0\u914D\u4E50\u98CE\u683C\uFF0C\u4F8B\u5982\u6E29\u6696\u7684\u5408\u6210\u5668\u94FA\u5E95\uFF0C\u9F13\u70B9\u7531\u6162\u5230\u5FEB", "Describe the sound, e.g. warm synth pads and a gradually building beat");
+    return `
+    <div class="cf-prompt-controls">
+      <select class="cf-select" id="sel-aud-model" aria-label="${t("\u914D\u4E50\u6A21\u578B", "Music model")}" ${editing ? "disabled" : ""}>
+        <option value="lyria-4" ${v4 ? "selected" : ""}>Lyria 4</option>
+        <option value="lyria-3.5" ${v4 ? "" : "selected"}>Lyria 3.5</option>
+      </select>
+      <span class="cf-card-sub">${v4 ? t("\u7EA6 45 \u79D2\u81F3 5 \u5206\u949F \xB7 48 kHz", "~45 sec to 5 min \xB7 48 kHz") : t("\u6700\u957F\u7EA6 3 \u5206\u949F \xB7 44.1 kHz", "Up to ~3 min \xB7 44.1 kHz")}</span>
+    </div>
+    ${editing ? `<div class="cf-aud-actions">
+      <span class="cf-aud-name">${edit ? t("\u4FEE\u6539", "Edit") + " \xB7 " + esc3(edit.title) : t("\u539F\u97F3\u8F68\u4E0D\u53EF\u7528\uFF0C\u8BF7\u9000\u51FA\u4FEE\u6539", "Original track unavailable. Exit editing.")}</span>
+      <button class="cf-chip" id="btn-aud-cancel-edit">${t("\u9000\u51FA\u4FEE\u6539", "Exit edit")}</button>
+    </div>` : ""}
+    <textarea id="inp-aud-prompt" class="cf-prompt-textarea" rows="3" aria-label="${editing ? t("\u4FEE\u6539\u6307\u4EE4", "Edit instructions") : t("\u914D\u4E50\u63CF\u8FF0", "Music description")}"
+      placeholder="${esc3(placeholder)}">${esc3((editing ? draft.editPrompt : state2.audMusicPrompt) || "")}</textarea>
+    ${editing ? "" : `
+    <div class="cf-aud-actions">
+      <input id="inp-aud-mood" class="cf-input" value="${esc3(state2.audMood || "")}" placeholder="${t("\u60C5\u7EEA\uFF08\u53EF\u9009\uFF09", "Mood (optional)")}" aria-label="${t("\u60C5\u7EEA", "Mood")}" />
+      <label class="cf-aud-inline"><input id="inp-aud-bpm" class="cf-input mono" type="number" min="1" value="${esc3(String(state2.audBpm ?? ""))}" /> BPM</label>
+      <label class="cf-aud-inline"><input type="checkbox" id="inp-aud-instrumental" ${draft.instrumental ? "checked" : ""} />${t("\u7EAF\u97F3\u4E50", "Instrumental")}</label>
+    </div>
+    ${v4 ? `<div class="cf-aud-actions">
+      <input type="file" id="inp-aud-ref" accept=".mp3,.wav" hidden />
+      ${draft.reference ? `<span class="cf-aud-name">${esc3(draft.reference.name)}</span><button class="cf-chip" id="btn-aud-remove-ref">${t("\u79FB\u9664\u53C2\u8003", "Remove reference")}</button>` : `<button class="cf-chip" id="btn-aud-ref">${t("\uFF0B \u6DFB\u52A0\u5668\u4E50\u53C2\u8003", "+ Instrumental reference")}</button>`}
+      <span class="cf-card-sub">${draft.reference ? t("\u70B9\u51FB\u751F\u6210\u624D\u4F1A\u5C06\u6B64\u6587\u4EF6\u53D1\u9001\u5230\u6240\u914D\u7F6E\u7684 API\u3002", "The file is sent to your configured API only when you generate.") : t("\u4EC5\u9650\u7EAF\u5668\u4E50\uFF0C\u5EFA\u8BAE 3\u201330 \u79D2 \xB7 MP3 / WAV \u2264 6 MiB", "No vocals. 3\u201330 sec recommended \xB7 MP3 / WAV \u2264 6 MiB")}</span>
+    </div>` : ""}`}
+    <div class="cf-prompt-controls cf-aud-submit">
+      <span class="cf-card-sub">${oneTimeKey ? t("\u672C\u6B21\u4F7F\u7528\u5DF2\u914D\u7F6E\u7684 Gemini Key\uFF0C\u5176\u4ED6\u5DE5\u5177\u4ECD\u7528 Vertex\u3002", "Uses your Gemini key for this request only. Other tools stay on Vertex. ") : ""}${billing}${!ready && v4 ? t(" \u9700\u4F7F\u7528\u5DF2\u5F00\u901A\u4ED8\u8D39\u7684 Gemini API Key\u3002", " Requires a paid Gemini API key.") : ""}</span>
+      ${ready ? `<button class="cf-btn cf-btn-primary" id="btn-aud-run" ${editing && !edit ? "disabled" : ""}>${icons.spark} ${oneTimeKey ? t("\u7528 Gemini Key \u751F\u6210", "Generate with Gemini key") : editing ? t("\u751F\u6210\u65B0\u7248\u672C", "Create revision") : t("\u751F\u6210\u914D\u4E50", "Generate music")}</button>` : `<button class="cf-btn" id="btn-aud-settings">${t("\u6253\u5F00 API \u8BBE\u7F6E", "API settings")}</button>`}
+    </div>`;
+  }
+  function renderVoice({ state: state2, esc: esc3, icons }) {
+    const voices = state2.ttsVoices?.length ? state2.ttsVoices : Object.keys(VOICE_EN_LABELS).map((id) => ({ id, label: id }));
+    return `
+    <p class="cf-card-sub">${t("Gemini 3.8 Flash TTS \xB7 WAV \u65C1\u767D\uFF0CAPI \u5355\u72EC\u8BA1\u8D39\u3002", "Gemini 3.8 Flash TTS \xB7 WAV voiceover, billed through the API.")}</p>
+    <textarea id="inp-aud-tts" class="cf-prompt-textarea" rows="3" aria-label="${t("\u65C1\u767D\u6587\u7A3F", "Voiceover script")}"
+      placeholder="${t("\u8F93\u5165\u4E2D\u6587\u6216\u82F1\u6587\u65C1\u767D\u6587\u7A3F\u2026", "Enter a voiceover script in Chinese or English\u2026")}">${esc3(state2.audTtsText || "")}</textarea>
+    <div class="cf-prompt-controls">
+      <select id="sel-aud-voice" class="cf-select" aria-label="${t("\u65C1\u767D\u97F3\u8272", "Voice")}">
+        ${voices.map((v) => `<option value="${esc3(v.id)}" ${(state2.audVoice || "Kore") === v.id ? "selected" : ""}>${esc3(isEn() ? v.enLabel || VOICE_EN_LABELS[v.id] || v.label || v.id : v.label)}</option>`).join("")}
+      </select>
+      ${state2.apiStatus?.configured ? `<button class="cf-btn cf-btn-primary" id="btn-aud-run">${icons.spark} ${t("\u751F\u6210 WAV \u65C1\u767D", "Generate voiceover")}</button>` : `<button class="cf-btn" id="btn-aud-settings">${t("\u6253\u5F00 API \u8BBE\u7F6E", "API settings")}</button>`}
+    </div>`;
+  }
+  function renderTrack({ state: state2, esc: esc3 }, track) {
+    const src = state2.imageCache.get(track.path);
+    const field = track.kind === "music" ? "bgmPath" : "voicePath";
+    const assigned = state2.project?.timeline?.[field] === track.path;
+    const label = track.musicJobId ? "Flow Music" : track.kind === "tts" ? t("\u65C1\u767D", "Voice") : track.model === "lyria-4" ? "Lyria 4" : track.model === "lyria-3.5" ? "Lyria 3.5" : track.operation === "import" ? t("\u672C\u5730", "Local") : t("\u914D\u4E50", "Music");
+    const seconds = Math.round(track.durationSec);
+    const duration3 = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0") : "";
+    return `<div class="cf-media-row">
+    <div class="cf-aud-track">
+      <span class="cf-role-pill">${label}</span>
+      <strong class="cf-aud-name" title="${esc3(track.path)}">${esc3(track.title)}</strong>
+      <span class="mono">${duration3}</span>
+    </div>
+    ${src ? `<audio controls preload="metadata" aria-label="${esc3(track.title)}" src="${esc3(src)}"></audio>` : ""}
+    <div class="cf-aud-actions">
+      ${src ? "" : `<button class="cf-chip" data-aud-load="${esc3(track.path)}">${state2.assetErrors?.has(track.path) ? t("\u91CD\u8BD5\u8BD5\u542C", "Retry preview") : t("\u8BD5\u542C", "Listen")}</button>`}
+      ${editable(track) ? `<button class="cf-chip" data-aud-edit="${esc3(track.id)}">${t("\u4FEE\u6539 \xB7 API", "Edit \xB7 API")}</button>` : ""}
+      <button class="cf-chip" data-aud-assign="${esc3(track.id)}" ${assigned ? "disabled" : ""}>${assigned ? t("\u5DF2\u6302\u5165\u65F6\u95F4\u7EBF", "On timeline") : t("\u6302\u5165\u65F6\u95F4\u7EBF", "Add to timeline")}</button>
+    </div>
+  </div>`;
+  }
+  function renderAudioView(host) {
+    const draft = draftFor(host.state);
+    const tracks = host.state.project?.audioTracks || [];
+    const sources = [["flow", "Flow Music"], ["music", "Lyria API"], ["tts", t("\u65C1\u767D", "Voice")]];
+    return `<div class="cf-module-shell cf-aud-studio">
+    <div class="cf-module-main">
+      <section class="cf-card">
+        <div class="cf-card-head">
+          <h3 class="cf-card-title">${t("\u97F3\u8F68\u5DE5\u574A", "Audio Studio")}</h3>
+          <div class="cf-seg" role="group" aria-label="${t("\u97F3\u9891\u6765\u6E90", "Audio source")}">
+            ${sources.map(([id, label]) => `<button class="cf-seg-btn ${draft.source === id ? "is-active" : ""}" id="btn-aud-${id}" aria-pressed="${draft.source === id}">${label}</button>`).join("")}
+          </div>
+        </div>
+        ${draft.source === "flow" ? renderFlowMusic(host, draft) : draft.source === "music" ? renderMusicApi(host, draft) : renderVoice(host)}
+      </section>
+      <section class="cf-card">
+        <h3 class="cf-card-title">${t("\u5DE5\u7A0B\u97F3\u8F68", "Project tracks")} \xB7 ${tracks.length}</h3>
+        <div class="cf-media-list">
+          ${tracks.length ? [...tracks].reverse().map((track) => renderTrack(host, track)).join("") : `<p class="cf-card-sub">${t("\u5BFC\u5165\u6216\u751F\u6210\u97F3\u8F68\u540E\uFF0C\u53EF\u5728\u8FD9\u91CC\u8BD5\u542C\u5E76\u6302\u5165\u65F6\u95F4\u7EBF\u3002", "Import or generate a track to preview it and add it to the timeline.")}</p>`}
+        </div>
+      </section>
+    </div>
+  </div>`;
+  }
+  function validateAudio(file2, maxMiB) {
+    if (!/\.(mp3|wav)$/i.test(file2.name) || !file2.size || file2.size > maxMiB * MiB)
+      throw new Error(t(`\u8BF7\u9009\u62E9\u975E\u7A7A\u7684 MP3 \u6216 WAV \u6587\u4EF6\uFF0C\u6700\u5927 ${maxMiB} MiB\u3002`, `Choose a non-empty MP3 or WAV up to ${maxMiB} MiB.`));
+  }
+  function readAudio(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error(t("\u65E0\u6CD5\u8BFB\u53D6\u97F3\u9891\u6587\u4EF6\u3002", "Could not read the audio file.")));
+      reader.readAsDataURL(blob);
+    });
+  }
+  function requireCurrent(state2, draft, signal) {
+    signal?.throwIfAborted();
+    if (state2.project?.id !== draft.projectId || state2.audDraft !== draft)
+      throw new Error(t("\u5DE5\u7A0B\u5DF2\u5207\u6362\uFF0C\u64CD\u4F5C\u5DF2\u505C\u6B62\u3002", "The project changed. Operation stopped."));
+  }
+  async function importMusic(host, draft, file2, signal) {
+    const partSize = 3 * MiB;
+    const { callTool: callTool2, state: state2 } = host;
+    const projectId = draft.projectId;
+    let transferId;
+    try {
+      for (let offset = 0; offset < file2.size; offset += partSize) {
+        requireCurrent(state2, draft, signal);
+        const part = await readAudio(file2.slice(offset, offset + partSize));
+        requireCurrent(state2, draft, signal);
+        const res = await callTool2("studio_flow_music", {
+          action: "import",
+          projectId,
+          name: file2.name,
+          total: file2.size,
+          offset,
+          transferId,
+          chunk: part.split(",")[1]
+        });
+        if (res.audio && offset + partSize >= file2.size) return res;
+        transferId = res.transferId || transferId;
+        if (!transferId || res.offset !== offset + partSize)
+          throw new Error(t("\u5BFC\u5165\u8FDB\u5EA6\u4E0D\u4E00\u81F4\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u6587\u4EF6\u3002", "Import interrupted. Choose your file again."));
+      }
+      throw new Error(t("\u97F3\u9891\u5BFC\u5165\u672A\u5B8C\u6210\u3002", "Audio import incomplete."));
+    } catch (error62) {
+      if (transferId) await callTool2("studio_flow_music", { action: "cancel", transferId }).catch(() => {
+      });
+      throw error62;
+    }
+  }
+  async function generateTrack(host, draft, signal) {
+    const { state: state2, callTool: callTool2 } = host;
+    const { projectId, source, model, reference, editTrackId } = draft;
+    requireCurrent(state2, draft, signal);
+    if (source === "tts") {
+      return callTool2("generate_audio", {
+        projectId,
+        kind: "tts",
+        prompt: state2.audTtsText.trim(),
+        voiceName: state2.audVoice || "Kore"
+      });
+    }
+    const oneTimeKey = model === "lyria-4" && canChooseKeyOnce(state2);
+    if (source !== "music" || !oneTimeKey && (!state2.apiStatus?.configured || model === "lyria-4" && !hasGeminiKey(state2)))
+      throw new Error(t("\u8BF7\u5148\u68C0\u67E5 API \u8BBE\u7F6E\u3002", "Check API settings first."));
+    const args = { projectId, kind: "music", model };
+    if (oneTimeKey) args.useGeminiKey = true;
+    if (editTrackId) {
+      if (model !== "lyria-4" || !state2.project?.audioTracks?.some((tr) => tr.id === editTrackId && editable(tr)))
+        throw new Error(t("\u539F\u97F3\u8F68\u4E0D\u53EF\u7528\uFF0C\u65E0\u6CD5\u4FEE\u6539\u3002", "The original track is unavailable for editing."));
+      args.prompt = draft.editPrompt?.trim();
+      args.editTrackId = editTrackId;
+    } else {
+      args.prompt = state2.audMusicPrompt.trim();
+      args.mood = state2.audMood?.trim() || void 0;
+      args.bpm = state2.audBpm || void 0;
+      args.instrumental = draft.instrumental;
+      if (model === "lyria-4" && reference) {
+        const mime = /\.mp3$/i.test(reference.name) ? "audio/mpeg" : "audio/wav";
+        args.referenceDataUrl = await readAudio(reference.slice(0, reference.size, mime));
+        requireCurrent(state2, draft, signal);
+      }
+    }
+    return callTool2("generate_audio", args);
+  }
+  async function runAudio(host, draft, file2) {
+    const { state: state2, setBusy: setBusy2, getBusySignal, clearBusy: clearBusy2, toast, ensureAsset, hydrate } = host;
+    if (state2.busy || state2.audDraft !== draft || draft.projectId !== state2.project?.id) return;
+    const voice = draft.source === "tts";
+    if (file2) {
+      if (draft.source !== "flow") return;
+      try {
+        validateAudio(file2, 64);
+      } catch (e) {
+        return toast(e.message, "error");
+      }
+    } else {
+      if (draft.source === "flow") return;
+      const prompt = voice ? state2.audTtsText : draft.editTrackId ? draft.editPrompt : state2.audMusicPrompt;
+      if (!prompt?.trim()) return toast(voice ? t("\u8BF7\u8F93\u5165\u65C1\u767D\u6587\u7A3F\u3002", "Enter a voiceover script.") : draft.editTrackId ? t("\u8BF7\u8F93\u5165\u4FEE\u6539\u6307\u4EE4\u3002", "Enter edit instructions.") : t("\u8BF7\u8F93\u5165\u914D\u4E50\u63CF\u8FF0\u3002", "Describe the music."), "error");
+    }
+    const model = draft.model === "lyria-4" ? "Lyria 4" : "Lyria 3.5";
+    if (file2) setBusy2(t("Flow Music \xB7 \u6B63\u5728\u5BFC\u5165\u672C\u5730\u97F3\u4E50", "Flow Music \xB7 Importing local music"), file2.name);
+    else if (voice) setBusy2(t("Gemini 3.8 Flash TTS \u6B63\u5728\u5408\u6210\u65C1\u767D", "Generating voiceover with Gemini 3.8 Flash TTS"), "WAV");
+    else setBusy2(t(`${model} \u6B63\u5728\u521B\u4F5C\u914D\u4E50`, `Composing with ${model}`), t("\u751F\u6210\u53EF\u80FD\u9700\u8981\u51E0\u5206\u949F\uFF0C\u8BF7\u52FF\u91CD\u590D\u63D0\u4EA4\u3002", "This can take a few minutes. Please submit only once."));
+    const signal = getBusySignal?.();
+    try {
+      const result = file2 ? await importMusic(host, draft, file2, signal) : await generateTrack(host, draft, signal);
+      if (!result?.audio?.path || !result.project) throw new Error(t("\u672A\u6536\u5230\u97F3\u8F68\uFF0C\u8BF7\u68C0\u67E5\u539F\u5DE5\u7A0B\u3002", "No track returned. Check the original project."));
+      if (state2.project?.id !== draft.projectId || draft.projectId && result.project.id !== draft.projectId || state2.audDraft !== draft)
+        return toast(t("\u97F3\u8F68\u5DF2\u4FDD\u5B58\uFF0C\u8BF7\u56DE\u539F\u5DE5\u7A0B\u67E5\u770B\u3002", "Track saved. Return to the original project to view it."), "info");
+      draft.editTrackId = draft.editPrompt = void 0;
+      draft.reference = void 0;
+      hydrate(file2 ? { ...result, audioPreviewFile: file2 } : result);
+      const preview = await ensureAsset(result.audio.path);
+      if (state2.project?.id !== result.project.id) return;
+      if (!preview) toast(t("\u97F3\u8F68\u5DF2\u4FDD\u5B58\uFF0C\u6682\u65F6\u65E0\u6CD5\u8BD5\u542C\u3002\u53EF\u7A0D\u540E\u91CD\u8BD5\u8BD5\u542C\u3002", "Track saved. Preview is unavailable. Try listening again later."), "info");
+      else toast(file2 ? t("\u5DF2\u5BFC\u5165\u672C\u5730\u97F3\u4E50\u3002", "Local track imported.") : t("\u5DF2\u4FDD\u5B58\u65B0\u97F3\u8F68\u3002", "New track saved."), "accent");
+    } catch (err) {
+      if (!signal?.aborted) toast(err?.message || t("\u97F3\u9891\u5904\u7406\u5931\u8D25\u3002", "Audio operation failed."), "error");
+    } finally {
+      clearBusy2();
+    }
+  }
+  function stopMusicChecks(draft) {
+    if (draft.flowCheck?.timer != null) clearTimeout(draft.flowCheck.timer);
+    draft.flowCheck = void 0;
+  }
+  function musicPanelActive(state2, draft) {
+    return state2.audDraft === draft && state2.project?.id === draft.projectId && state2.activeModule === "audio" && draft.source === "flow" && state2.runtimeHealth?.musicSession === true;
+  }
+  function scheduleMusicCheck(host, draft, check2) {
+    if (draft.flowCheck !== check2) return;
+    const pendingId = draft.flowPending;
+    const delay = MUSIC_CHECK_DELAYS[check2.attempt++];
+    if (!pendingId || !musicPanelActive(host.state, draft) || !delay || Date.now() + delay > check2.deadline) {
+      stopMusicChecks(draft);
+      return;
+    }
+    check2.timer = setTimeout(() => {
+      if (draft.flowCheck !== check2) return;
+      check2.timer = void 0;
+      const active = musicPanelActive(host.state, draft) && draft.flowPending === pendingId && document.getElementById("btn-music-collect");
+      if (!active || host.state.busy || Date.now() > check2.deadline) {
+        stopMusicChecks(draft);
+        if (active) host.render();
+        return;
+      }
+      return runMusicSession(host, draft, "collect", check2);
+    }, delay);
+  }
+  function disconnectMusic(draft) {
+    stopMusicChecks(draft);
+    draft.flowConnection = draft.flowApproval = draft.flowNote = void 0;
+  }
+  async function runMusicSession(host, draft, action, auto) {
+    const { state: state2, callTool: callTool2, toast } = host;
+    if (state2.busy || state2.runtimeHealth?.musicSession !== true || draft.source !== "flow" || state2.audDraft !== draft || state2.project?.id !== draft.projectId) return;
+    const { flowConnection: page, flowApproval: approval, flowPending: pendingId } = draft;
+    const prompt = page && page.profile === draft.flowPromptProfile ? draft.flowPrompt?.trim() || "" : "";
+    const args = { action };
+    if (action === "collect" || action === "forget") {
+      if (!pendingId) return;
+      args.pendingId = pendingId;
+    } else if (action === "draft" || action === "confirmSend") {
+      if (pendingId || !page?.connectionId || !page.model) return;
+      if (!prompt) return toast(t("\u8BF7\u8F93\u5165\u914D\u4E50\u63CF\u8FF0\u3002", "Describe the music."), "error");
+      args.prompt = prompt;
+      if (action === "draft") {
+        if (approval) return;
+        args.connectionId = page.connectionId;
+      } else {
+        if (!approval) return;
+        if (approval.prompt !== prompt || approval.expiresAt <= Date.now()) {
+          disconnectMusic(draft);
+          draft.flowNote = t("\u786E\u8BA4\u5DF2\u5931\u6548\u3002\u8BF7\u68C0\u67E5\u5B98\u7F51\u8349\u7A3F\uFF0C\u6E05\u7A7A\u540E\u91CD\u65B0\u8FDE\u63A5\u3002", "Confirmation expired. Review and clear the draft on the site, then reconnect.");
+          return host.render();
+        }
+        args.approvalId = approval.id;
+        args.acceptUnpriced = true;
+      }
+    }
+    if (!auto) stopMusicChecks(draft);
+    if (action === "inspect" || action === "confirmSend") disconnectMusic(draft);
+    const check2 = action === "confirmSend" ? draft.flowCheck = { attempt: 0, deadline: Date.now() + 12e4 } : auto;
+    const busy = {
+      inspect: t("\u8FDE\u63A5\u97F3\u4E50\u5BF9\u8BDD", "Connecting to music chat"),
+      draft: t("\u51C6\u5907\u5B98\u7F51\u8349\u7A3F", "Preparing draft"),
+      confirmSend: t("\u53D1\u9001\u4E00\u6B21\uFF0C\u8BF7\u52FF\u91CD\u590D\u63D0\u4EA4", "Sending once. Do not resubmit."),
+      collect: t("\u68C0\u67E5\u4F5C\u54C1\u53CA\u672C\u6B21\u4E0B\u8F7D", "Checking track and download"),
+      forget: t("\u7ED3\u675F\u672C\u673A\u8DDF\u8E2A", "Stopping local tracking")
+    };
+    host.setBusy("Flow Music", busy[action]);
+    const signal = host.getBusySignal?.();
+    try {
+      requireCurrent(state2, draft, signal);
+      if (!draft.projectId && action === "inspect") {
+        const fresh = await callTool2("studio_create_project", { mode: "audio", title: t("Flow Music \u914D\u4E50", "Flow Music soundtrack") });
+        requireCurrent(state2, draft, signal);
+        if (!fresh?.project?.id) throw new Error(t("\u672A\u80FD\u521B\u5EFA\u672C\u5730\u5DE5\u7A0B\u3002", "Could not create a local project."));
+        draft.projectId = fresh.project.id;
+        host.hydrate({ ...fresh, requestedMode: "audio" });
+        requireCurrent(state2, draft, signal);
+      }
+      if (!draft.projectId) return;
+      const result = await callTool2("studio_flow_music", { ...args, projectId: draft.projectId });
+      requireCurrent(state2, draft, signal);
+      if (draft.source !== "flow" || state2.runtimeHealth?.musicSession !== true) {
+        stopMusicChecks(draft);
+        return;
+      }
+      const invalid = t("\u65E0\u6CD5\u6838\u5BF9\u97F3\u4E50\u4EFB\u52A1\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002", "Could not verify this music request. Reconnect to check.");
+      if (result?.pending && (result.pending !== true || typeof result.pendingId !== "string" || !result.pendingId))
+        throw new Error(invalid);
+      if (action === "inspect" || action === "draft") {
+        if (!result?.connectionId || !result.profile || action === "draft" && (page?.profile !== result.profile || page?.model !== result.model || prompt !== draft.flowPrompt?.trim())) throw new Error(invalid);
+        const { connectionId, profile, model, credits, plan, grantPending } = result;
+        if (draft.flowPromptProfile !== profile) {
+          draft.flowPrompt = draft.flowPromptProfile = draft.flowApproval = void 0;
+        }
+        draft.flowConnection = { connectionId, profile, model, credits, plan, grantPending };
+        draft.flowPending = result.pending ? result.pendingId : void 0;
+        draft.flowNote = void 0;
+        if (action === "draft" && !draft.flowPending) {
+          if (result.approvalId && Number.isSafeInteger(result.expiresAt) && result.expiresAt > Date.now() && Number.isSafeInteger(credits) && credits > 0) {
+            draft.flowApproval = { id: result.approvalId, expiresAt: result.expiresAt, prompt };
+          } else {
+            disconnectMusic(draft);
+            draft.flowNote = t("\u8349\u7A3F\u5DF2\u5199\u5165\uFF0C\u5C1A\u672A\u53D1\u9001\u3002\u5F53\u524D\u53EA\u80FD\u5728\u5B98\u7F51\u6838\u5BF9\u5E76\u53D1\u9001\uFF0C\u518D\u624B\u52A8\u5BFC\u5165\u4F5C\u54C1\u3002", "Draft prepared, not sent. Review and send on the site, then import the track manually.");
+          }
+        }
+      } else if (action === "forget") {
+        if (!result?.forgotten) throw new Error(invalid);
+        disconnectMusic(draft);
+        draft.flowPending = void 0;
+        draft.flowNote = t("\u5DF2\u7ED3\u675F\u672C\u673A\u8DDF\u8E2A\uFF0C\u5B98\u7F51\u521B\u4F5C\u4E0D\u53D7\u5F71\u54CD\u3002", "Local tracking stopped. Creation on the site is unaffected.");
+      } else if (result?.pending) {
+        if (pendingId && result.pendingId !== pendingId) throw new Error(invalid);
+        draft.flowPending = result.pendingId;
+        const retryable = result.retryable === true && !result.downloadAttempted;
+        if (check2 && (action === "confirmSend" || retryable)) scheduleMusicCheck(host, draft, check2);
+        else stopMusicChecks(draft);
+        draft.flowNote = action === "confirmSend" ? t("\u5DF2\u53D1\u9001\u4E00\u6B21\uFF0C\u8BF7\u52FF\u91CD\u590D\u53D1\u9001\u3002", "Sent once. Do not send again.") : draft.flowCheck ? t("\u5C1A\u672A\u5339\u914D\u5230\u4F5C\u54C1\uFF0C\u8BF7\u52FF\u91CD\u590D\u53D1\u9001\u3002", "No matching track yet. Do not resend.") : t(
+          result.message || "\u672A\u80FD\u53D6\u56DE\u914D\u4E50\u3002\u8BF7\u5148\u6838\u5BF9\u539F\u5BF9\u8BDD\u548C\u4E0B\u8F7D\uFF0C\u907F\u514D\u91CD\u590D\u64CD\u4F5C\u3002",
+          retryable ? "No unique match yet. Check later or import manually. Do not resend." : "Check the original chat and your downloads before trying again."
+        );
+      } else {
+        if (action !== "collect" || !result?.audio?.path || result.project?.id !== draft.projectId) throw new Error(invalid);
+        disconnectMusic(draft);
+        draft.flowPending = draft.flowPrompt = draft.flowPromptProfile = void 0;
+        const bgm = result.project.timeline?.bgmPath;
+        draft.flowNote = bgm && bgm !== result.audio.path ? t("\u914D\u4E50\u5DF2\u4FDD\u5B58\uFF0C\u65F6\u95F4\u7EBF\u4FDD\u7559\u539F\u914D\u4E50\u3002\u53EF\u5728\u5DE5\u7A0B\u97F3\u8F68\u4E2D\u5207\u6362\u3002", "Track saved. Your existing timeline music was kept. Switch it in Project tracks.") : bgm ? t("\u914D\u4E50\u5DF2\u4FDD\u5B58\u5E76\u52A0\u5165\u65F6\u95F4\u7EBF\u3002", "Track saved and added to the timeline.") : t("\u914D\u4E50\u5DF2\u4FDD\u5B58\uFF0C\u53EF\u4ECE\u5DE5\u7A0B\u97F3\u8F68\u52A0\u5165\u65F6\u95F4\u7EBF\u3002", "Track saved. Add it to the timeline from Project tracks.");
+        host.hydrate(result);
+        const preview = await host.ensureAsset(result.audio.path).catch(() => null);
+        requireCurrent(state2, draft, signal);
+        if (!preview) toast(t("\u914D\u4E50\u5DF2\u4FDD\u5B58\uFF0C\u6682\u65F6\u65E0\u6CD5\u8BD5\u542C\u3002", "Track saved. Preview unavailable."), "info");
+      }
+    } catch (err) {
+      stopMusicChecks(draft);
+      if (state2.audDraft !== draft || state2.project?.id !== draft.projectId) return;
+      if (auto && draft.flowPending) {
+        draft.flowNote = t("\u81EA\u52A8\u67E5\u6536\u5DF2\u505C\u6B62\u3002\u8BF7\u5148\u6838\u5BF9\u539F\u5BF9\u8BDD\u548C\u4E0B\u8F7D\uFF0C\u907F\u514D\u91CD\u590D\u64CD\u4F5C\u3002", "Automatic checks stopped. Check the original chat and your downloads before trying again.");
+      }
+      if (action === "confirmSend" || action === "draft") {
+        disconnectMusic(draft);
+        draft.flowNote = action === "confirmSend" ? t("\u53D1\u9001\u72B6\u6001\u672A\u786E\u8BA4\u3002\u8BF7\u91CD\u65B0\u8FDE\u63A5\u5E76\u6838\u5BF9\u539F\u5BF9\u8BDD\uFF0C\u907F\u514D\u91CD\u590D\u53D1\u9001\u3002", "Send status uncertain. Reconnect and check the original chat before sending again.") : t("\u8BF7\u68C0\u67E5\u5B98\u7F51\u8F93\u5165\u6846\uFF0C\u786E\u8BA4\u8349\u7A3F\u540E\u91CD\u65B0\u8FDE\u63A5\u3002", "Check the draft on the site, then reconnect.");
+      }
+      if (!signal?.aborted) toast(err?.message || t("\u97F3\u4E50\u64CD\u4F5C\u5931\u8D25\u3002", "Music operation failed."), "error");
+    } finally {
+      host.clearBusy();
+    }
+  }
+  function bindAudioEvents(host) {
+    const { state: state2, render: render2, callTool: callTool2, ensureAsset, scheduleSave, toast } = host;
+    const draft = draftFor(state2);
+    const el = (id) => document.getElementById(id);
+    const current = () => !state2.busy && state2.project?.id === draft.projectId && state2.audDraft === draft;
+    if (host.renderSignal) {
+      host.renderSignal.addEventListener("abort", () => {
+        if (!musicPanelActive(state2, draft)) stopMusicChecks(draft);
+      }, { once: true });
+      window.addEventListener("pagehide", () => stopMusicChecks(draft), { once: true, signal: host.renderSignal });
+    }
+    function select(source, editTrackId) {
+      if (!current() || source === draft.source && !editTrackId) return;
+      state2.audioTab = source === "tts" ? "tts" : "music";
+      disconnectMusic(draft);
+      draft.source = source;
+      draft.reference = draft.editPrompt = void 0;
+      draft.editTrackId = editTrackId;
+      if (editTrackId) draft.model = "lyria-4";
+      render2();
+      if (editTrackId) el("inp-aud-prompt")?.focus();
+    }
+    for (const source of ["flow", "music", "tts"]) {
+      el(`btn-aud-${source}`)?.addEventListener("click", () => select(source));
+    }
+    el("btn-aud-settings")?.addEventListener("click", () => host.openSettingsModal?.());
+    const { flowApproval, flowPending, flowConnection } = draft;
+    for (const [name, action] of [
+      ["connect", "inspect"],
+      ["draft", "draft"],
+      ["send", "confirmSend"],
+      ["collect", "collect"],
+      ["forget", "forget"]
+    ]) {
+      el(`btn-music-${name}`)?.addEventListener("click", (event) => {
+        if (event.detail > 1 || draft.flowApproval !== flowApproval || draft.flowPending !== flowPending) return;
+        return runMusicSession(host, draft, action);
+      });
+    }
+    el("inp-music-prompt")?.addEventListener("input", (event) => {
+      if (!current() || draft.source !== "flow" || !flowConnection || draft.flowConnection !== flowConnection) return;
+      const input2 = event.target;
+      draft.flowPromptProfile = flowConnection.profile;
+      draft.flowPrompt = input2.value;
+      if (draft.flowApproval) {
+        draft.flowApproval = void 0;
+        draft.flowNote = t("\u63CF\u8FF0\u5DF2\u6539\u52A8\u3002\u8BF7\u6E05\u7A7A\u5B98\u7F51\u65E7\u8349\u7A3F\u540E\u91CD\u65B0\u51C6\u5907\u3002", "Description changed. Clear the previous draft on the site before preparing again.");
+        render2();
+        const next = el("inp-music-prompt");
+        next?.focus();
+        next?.setSelectionRange?.(input2.selectionStart, input2.selectionEnd);
+      }
+    });
+    el("btn-aud-open")?.addEventListener("click", async () => {
+      if (!current()) return;
+      if (draft.flowConnection || draft.flowCheck) {
+        disconnectMusic(draft);
+        render2();
+      }
+      try {
+        await callTool2("studio_flow_music", { action: "open" });
+      } catch (err) {
+        toast(err?.message || t("\u65E0\u6CD5\u6253\u5F00 Flow Music\u3002", "Could not open Flow Music."), "error");
+      }
+    });
+    el("btn-aud-import")?.addEventListener("click", () => {
+      if (!current()) return;
+      if (draft.flowCheck) {
+        stopMusicChecks(draft);
+        render2();
+      }
+      el("inp-aud-import")?.click();
+    });
+    el("inp-aud-import")?.addEventListener("change", (event) => {
+      const file2 = event.target.files?.[0];
+      event.target.value = "";
+      if (file2 && current()) {
+        stopMusicChecks(draft);
+        if (draft.flowApproval) {
+          disconnectMusic(draft);
+          render2();
+        }
+        return runAudio(host, draft, file2);
+      }
+    });
+    el("sel-aud-model")?.addEventListener("change", (event) => {
+      if (!current() || draft.editTrackId) return;
+      draft.model = event.target.value === "lyria-3.5" ? "lyria-3.5" : "lyria-4";
+      draft.reference = void 0;
+      render2();
+    });
+    el("btn-aud-ref")?.addEventListener("click", () => el("inp-aud-ref")?.click());
+    el("inp-aud-ref")?.addEventListener("change", (event) => {
+      const file2 = event.target.files?.[0];
+      event.target.value = "";
+      if (!file2 || !current() || draft.source !== "music" || draft.model !== "lyria-4" || draft.editTrackId) return;
+      try {
+        validateAudio(file2, 6);
+        draft.reference = file2;
+        render2();
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    });
+    el("btn-aud-remove-ref")?.addEventListener("click", () => {
+      draft.reference = void 0;
+      render2();
+    });
+    el("btn-aud-cancel-edit")?.addEventListener("click", () => {
+      draft.editTrackId = draft.editPrompt = void 0;
+      render2();
+    });
+    el("inp-aud-prompt")?.addEventListener("input", (event) => {
+      const value = event.target.value;
+      if (draft.editTrackId) draft.editPrompt = value;
+      else state2.audMusicPrompt = value;
+    });
+    el("inp-aud-mood")?.addEventListener("input", (event) => {
+      state2.audMood = event.target.value;
+    });
+    el("inp-aud-bpm")?.addEventListener("input", (event) => {
+      state2.audBpm = Number(event.target.value) || "";
+    });
+    el("inp-aud-instrumental")?.addEventListener("change", (event) => {
+      draft.instrumental = event.target.checked;
+    });
+    el("inp-aud-tts")?.addEventListener("input", (event) => {
+      state2.audTtsText = event.target.value;
+    });
+    el("sel-aud-voice")?.addEventListener("change", (event) => {
+      state2.audVoice = event.target.value;
+    });
+    el("btn-aud-run")?.addEventListener("click", () => runAudio(host, draft));
+    document.querySelectorAll("[data-aud-load]").forEach((button) => {
+      button.addEventListener("click", async () => {
+        if (!current()) return;
+        const path = button.dataset.audLoad;
+        state2.failedAssets?.delete(path);
+        const preview = await ensureAsset(path);
+        if (!current()) return;
+        if (!preview) toast(state2.assetErrors?.get(path) || t("\u6682\u65F6\u65E0\u6CD5\u8BD5\u542C\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002", "Preview is unavailable. Please try again later."), "error");
+        render2();
+      });
+    });
+    document.querySelectorAll("[data-aud-edit]").forEach((button) => {
+      button.addEventListener("click", () => select("music", button.dataset.audEdit));
+    });
+    document.querySelectorAll("[data-aud-assign]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const track = state2.project?.audioTracks?.find((tr) => tr.id === button.dataset.audAssign);
+        if (!current() || !track) return;
+        const timeline = state2.project.timeline ||= { clips: [] };
+        if (track.kind === "music") {
+          if (timeline.bgmPath !== track.path) timeline.bgmStartSec = 0;
+          timeline.bgmPath = track.path;
+        } else timeline.voicePath = track.path;
+        scheduleSave(false);
+        render2();
+        toast(t("\u5DF2\u6302\u5165\u65F6\u95F4\u7EBF\u3002", "Added to timeline."), "accent");
+      });
+    });
   }
 
   // src/ui/modules/studio-panels.ts
@@ -32644,162 +33315,6 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
       }
     });
   }
-  var VOICE_EN_LABELS = {
-    Kore: "Kore \xB7 Calm & Articulate",
-    Puck: "Puck \xB7 Bright & Natural",
-    Charon: "Charon \xB7 Deep & Resonant",
-    Aoede: "Aoede \xB7 Warm Narrator",
-    Fenrir: "Fenrir \xB7 Cinematic Trailer",
-    Zephyr: "Zephyr \xB7 Crisp & Airy",
-    Leda: "Leda \xB7 Soft & Relaxed",
-    Orus: "Orus \xB7 Sharp Broadcast"
-  };
-  function renderAudioView({ state: state2, esc: esc3, icons }) {
-    const tab = state2.audioTab || "music";
-    const tracks = state2.project?.audioTracks || [];
-    const voices = state2.ttsVoices || [
-      { id: "Kore", label: t("Kore \xB7 \u6C89\u7A33\u77E5\u6027", "Kore \xB7 Calm & Articulate") },
-      { id: "Puck", label: t("Puck \xB7 \u8F7B\u5FEB\u81EA\u7136", "Puck \xB7 Bright & Natural") },
-      { id: "Charon", label: t("Charon \xB7 \u4F4E\u6C89\u78C1\u6027", "Charon \xB7 Deep & Resonant") },
-      { id: "Aoede", label: t("Aoede \xB7 \u6E29\u6696\u53D9\u4E8B", "Aoede \xB7 Warm Narrator") }
-    ];
-    return `
-    <div class="cf-module-shell">
-      <div class="cf-module-main">
-        <div class="cf-card">
-          <div class="cf-card-head">
-            <div>
-              <h3 class="cf-card-title">${t("Audio Studio \xB7 Lyria 3.5 \u914D\u4E50 & Gemini 3.8 \u65C1\u767D", "Audio Studio \xB7 Lyria 3.5 BGM & Gemini 3.8 TTS")}</h3>
-              <p class="cf-card-sub">${t(
-      "\u4F7F\u7528\u4F60\u672C\u673A Gemini API Key \u76F4\u8FDE Lyria 3.5\uFF08MP3 \u914D\u4E50\uFF09\u4E0E Gemini 3.8 Flash TTS\uFF08WAV \u65C1\u767D\uFF09\uFF0C\u4E00\u952E\u6302\u5165\u5206\u955C\u65F6\u95F4\u7EBF\u6DF7\u97F3\u3002",
-      "Generate MP3 scores with Lyria 3.5 and WAV voiceovers with Gemini 3.8 Flash TTS using your Gemini API Key, then attach directly to the timeline."
-    )}</p>
-            </div>
-            <div class="cf-seg">
-              <button class="cf-seg-btn ${tab === "music" ? "is-active" : ""}" id="btn-aud-music">${t("Lyria 3.5 \u914D\u4E50", "Lyria 3.5 BGM")}</button>
-              <button class="cf-seg-btn ${tab === "tts" ? "is-active" : ""}" id="btn-aud-tts">${t("Gemini 3.8 \u65C1\u767D", "Gemini 3.8 TTS")}</button>
-            </div>
-          </div>
-
-          ${tab === "music" ? `
-            <textarea id="inp-aud-prompt" class="cf-prompt-textarea" rows="2" placeholder="${t(
-      "\u63CF\u8FF0\u914D\u4E50\u98CE\u683C\uFF1A\u4F8B\u5982\u300C\u6E29\u6696\u6781\u7B80\u7535\u5B50\u73AF\u5883\u97F3\u4E50\uFF0C\u8F7B\u67D4\u6A21\u62DF\u5408\u6210\u5668\u94FA\u5E95\uFF0C\u8212\u7F13\u9F13\u70B9\uFF0C\u9002\u5408\u4EA7\u54C1\u8BBE\u8BA1\u5C55\u793A\u7247\u300D\u2026",
-      "Describe the music style: e.g., warm minimalist ambient electronic, soft analog synth pads, gentle pulse for a product showcase\u2026"
-    )}">${esc3(state2.audMusicPrompt || "")}</textarea>
-            <div class="cf-prompt-controls">
-              <div style="display:flex;gap:8px;align-items:center;">
-                <input id="inp-aud-mood" class="cf-input" style="width:150px;" value="${esc3(state2.audMood || "")}" placeholder="${t("\u60C5\u7EEA\uFF08\u5982 Cinematic\uFF09", "Mood (e.g., Cinematic)")}" />
-                <input id="inp-aud-bpm" type="number" class="cf-input mono" style="width:92px;" value="${esc3(state2.audBpm || 96)}" placeholder="BPM" />
-              </div>
-              <button class="cf-btn cf-btn-primary" id="btn-aud-run">${icons.spark} ${t("\u751F\u6210 Lyria 3.5 \u914D\u4E50", "Generate Lyria 3.5 BGM")}</button>
-            </div>
-          ` : `
-            <textarea id="inp-aud-tts" class="cf-prompt-textarea" rows="3" placeholder="${t(
-      "\u8F93\u5165\u65C1\u767D\u811A\u672C\u6587\u6848\uFF08\u4E2D\u82F1\u6587\u7686\u53EF\uFF09\uFF1A\u4F8B\u5982\u300C\u6B22\u8FCE\u6765\u5230 Craft Flow\uFF0C\u5728 Antigravity \u4FA7\u8FB9\u680F\u91CC\u76F4\u63A5\u62C6\u56FE\u5C42\u3001\u6539\u6587\u5B57\u3001\u51FA\u6210\u7247\u3002\u300D\u2026",
-      "Enter voiceover script (English or Chinese): e.g., Welcome to Craft Flow \u2014 extract layers, edit text, and render films right inside Antigravity\u2026"
-    )}">${esc3(state2.audTtsText || "")}</textarea>
-            <div class="cf-prompt-controls">
-              <select id="sel-aud-voice" class="cf-select" style="height:30px;">
-                ${voices.map(
-      (v) => `<option value="${v.id}" ${(state2.audVoice || "Kore") === v.id ? "selected" : ""}>${esc3(isEn() ? v.enLabel || VOICE_EN_LABELS[v.id] || v.label || v.id : v.label)}</option>`
-    ).join("")}
-              </select>
-              <button class="cf-btn cf-btn-primary" id="btn-aud-run">${icons.spark} ${t("\u751F\u6210 WAV \u65C1\u767D", "Generate WAV Voiceover")}</button>
-            </div>
-          `}
-        </div>
-
-        <div class="cf-card">
-          <div class="cf-insp-label"><span>${t(`\u672C\u5DE5\u7A0B\u5DF2\u751F\u6210\u97F3\u8F68\uFF08${tracks.length} \u6761\uFF09`, `Project Audio Tracks (${tracks.length})`)}</span></div>
-          <div class="cf-media-list">
-            ${tracks.length ? [...tracks].reverse().map((tr) => {
-      const u = state2.imageCache.get(tr.path);
-      return `<div class="cf-media-row">
-                        <div style="min-width:0;flex:1;">
-                          <div style="display:flex;align-items:center;gap:6px;">
-                            <span class="cf-role-pill">${esc3(tr.kind)}</span>
-                            <strong style="font-size:12px;">${esc3(tr.title)}</strong>
-                          </div>
-                          <div class="mono" style="font-size:10px;color:var(--cf-text-3);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc3(tr.path)}</div>
-                        </div>
-                        ${u ? `<audio controls src="${u}"></audio>` : `<button class="cf-chip" data-aud-load="${esc3(tr.path)}">${t("\u8BD5\u542C", "Listen")}</button>`}
-                        <button class="cf-chip" data-aud-assign="${esc3(tr.id)}" data-aud-kind="${esc3(tr.kind)}">${t("\u6302\u5165\u65F6\u95F4\u7EBF", "Send to Timeline")}</button>
-                      </div>`;
-    }).join("") : `<div style="padding:18px;text-align:center;color:var(--cf-text-3);">${t("\u8FD8\u6CA1\u6709\u751F\u6210\u97F3\u8F68\uFF0C\u8BD5\u7740\u751F\u6210\u4E00\u6BB5 BGM \u6216\u65C1\u767D\u5427", "No audio tracks yet. Generate a BGM score or voiceover above.")}</div>`}
-          </div>
-        </div>
-      </div>
-    </div>
-  `;
-  }
-  function bindAudioEvents(host) {
-    const { state: state2, callTool: callTool2, ensureAsset, hydrate, scheduleSave, setBusy: setBusy2, clearBusy: clearBusy2, toast, render: render2 } = host;
-    document.getElementById("btn-aud-music")?.addEventListener("click", () => {
-      state2.audioTab = "music";
-      render2();
-    });
-    document.getElementById("btn-aud-tts")?.addEventListener("click", () => {
-      state2.audioTab = "tts";
-      render2();
-    });
-    document.getElementById("inp-aud-prompt")?.addEventListener("input", (e) => {
-      state2.audMusicPrompt = e.target.value;
-    });
-    document.getElementById("inp-aud-mood")?.addEventListener("input", (e) => {
-      state2.audMood = e.target.value;
-    });
-    document.getElementById("inp-aud-bpm")?.addEventListener("input", (e) => {
-      state2.audBpm = Number(e.target.value);
-    });
-    document.getElementById("inp-aud-tts")?.addEventListener("input", (e) => {
-      state2.audTtsText = e.target.value;
-    });
-    document.getElementById("sel-aud-voice")?.addEventListener("change", (e) => {
-      state2.audVoice = e.target.value;
-    });
-    document.querySelectorAll("[data-aud-load]").forEach((el) => {
-      el.addEventListener("click", async () => {
-        await ensureAsset(el.dataset.audLoad);
-        render2();
-      });
-    });
-    document.querySelectorAll("[data-aud-assign]").forEach((el) => {
-      el.addEventListener("click", () => {
-        const tr = state2.project?.audioTracks?.find((x2) => x2.id === el.dataset.audAssign);
-        if (!tr || !state2.project) return;
-        if (tr.kind === "music") state2.project.timeline.bgmPath = tr.path;
-        else state2.project.timeline.voicePath = tr.path;
-        scheduleSave(false);
-        toast(t(`\u5DF2\u6302\u5165 Scene Builder ${tr.kind === "music" ? "BGM" : "\u65C1\u767D"} \u97F3\u8F68`, `Assigned to Scene Builder ${tr.kind === "music" ? "BGM" : "Voice"} track`), "accent");
-      });
-    });
-    document.getElementById("btn-aud-run")?.addEventListener("click", async () => {
-      const isMusic = (state2.audioTab || "music") === "music";
-      const prompt = isMusic ? state2.audMusicPrompt : state2.audTtsText;
-      if (!prompt?.trim()) return toast(isMusic ? t("\u8BF7\u8F93\u5165\u914D\u4E50\u98CE\u683C\u63CF\u8FF0", "Enter a music style prompt") : t("\u8BF7\u8F93\u5165\u65C1\u767D\u6587\u7A3F", "Enter a voiceover script"), "error");
-      setBusy2(
-        isMusic ? t("Lyria 3.5 \u6B63\u5728\u521B\u4F5C BGM \u914D\u4E50", "Composing BGM with Lyria 3.5") : t("Gemini 3.8 Flash TTS \u6B63\u5728\u5408\u6210\u65C1\u767D", "Synthesizing Voiceover"),
-        isMusic ? t("\u7EA6 25\u201340 \u79D2\uFF0C\u76F4\u51FA MP3 \u97F3\u9891", "Takes ~25\u201340s \xB7 outputs MP3") : t("\u7EA6 5\u201310 \u79D2\uFF0C\u76F4\u51FA\u9AD8\u6E05 WAV \u8BED\u97F3", "Takes ~5\u201310s \xB7 outputs crisp WAV")
-      );
-      try {
-        const res = await callTool2("generate_audio", {
-          projectId: state2.project?.id,
-          kind: isMusic ? "music" : "tts",
-          prompt: prompt.trim(),
-          mood: state2.audMood || void 0,
-          bpm: state2.audBpm || void 0,
-          voiceName: state2.audVoice || "Kore"
-        });
-        hydrate(res);
-        await ensureAsset(res.audio.path);
-        toast(isMusic ? t("BGM \u914D\u4E50\u751F\u6210\u5B8C\u6210\uFF01", "BGM score generated!") : t("\u65C1\u767D\u8BED\u97F3\u751F\u6210\u5B8C\u6210\uFF01", "Voiceover generated!"), "accent");
-      } catch (err) {
-        toast(err?.message || t("\u97F3\u9891\u751F\u6210\u5931\u8D25", "Audio generation failed"), "error");
-      } finally {
-        clearBusy2();
-      }
-    });
-  }
   function renderTimelineView({ state: state2, esc: esc3, basename: basename2, icons }) {
     const proj = state2.project;
     const tl = proj?.timeline || {
@@ -32812,6 +33327,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
       renderedPath: null
     };
     const finalUrl = tl.renderedPath ? state2.imageCache.get(tl.renderedPath) : null;
+    const bgmUrl = tl.bgmPath && state2.imageCache.get(tl.bgmPath);
     return `
     <div class="cf-module-shell">
       <div class="cf-module-main">
@@ -32878,6 +33394,23 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
               <span class="mono" style="font-size:11px;color:var(--cf-text-2);">${Math.round((tl.bgmVolume ?? 0.28) * 100)}%</span>
               <input type="range" id="rng-tl-bgm" min="0" max="100" value="${Math.round((tl.bgmVolume ?? 0.28) * 100)}" style="width:90px;" />
             </div>
+            ${tl.bgmPath ? `
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:11px;color:var(--cf-text-2);">
+                <label>${t("\u914D\u4E50\u5165\u70B9\uFF08\u79D2\uFF09", "Music in-point (s)")}
+                  <input id="inp-tl-bgm-start" type="number" min="0" step="any" class="cf-input mono" style="width:76px;height:26px;" value="${esc3(tl.bgmStartSec ?? 0)}" />
+                </label>
+                <label>${t("\u6DE1\u5165\u6DE1\u51FA\u5404\uFF08\u79D2\uFF09", "Each fade (s)")}
+                  <input id="inp-tl-bgm-fade" type="number" min="0" step="any" class="cf-input mono" style="width:64px;height:26px;" value="${esc3(tl.bgmFadeSec ?? 0)}" />
+                </label>
+                <span>${t("\u6E32\u67D3\u65F6\u81EA\u52A8\u88C1\u5207\u6216\u5FAA\u73AF\u81F3\u7247\u5C3E\u3002\u586B 0 \u5173\u95ED\u6DE1\u5165\u6DE1\u51FA\u3002", "Music trims or loops to fit. Set fade to 0 to disable.")}</span>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                ${bgmUrl ? `
+                  <audio id="tl-bgm-source" controls preload="metadata" style="height:32px;min-width:170px;flex:1;" aria-label="${t("\u8BD5\u542C\u539F\u66F2", "Preview source track")}" src="${esc3(bgmUrl)}"></audio>
+                  <button class="cf-chip" id="btn-tl-bgm-mark">${t("\u8BBE\u4E3A\u5165\u70B9", "Set in-point")}</button>
+                ` : `<button class="cf-chip" id="btn-tl-bgm-load">${t("\u8BD5\u542C\u539F\u66F2\u5E76\u9009\u62E9\u5165\u70B9", "Preview track and choose in-point")}</button>`}
+              </div>
+            ` : ""}
             <div class="cf-audio-track-bar">
               <span class="cf-role-pill">VOICE</span>
               <span class="mono" style="flex:1;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${tl.voicePath ? esc3(basename2(tl.voicePath)) : t("\u672A\u6302\u8F7D\u65C1\u767D\uFF08\u53EF\u5728 Audio \u751F\u6210\uFF09", "No voiceover attached (generate in Audio)")}</span>
@@ -33008,8 +33541,46 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
       tl.voiceVolume = Number(e.target.value) / 100;
       scheduleSave(false);
     });
+    const player = document.getElementById("tl-bgm-source");
+    const cue = document.getElementById("inp-tl-bgm-start");
+    const fade = document.getElementById("inp-tl-bgm-fade");
+    const trackSec = state2.project?.audioTracks?.find((track) => track.path === tl?.bgmPath)?.durationSec;
+    const saveTiming = () => {
+      if (!tl?.bgmPath || !cue || !fade) return true;
+      const startSec = Number(cue.value);
+      const duration3 = Number.isFinite(player?.duration) ? player.duration : trackSec;
+      const tooLate = duration3 > 0 && startSec >= duration3;
+      cue.setCustomValidity(tooLate ? t(`\u5165\u70B9\u987B\u65E9\u4E8E\u97F3\u8F68\u7ED3\u5C3E\uFF08${duration3.toFixed(2)} \u79D2\uFF09\u3002`, `Choose an in-point before ${duration3.toFixed(2)} s.`) : "");
+      if (!cue.reportValidity() || !fade.reportValidity()) return false;
+      if (tl.bgmStartSec !== startSec || tl.bgmFadeSec !== Number(fade.value)) {
+        tl.bgmStartSec = startSec;
+        tl.bgmFadeSec = Number(fade.value);
+        scheduleSave(false);
+      }
+      return true;
+    };
+    document.getElementById("btn-tl-bgm-load")?.addEventListener("click", async () => {
+      const url2 = await ensureAsset(tl.bgmPath);
+      if (state2.project?.timeline !== tl || state2.activeModule !== "timeline") return;
+      if (url2) render2();
+      else toast(t("\u65E0\u6CD5\u8BD5\u542C\uFF0C\u8BF7\u786E\u8BA4\u539F\u914D\u4E50\u6587\u4EF6\u4ECD\u53EF\u8BFB\u53D6\u3002", "Could not load the source track."), "error");
+    });
+    const seekCue = () => {
+      if (player && tl?.bgmStartSec >= 0 && tl.bgmStartSec < player.duration) player.currentTime = tl.bgmStartSec;
+    };
+    if (player?.readyState) seekCue();
+    else player?.addEventListener("loadedmetadata", seekCue, { once: true });
+    cue?.addEventListener("change", () => {
+      if (saveTiming()) seekCue();
+    });
+    fade?.addEventListener("change", saveTiming);
+    document.getElementById("btn-tl-bgm-mark")?.addEventListener("click", () => {
+      if (!cue || !player) return;
+      cue.value = String(Math.floor(player.currentTime * 1e3) / 1e3);
+      saveTiming();
+    });
     document.getElementById("btn-tl-render")?.addEventListener("click", async () => {
-      if (!state2.project || !tl?.clips?.length) return;
+      if (!state2.project || !tl?.clips?.length || !saveTiming()) return;
       setBusy2(
         t("Scene Builder \u6B63\u5728\u62FC\u63A5\u6E32\u67D3\u6700\u7EC8\u6210\u7247", "Rendering Final MP4"),
         t("FFmpeg \u88C1\u526A\u62FC\u63A5\u3001\u6DE1\u5165\u6DE1\u51FA\u8F6C\u573A\u5E76\u6DF7\u97F3\u955C\u5934\u539F\u58F0 + BGM + \u65C1\u767D", "Trimming, stitching crossfades, and mixing clip audio + BGM + voice via FFmpeg")
@@ -33020,6 +33591,8 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
           clips: tl.clips,
           bgmPath: tl.bgmPath || void 0,
           bgmVolume: tl.bgmVolume,
+          bgmStartSec: tl.bgmStartSec,
+          bgmFadeSec: tl.bgmFadeSec,
           voicePath: tl.voicePath || void 0,
           voiceVolume: tl.voiceVolume,
           preserveClipAudio: tl.preserveClipAudio !== false,
@@ -33096,7 +33669,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
 
   // src/ui/app.ts
   var mockBridge = window.__CRAFT_FLOW_MOCK__ || null;
-  var mcpApp = mockBridge ? null : new l({ name: "Craft Flow", version: "0.3.6" }, {});
+  var mcpApp = mockBridge ? null : new l({ name: "Craft Flow", version: "0.4.1" }, {});
   var state = {
     ready: false,
     canMessage: false,
@@ -33320,8 +33893,8 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
   var MAX_MCP_STDIO_JSON_BYTES = 88e5;
   var SVG_EXTERNAL_ASSET_PLACEHOLDER = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
   async function callTool(name, args = {}, opts) {
-    const flowImport = name === "studio_google_flow" && (args.action === "macImport" || args.action === "macCollect");
-    const flowLaunch = name === "studio_google_flow" && !flowImport && (String(args.action).startsWith("mac") || ["open", "cancel", "status", "disconnect", "quote", "browserStatus", "browserStop"].includes(String(args.action)));
+    const flowImport = name === "studio_google_flow" && (args.action === "macImport" || args.action === "macCollect") || name === "studio_flow_music" && args.projectId != null;
+    const flowLaunch = name === "studio_flow_music" && ["open", "cancel", "inspect", "forget"].includes(String(args.action)) || name === "studio_google_flow" && !flowImport && (String(args.action).startsWith("mac") || ["open", "cancel", "status", "disconnect", "quote", "browserStatus", "browserStop"].includes(String(args.action)));
     if (!flowLaunch && !NON_FLUSH_TOOLS.has(name) && state.project && (editSeq > savedSeq || saveTimer || state.conflictServerProject)) {
       const flushed = await flushPendingSave();
       if (!flushed) {
@@ -33489,6 +34062,16 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
     }
     return [h0, h1, h2, h3, h4, h5, h6, h7].map((v) => v.toString(16).padStart(8, "0")).join("");
   }
+  async function computeBytesSha256(bytes) {
+    if (typeof globalThis.crypto?.subtle?.digest === "function") {
+      try {
+        const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+        return Array.from(new Uint8Array(digest)).map((b2) => b2.toString(16).padStart(2, "0")).join("");
+      } catch {
+      }
+    }
+    return sha256FallbackHex(bytes);
+  }
   async function computeDataUrlSha256(dataUrl) {
     const m2 = String(dataUrl || "").match(/^data:[^;]+;base64,([A-Za-z0-9+/=\s]+)$/i);
     if (!m2) return null;
@@ -33497,19 +34080,30 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
       const bin = atob(b64);
       const bytes = new Uint8Array(bin.length);
       for (let i2 = 0; i2 < bin.length; i2++) bytes[i2] = bin.charCodeAt(i2);
-      if (typeof globalThis.crypto?.subtle?.digest === "function") {
-        try {
-          const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
-          return Array.from(new Uint8Array(digest)).map((b2) => b2.toString(16).padStart(2, "0")).join("");
-        } catch {
-        }
-      }
-      return sha256FallbackHex(bytes);
+      return await computeBytesSha256(bytes);
     } catch {
       return null;
     }
   }
   var assetCacheGen = 0;
+  var audioPreviewUrls = /* @__PURE__ */ new Map();
+  function releaseAudioPreview(key) {
+    const url2 = audioPreviewUrls.get(key);
+    if (!url2) return;
+    URL.revokeObjectURL(url2);
+    audioPreviewUrls.delete(key);
+    if (state.imageCache.get(key) === url2) state.imageCache.delete(key);
+  }
+  function cacheAudioPreview(key, preview) {
+    const url2 = URL.createObjectURL(preview);
+    releaseAudioPreview(key);
+    if (audioPreviewUrls.size >= 2) releaseAudioPreview(audioPreviewUrls.keys().next().value);
+    audioPreviewUrls.set(key, url2);
+    state.failedAssets.delete(key);
+    state.assetErrors.delete(key);
+    state.imageCache.set(key, url2);
+    return url2;
+  }
   async function ensureImageLoaded(filePath, expectedSha) {
     if (!filePath) return null;
     const reqGen = assetCacheGen;
@@ -33529,12 +34123,23 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
     const existingPromise = inflightAssetLoads.get(cacheKey);
     if (existingPromise) return existingPromise;
     state.loadingAssets.add(cacheKey);
+    const projectId = state.project?.id;
+    const audio = /\.(mp3|wav)$/i.test(filePath);
+    const current = () => reqGen === assetCacheGen && (!audio || projectId === state.project?.id);
     const p2 = (async () => {
       try {
         const payload = { path: filePath };
         if (cleanSha) payload.expectedSha = cleanSha;
+        if (audio) payload.audioChunk = 0;
         const res = await callTool("studio_load_asset", payload);
-        if (reqGen !== assetCacheGen) return null;
+        if (!current()) return null;
+        if (audio && res?.audioChunk === 0) {
+          const preview = await assembleAudioPreview(res, (audioChunk) => {
+            if (!current()) throw new Error("Audio preview cancelled");
+            return callTool("studio_load_asset", { path: filePath, audioChunk });
+          }, computeBytesSha256, cleanSha);
+          return current() ? cacheAudioPreview(cacheKey, preview) : null;
+        }
         if (res?.dataUrl) {
           if (cleanSha) {
             const actualSha = await computeDataUrlSha256(res.dataUrl);
@@ -33561,7 +34166,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
         state.failedAssets.add(cacheKey);
         state.assetErrors.set(cacheKey, t("\u5A92\u4F53\u8D44\u6E90\u8FD4\u56DE\u5185\u5BB9\u4E3A\u7A7A\u3002", "Empty media asset payload."));
       } catch (loadErr) {
-        if (reqGen !== assetCacheGen) return null;
+        if (!current()) return null;
         state.failedAssets.add(cacheKey);
         state.assetErrors.set(cacheKey, String(loadErr?.message || t("\u65E0\u6CD5\u8F7D\u5165\u8BE5\u5A92\u4F53\u6587\u4EF6", "Unable to load media file")));
       } finally {
@@ -33685,6 +34290,9 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
         return;
       }
       const seq = ++hydrateSeq;
+      if (payload.forceRefresh || !sameProject) {
+        for (const key of audioPreviewUrls.keys()) releaseAudioPreview(key);
+      }
       if (payload.forceRefresh) {
         assetCacheGen++;
         inflightAssetLoads.clear();
@@ -33711,6 +34319,17 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
       }
       if (!sameProject) state.flowDrafts.image = state.flowDrafts.video = "";
       state.project = proj;
+      const file2 = payload.audioPreviewFile;
+      if (file2 && file2 instanceof File && file2.size > 0 && file2.size <= MAX_AUDIO_PREVIEW_BYTES) {
+        const track = proj.audioTracks?.find((a2) => a2.path === payload.audio?.path);
+        const mime = /\.mp3$/i.test(file2.name) ? "audio/mpeg" : /\.wav$/i.test(file2.name) ? "audio/wav" : "";
+        if (track?.path && track.sizeBytes === file2.size && mime && track.mimeType === mime) {
+          try {
+            cacheAudioPreview(track.path, file2.slice(0, file2.size, mime));
+          } catch {
+          }
+        }
+      }
       savedSeq = editSeq;
       dirtySvgSeq = 0;
       editProjectId = proj.id;
@@ -34008,6 +34627,10 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
       } catch {
       }
       activeAbortController = null;
+    }
+    if (state.activeModule === "audio") {
+      showToast(state.busy?.title?.includes("Lyria") ? t("\u5DF2\u505C\u6B62\u7B49\u5F85\u3002\u5DF2\u63D0\u4EA4\u7684\u914D\u4E50\u4ECD\u53EF\u80FD\u8BA1\u8D39\uFF0C\u8BF7\u5148\u6838\u5BF9\u7528\u91CF\u3002", "Stopped waiting. Submitted music requests may still be billed. Check usage before trying again.") : t("\u5DF2\u8BF7\u6C42\u53D6\u6D88\u97F3\u9891\u64CD\u4F5C\u3002", "Audio cancellation requested."), "info");
+      return;
     }
     showToast(
       t(
@@ -35562,6 +36185,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       basename,
       callTool,
       ensureAsset: ensureImageLoaded,
+      getBusySignal: () => activeAbortController?.signal,
       hydrate: (payload) => hydrateFromPayload({ requestedMode: state.activeModule, ...payload }, { preserveMode: true }),
       scheduleSave: scheduleAutoSave,
       setBusy,
@@ -35771,7 +36395,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
     return state.activeModule === "extract" && !state.project?.layers.length && !state.apiStatus.configured || state.activeModule === "video" && state.vidProvider === "flow";
   }
   function renderApiMissingBanner() {
-    if (state.apiStatus.configured || isFlowComposer()) return "";
+    if (state.apiStatus.configured || isFlowComposer() || state.activeModule === "audio") return "";
     return `
     <div class="cf-api-banner">
       <div style="display:flex;align-items:center;gap:8px;min-width:0;">
@@ -36825,11 +37449,12 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
   }
   function renderProgressHud() {
     if (!state.busy) return "";
+    const audioModel = state.busy.title.match(/Lyria (?:4|3\.5)|Flow Music|Gemini 3\.8 Flash TTS/i)?.[0];
     return `
     <div class="cf-progress-hud">
       <div class="cf-progress-card">
         <div class="cf-progress-top">
-          <span class="cf-model-pill">${/\bFlow\b/.test(state.busy.title) ? "Google Flow" : esc2(state.apiStatus.model)}</span>
+          <span class="cf-model-pill">${esc2(audioModel || (/\bFlow\b/.test(state.busy.title) ? "Google Flow" : state.apiStatus.model))}</span>
           <span class="mono" id="cf-hud-elapsed" style="font-size:12px;color:var(--cf-amber);">${formatTimer(Date.now() - state.busy.startedAt)}</span>
         </div>
         <div class="cf-progress-title">${esc2(state.busy.title)}</div>
@@ -36942,7 +37567,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
                  </label>
                </div>` : ""}
         <label class="cf-field">
-          <span class="cf-field-label">${t("\u81EA\u5B9A\u4E49 GEMINI_API_KEY\uFF08\u4E00\u952E\u9A71\u52A8 NB3 / Omni 1.2 Flash \u89C6\u9891 / Lyria 3.5 / TTS\uFF09", "Custom GEMINI_API_KEY (powers NB3 / Omni 1.2 Flash / Lyria 3.5 / TTS)")}</span>
+          <span class="cf-field-label">${t("\u81EA\u5B9A\u4E49 GEMINI_API_KEY\uFF08\u4E00\u952E\u9A71\u52A8 NB3 / Omni 1.2 Flash \u89C6\u9891 / Lyria 4 & 3.5 / TTS\uFF09", "Custom GEMINI_API_KEY (powers NB3 / Omni 1.2 Flash / Lyria 4 & 3.5 / TTS)")}</span>
           <input type="password" id="inp-cfg-key" class="cf-input mono" placeholder="${t("\u7559\u7A7A\u6CBF\u7528\u73AF\u5883\u53D8\u91CF / ~/.baoyu-skills/.env", "Leave blank to inherit from env / .env")}" />
         </label>
         <div class="cf-grid-2">

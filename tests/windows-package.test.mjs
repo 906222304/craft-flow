@@ -93,9 +93,15 @@ test("Windows preview includes only the selected x64 helpers and Windows instruc
   assert.equal(guide.split("](docs/WINDOWS_VERIFY.md)").length,3);
   assert.equal(checks.split("](../README.md)").length,3);
   assert.match(checks,/verify-windows\.ps1 -Flow/);
-  assert.match(read("skills/craft-flow/SKILL.md"),/Windows x64 preview/);
-  assert.match(JSON.parse(read("plugin.json")).description,/unsigned/);
-  assert.doesNotMatch(read("plugin.json")+read("README.md")+read("skills/craft-flow/SKILL.md"),/\bMac(?:OS)?\b/i);
+  const skill=read("skills/craft-flow/SKILL.md");
+  assert.match(skill,/Windows x64 preview/);
+  assert.match(skill,/Open Flow Music[\s\S]*Import audio[\s\S]*MP3 or WAV up to 64 MiB/);
+  assert.doesNotMatch(skill,/Connect current music chat|Prepare draft|Send once|Check track/);
+  assert.match(skill,/\*\*Lyria API\*\* starts with Lyria 4/);
+  const manifest=JSON.parse(read("plugin.json"));
+  assert.equal(manifest.displayName,"Craft Flow (Windows Preview)");
+  assert.match(manifest.description,/unsigned/);
+  assert.doesNotMatch(read("plugin.json")+guide+skill,/\bMac(?:OS)?\b/i);
   fs.utimesSync(ui,1,1);
   assert.ok(bytes.equals(fs.readFileSync(pack(dest))),"Repack changed with input timestamp");
   assert.ok(!fs.existsSync(path.join(home,".gemini")),"Verifier touched user's plugin folder");

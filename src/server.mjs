@@ -47,6 +47,8 @@ import {
   unwrapDefsUsesServer,
 } from "./engines/svg-dom.mjs";
 import { inspectMp4Compatibility } from "./engines/media-verify.mjs";
+import { resolveBgmTiming } from "./engines/bgm-timing.mjs";
+import { readAudioPreviewChunk } from "./engines/audio-preview.mjs";
 import { getRuntimeHealth, refreshRuntimeHealth } from "./engines/runtime-env.mjs";
 import {
   buildSceneTimelineVideo,
@@ -58,7 +60,7 @@ import {
   renderParallaxVideo,
   sliceStickerSheet,
 } from "./engines/compositor.mjs";
-import { runGeminiTts, runLyriaMusic, runMediaTranscribe, TTS_VOICES } from "./engines/audio.mjs";
+import { runGeminiTts, runLyriaMusic, resolveLyriaConfig, runMediaTranscribe, LYRIA_MODEL, LYRIA_MODELS, LEGACY_LYRIA_MODEL, TTS_VOICES } from "./engines/audio.mjs";
 import { generateStudioVideo } from "./engines/video.mjs";
 import {
   clearVertexTokenCache,
@@ -78,6 +80,7 @@ import {
   MAX_AUDIT_PREVIEW_BYTES,
   mutateWorkflowState,
   preflightFlowPack,
+  hasPlannedMusicModel,
   recordTrustedScript,
   saveWorkflowState,
   scaffoldFlowPack,
@@ -95,7 +98,9 @@ import { accountBook } from "./engines/flow-account-book.mjs";
 import { macProjectBookmark } from "./engines/flow-mac-start.mjs";
 import { macReceipt } from "./engines/flow-receipt.mjs";
 import { createGoogleAccount } from "./engines/google-account.mjs";
-import { createFlowVideoImport, openGoogleFlow, commitFlowMp4, canImportFlowVideo } from "./engines/google-flow.mjs";
+import { createFlowMusic } from "./engines/flow-music.mjs";
+import { inspectMusic, openFlowMusic, saveEditRecord } from "./engines/music-file.mjs";
+import { createFlowMusicImport, createFlowVideoImport, openGoogleFlow, commitFlowMp4, canImportFlowVideo } from "./engines/google-flow.mjs";
 import { createFlowBrowser } from "./engines/flow-browser.mjs";
 import { completeFlowImage } from "./engines/flow-image.mjs";
 
@@ -170,6 +175,22 @@ const { dataDir: DATA_DIR } = parseArgs(process.argv);
 const CONFIG_FILE = path.join(DATA_DIR, "config.json");
 const googleAccount = createGoogleAccount(DATA_DIR);
 const importFlowVideo = createFlowVideoImport();
+const importFlowMusic = createFlowMusicImport();
+function musicProject(projectId) {
+  const project = resolveOrCreateProject(projectId, "audio");
+  if (project.id !== projectId) throw new Error("请重新选择原工程。");
+  return project;
+}
+const studioMusic = createFlowMusic({
+  directory: DATA_DIR,
+  verifyProject: musicProject,
+  save(projectId, result, title, musicJobId) {
+    const project = musicProject(projectId);
+    const found = project.audioTracks?.find(track => track.musicJobId === musicJobId);
+    if (found) return { audio: found, project };
+    return storeAudioTrack(project, result, { kind: "music", title, imported: true, musicJobId });
+  },
+});
 const flowStudio = createFlowStudio(DATA_DIR);
 const windowsFlow=process.platform==="win32" ? createWindowsFlowDriver() : null;
 const desktopFlow = createMacFlow({
@@ -1100,6 +1121,34 @@ function commitProject(projectId, mutateFn, { setActive = false, expectedRev = n
   } finally {
     if (ownLock) ownLock();
   }
+}
+
+// Only the original media file and small track metadata belong in the project.
+// Edit state stays on disk. A new take never replaces a user's current mix.
+function storeAudioTrack(project, result, { kind, title, prompt, voiceName, editTrackId, workflow = false, imported = false, musicJobId }) {
+  const stamp = Date.now().toString(36) + "_" + crypto.randomUUID().slice(0, 8);
+  const file = path.join(projectDir(project.id), `${workflow ? "wf_" : ""}${kind}_${stamp}${result.ext}`);
+  fs.writeFileSync(file, result.buffer, { flag: "wx", mode: 0o600 });
+  const entry = {
+    id: "aud_" + stamp, kind, title, prompt, voiceName: kind === "tts" ? voiceName : null,
+    ...(result.model ? { model: result.model } : {}),
+    ...(result.durationSec ? { durationSec: result.durationSec } : {}),
+    ...(editTrackId ? { editTrackId } : {}),
+    ...(imported ? { operation: "import" } : {}),
+    ...(musicJobId ? { musicJobId } : {}),
+    canEdit: saveEditRecord(file, result),
+    mimeType: result.mimeType, sizeBytes: result.buffer.length, path: file, createdAt: new Date().toISOString(),
+  };
+  const updated = commitProject(project.id, latest => {
+    latest.audioTracks = [...(latest.audioTracks || []), entry].slice(-20);
+    latest.timeline ||= { clips: [] };
+    if (kind === "music" && !editTrackId && (workflow || !latest.timeline.bgmPath)) {
+      latest.timeline.bgmPath = file;
+      latest.timeline.bgmStartSec = 0;
+    }
+    if (kind === "tts" && !latest.timeline.voicePath) latest.timeline.voicePath = file;
+  });
+  return { audio: entry, project: updated };
 }
 
 function listProjectSummaries() {
@@ -2616,40 +2665,17 @@ function buildWorkflowPrimitives() {
       };
     },
     "audio.music": async ({ args, project, signal }) => {
-      const pDir = projectDir(project.id);
-      ensureDir(pDir);
+      const prompt = args.prompt || "cinematic warm ambient synth";
       const res = await runLyriaMusic(CONFIG_FILE, {
-        prompt: args.prompt || "cinematic warm ambient synth",
-        mood: args.mood || "",
-        bpm: args.bpm ? Number(args.bpm) : undefined,
-        instrumental: args.instrumental !== false,
-        signal,
+        prompt, model: args.model, mood: args.mood || "", bpm: args.bpm ? Number(args.bpm) : undefined,
+        instrumental: args.instrumental !== false, signal,
       });
-      const stamp = Date.now().toString(36);
-      const outPath = path.join(pDir, `wf_music_${stamp}${res.ext}`);
-      fs.writeFileSync(outPath, res.buffer);
-      const entry = {
-        id: `aud_${stamp}`,
-        kind: "music",
-        title: `BGM · ${(args.prompt || "Flow").slice(0, 18)}`,
-        mimeType: res.mimeType,
-        sizeBytes: res.buffer.length,
-        path: outPath,
-        createdAt: new Date().toISOString(),
-      };
-      const committed = commitProject(
-        project.id,
-        (latest) => {
-          latest.audioTracks = [...(latest.audioTracks || []), entry].slice(-20);
-          if (!latest.timeline) latest.timeline = { clips: [] };
-          latest.timeline.bgmPath = outPath;
-        },
-        { setActive: false }
-      );
+      const saved = storeAudioTrack(project, res, {
+        kind: "music", prompt, title: `BGM · ${prompt.slice(0, 18)}`, workflow: true,
+      });
       return {
-        project: committed,
-        path: outPath,
-        outputs: [{ kind: "audio", label: "Lyria 3.5 BGM", path: outPath }],
+        project: saved.project, path: saved.audio.path,
+        outputs: [{ kind: "audio", label: res.model === "lyria-4" ? "Lyria 4 BGM" : "Lyria 3.5 BGM", path: saved.audio.path }],
       };
     },
     "audio.tts": async ({ args, project, signal }) => {
@@ -2755,13 +2781,19 @@ function buildWorkflowPrimitives() {
       const transitionSec = Number.isFinite(args.transitionSec) ? Number(args.transitionSec) : 0.35;
       const hasExplicitClips = Array.isArray(args.clips) && args.clips.length > 0;
       const derivedFromStickers = !hasExplicitClips && Boolean(args.useProjectStickers) && clips.length > 0;
+      // Preserve the no-music behavior of packs with a skipped score step.
+      const useBgm = args.bgmPath !== undefined || args.bgmStartSec !== undefined || args.bgmFadeSec !== undefined;
       // Commit timeline configuration BEFORE rendering so concurrent edits made DURING FFmpeg render are NEVER clobbered!
-      commitProject(
+      const beforeRender = commitProject(
         project.id,
         (latest) => {
           if (!latest.timeline) latest.timeline = { clips: [] };
           if (hasExplicitClips || derivedFromStickers) latest.timeline.clips = clips;
-          if (args.bgmPath !== undefined) latest.timeline.bgmPath = bgmPath;
+          if (useBgm) {
+            if (args.bgmPath === undefined) bgmPath = latest.timeline.bgmPath || null;
+            const sourceSec = latest.audioTracks?.find(track => track.path === bgmPath)?.durationSec;
+            Object.assign(latest.timeline, resolveBgmTiming(latest.timeline, bgmPath, args, sourceSec), { bgmPath });
+          }
           if (Number.isFinite(args.bgmVolume)) latest.timeline.bgmVolume = bgmVolume;
           if (args.voicePath !== undefined) latest.timeline.voicePath = voicePath;
           if (Number.isFinite(args.voiceVolume)) latest.timeline.voiceVolume = voiceVolume;
@@ -2774,6 +2806,8 @@ function buildWorkflowPrimitives() {
         clips,
         bgmPath,
         bgmVolume,
+        bgmStartSec: useBgm ? beforeRender.timeline.bgmStartSec : 0,
+        bgmFadeSec: useBgm ? beforeRender.timeline.bgmFadeSec : 0,
         voicePath,
         voiceVolume,
         outMp4Path: outMp4,
@@ -2911,7 +2945,7 @@ function summarizeProjectMarkdown(project, svgManifest = null) {
 // ============================================================================
 
 const server = new Server(
-  { name: "craft-flow", version: "0.3.6" },
+  { name: "craft-flow", version: "0.4.1" },
   { capabilities: { tools: {}, resources: {} } }
 );
 
@@ -3294,14 +3328,18 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
     },
     {
       name: "generate_audio",
-      title: "Audio Studio (Lyria 3.5 BGM & Gemini TTS)",
-      description: "Generate instrumental BGM via Lyria 3.5 (kind='music') or narration voiceover via Gemini 3.8 Flash TTS (kind='tts') and attach to project.",
+      title: "Audio Studio (Lyria 4, Lyria 3.5 & Gemini TTS)",
+      description: "Paid API only. Compose music or synthesize Gemini 3.8 Flash TTS narration. Lyria 4 costs $0.10 per generation or edit via a paid Gemini API key. Lyria 3.5 costs $0.08. Never spends Flow Music credits. Confirm the paid route before submitting.",
       inputSchema: {
         type: "object",
         required: ["kind"],
         properties: {
           projectId: { type: "string" },
           kind: { type: "string", enum: ["music", "tts"] },
+          model: { type: "string", enum: LYRIA_MODELS, default: LEGACY_LYRIA_MODEL, description: "Music only. Use lyria-4 for 45s to 5min, instrumental references or edits. Omitted model preserves 3.5." },
+          useGeminiKey: { type: "boolean", description: "Explicitly use the configured Gemini API key on the official endpoint for this Lyria 4 request only, even if Vertex is selected. Requires user consent." },
+          referenceDataUrl: { type: "string", description: "Lyria 4 only. One base64 MP3/WAV instrumental reference, 3–307s, up to 6 MiB. Sent to the configured API." },
+          editTrackId: { type: "string", description: "Lyria 4 only. Give the ID of an editable project track and describe a change in prompt. Saves a new take. Excludes referenceDataUrl." },
           prompt: { type: "string", description: "Music style prompt (kind='music') or spoken script (kind='tts')." },
           mood: { type: "string" },
           bpm: { type: "number" },
@@ -3363,6 +3401,8 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
           preserveClipAudio: { type: "boolean", description: "Preserve & crossfade native audio from video clips (default true)." },
           bgmPath: { type: "string" },
           bgmVolume: { type: "number" },
+          bgmStartSec: { type: "number", minimum: 0, description: "Start the music at this source position in seconds. Resets on track change. Loops as needed." },
+          bgmFadeSec: { type: "number", minimum: 0, description: "Seconds for each BGM fade-in and fade-out, capped at half the scene length. Zero disables fades." },
           voicePath: { type: "string" },
           voiceVolume: { type: "number" },
           transitionSec: { type: "number" },
@@ -3508,7 +3548,11 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
       inputSchema: {
         type: "object",
         required: ["path"],
-        properties: { path: { type: "string" }, expectedSha: { type: "string" } },
+        properties: {
+          path: { type: "string" },
+          expectedSha: { type: "string" },
+          audioChunk: { type: "integer", minimum: 0, description: "Opt into chunked playback of oversized MP3/WAV. Start at zero." },
+        },
       },
       _meta: { ui: { visibility: ["app"] } },
     },
@@ -3598,6 +3642,23 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
       title: "UI Save Config",
       description: "App-only save Gemini API Key / Google OAuth (Vertex AI ADC) / Veo settings.",
       inputSchema: { type: "object", properties: {} },
+      _meta: { ui: { visibility: ["app"] } },
+    },
+    {
+      name: "studio_flow_music",
+      title: "Flow Music",
+      description: "App-only. Connect a visible Flow Music conversation, prepare a draft, send only with single-use unpriced confirmation, collect its MP3, or import local audio. No API billing.",
+      inputSchema: {
+        type: "object", required: ["action"],
+        properties: {
+          action: { type: "string", enum: ["open", "import", "cancel", "inspect", "draft", "confirmSend", "collect", "forget"] },
+          connectionId: { type: "string", maxLength: 36 }, approvalId: { type: "string", maxLength: 36 },
+          pendingId: { type: "string", maxLength: 36 }, acceptUnpriced: { type: "boolean" },
+          prompt: { type: "string", maxLength: 4000 },
+          projectId: { type: "string" }, name: { type: "string" }, transferId: { type: "string" },
+          total: { type: "integer" }, offset: { type: "integer" }, chunk: { type: "string" },
+        },
+      },
       _meta: { ui: { visibility: ["app"] } },
     },
     {
@@ -3756,6 +3817,7 @@ const ALWAYS_READ_ONLY_TOOLS = new Set([
 ]);
 
 function requiresWritableHardlinkStorage(name, args) {
+  if (name === "studio_flow_music") return ["import", "confirmSend", "collect"].includes(args.action);
   if (name === "studio_google_flow") return ["image", "upload", "generate", "latest", "macImport", "macCollect", "browserConfirm", "browserReceive"].includes(args.action);
   if (name === "flow_browser_task") return false;
   if (name === "studio_google_account") return args.action === "login";
@@ -5044,59 +5106,50 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
       };
     }
 
-    // 17. generate_audio (Lyria 3.5 BGM + Gemini 3.8 TTS)
-    if (name === "generate_audio") {
-      const project = resolveOrCreateProject(args.projectId, "audio", "Audio 音轨工坊");
-      const pDir = projectDir(project.id);
-      ensureDir(pDir);
-
-      let result;
-      if (args.kind === "music") {
-        result = await runLyriaMusic(CONFIG_FILE, {
-          prompt: args.prompt,
-          mood: args.mood,
-          bpm: args.bpm,
-          instrumental: args.instrumental !== false,
-          signal,
-        });
-      } else {
-        result = await runGeminiTts(CONFIG_FILE, {
-          text: args.prompt,
-          voiceName: args.voiceName || "Kore",
-          stylePrompt: args.stylePrompt || "",
-          signal,
-        });
+    if (name === "studio_flow_music") {
+      if (["inspect", "draft", "confirmSend", "collect", "forget"].includes(args.action)) {
+        const state = await studioMusic(args, signal);
+        return { content: [{ type: "text", text: state.audio ? "已收取配乐。" : "OK" }], structuredContent: state };
       }
+      const result = args.action === "open" ? await openFlowMusic() : await importFlowMusic(args, signal, (buffer, fileName) => {
+        const format = inspectMusic(buffer);
+        const project = resolveOrCreateProject(args.projectId, "audio", "Audio 音轨工坊");
+        const title = path.basename(String(fileName || "Flow Music")).replace(/\.(wav|mp3)$/i, "").trim().slice(0, 96);
+        return storeAudioTrack(project, { buffer, ...format }, {
+          kind: "music", title: title || "Flow Music", imported: true,
+        });
+      });
+      return { content: [{ type: "text", text: result.audio ? "配乐已导入。" : "OK" }], structuredContent: result };
+    }
 
-      const stamp = Date.now().toString(36);
-      const outPath = path.join(pDir, `${args.kind}_${stamp}${result.ext}`);
-      fs.writeFileSync(outPath, result.buffer);
-
-      const entry = {
-        id: `aud_${stamp}`,
-        kind: args.kind,
-        title: args.title?.trim() || (args.kind === "music" ? `BGM · ${args.prompt.slice(0, 18)}` : `TTS(${args.voiceName || "Kore"}) · ${args.prompt.slice(0, 16)}`),
-        prompt: args.prompt,
-        voiceName: args.kind === "tts" ? args.voiceName || "Kore" : null,
-        mimeType: result.mimeType,
-        sizeBytes: result.buffer.length,
-        path: outPath,
-        createdAt: new Date().toISOString(),
-      };
-      const committed = commitProject(
-        project.id,
-        (latest) => {
-          latest.audioTracks = [...(latest.audioTracks || []), entry].slice(-20);
-          if (!latest.timeline) latest.timeline = {};
-          if (args.kind === "music" && !latest.timeline.bgmPath) latest.timeline.bgmPath = outPath;
-          if (args.kind === "tts" && !latest.timeline.voicePath) latest.timeline.voicePath = outPath;
-        },
-        { setActive: false }
-      );
-
+    // 17. Paid music and speech generation. No fallback to another model.
+    if (name === "generate_audio") {
+      if (!["music", "tts"].includes(args.kind)) throw new Error("请选择音乐或旁白。");
+      if (typeof args.prompt !== "string" || !args.prompt.trim()) throw new Error("请输入配乐描述、修改要求或旁白文稿。");
+      const music = args.kind === "music";
+      if (!music && (args.editTrackId != null || args.referenceDataUrl != null || args.model === "lyria-4" || args.useGeminiKey === true))
+        throw new Error("Lyria 仅用于配乐。");
+      const project = resolveOrCreateProject(args.projectId, "audio", "Audio 音轨工坊");
+      const dir = projectDir(project.id);
+      ensureDir(dir);
+      const editTrack = args.editTrackId != null ? project.audioTracks?.find(t => t.id === args.editTrackId) : null;
+      if (args.editTrackId != null && !editTrack) throw new Error("未找到当前工程的原配乐，本次未提交。");
+      const voiceName = args.voiceName || "Kore";
+      const result = music ? await runLyriaMusic(CONFIG_FILE, {
+        prompt: args.prompt, model: args.model, mood: args.mood, bpm: args.bpm,
+        instrumental: args.instrumental !== false, referenceDataUrl: args.referenceDataUrl,
+        editTrack, projectDir: dir, useGeminiKey: args.useGeminiKey === true, signal,
+      }) : await runGeminiTts(CONFIG_FILE, {
+        text: args.prompt, voiceName, stylePrompt: args.stylePrompt || "", signal,
+      });
+      const prefix = editTrack ? "Edit" : music ? "BGM" : `TTS(${voiceName})`;
+      const saved = storeAudioTrack(project, result, {
+        kind: args.kind, prompt: args.prompt, voiceName, editTrackId: editTrack?.id,
+        title: (typeof args.title === "string" && args.title.trim()) || `${prefix} · ${args.prompt.slice(0, 18)}`,
+      });
       return {
-        content: [{ type: "text", text: `音频已生成 [${args.kind}] (${(result.buffer.length / 1024).toFixed(0)} KB)：\`${outPath}\`` }],
-        structuredContent: { audio: entry, project: committed },
+        content: [{ type: "text", text: `音频已生成 [${result.model || args.kind}] (${(result.buffer.length / 1024).toFixed(0)} KB) · ${saved.audio.path}` }],
+        structuredContent: saved,
       };
     }
 
@@ -5228,7 +5281,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
         (latest) => {
           if (!latest.timeline) latest.timeline = { clips: [] };
           if (localizedClips) latest.timeline.clips = localizedClips;
-          if (args.bgmPath !== undefined) latest.timeline.bgmPath = args.bgmPath ? normalizeTimelineRef(args.bgmPath, "bgm") : null;
+          const bgmPath = args.bgmPath === undefined ? latest.timeline.bgmPath : normalizeTimelineRef(args.bgmPath, "bgm");
+          const sourceSec = latest.audioTracks?.find(track => track.path === bgmPath)?.durationSec;
+          Object.assign(latest.timeline, resolveBgmTiming(latest.timeline, bgmPath, args, sourceSec), { bgmPath });
           if (Number.isFinite(args.bgmVolume)) latest.timeline.bgmVolume = Number(args.bgmVolume);
           if (args.voicePath !== undefined) latest.timeline.voicePath = args.voicePath ? normalizeTimelineRef(args.voicePath, "voice") : null;
           if (Number.isFinite(args.voiceVolume)) latest.timeline.voiceVolume = Number(args.voiceVolume);
@@ -5247,6 +5302,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
           clips: preCommitted.timeline.clips,
           bgmPath: preCommitted.timeline.bgmPath,
           bgmVolume: preCommitted.timeline.bgmVolume,
+          bgmStartSec: preCommitted.timeline.bgmStartSec,
+          bgmFadeSec: preCommitted.timeline.bgmFadeSec,
           voicePath: preCommitted.timeline.voicePath,
           voiceVolume: preCommitted.timeline.voiceVolume,
           preserveClipAudio: preCommitted.timeline.preserveClipAudio !== false,
@@ -5531,6 +5588,13 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
 
       let project;
       try {
+        if (hasPlannedMusicModel(pack, prepared, LYRIA_MODEL)) {
+          try {
+            resolveLyriaConfig(CONFIG_FILE, LYRIA_MODEL);
+          } catch (error) {
+            throw new Error(`${error.message} 工作流尚未启动。可在设置中选择 Gemini API Key，或关闭配乐后在音轨工坊单独生成。`);
+          }
+        }
         if (useActiveScope) {
           project = resolveOrCreateProject(hasExplicitProjectId ? args.projectId : null, "flows", `Flow · ${pack.zhName}`);
           // Write pre-run project backup snapshot before mutating an existing project (bounded to newest 10)
@@ -6100,6 +6164,13 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
       const st = fs.statSync(abs);
       const ext = path.extname(abs).toLowerCase();
       const sizeLimit = ext === ".svg" ? MAX_SVG_DISK_BYTES : MAX_STDIO_RAW_ASSET_BYTES;
+      if (args.audioChunk !== undefined && (st.size > sizeLimit || args.audioChunk !== 0)) {
+        const part = readAudioPreviewChunk(abs, args.audioChunk, args.expectedSha);
+        return {
+          content: [{ type: "text", text: `Loaded audio chunk ${part.audioChunk}` }],
+          structuredContent: part,
+        };
+      }
       if (st.size > sizeLimit) {
         const actualMb = st.size / 1024 / 1024;
         const limitMb = sizeLimit / 1024 / 1024;

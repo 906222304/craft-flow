@@ -6,18 +6,32 @@ import test from "node:test";
 
 const root=fileURLToPath(new URL("../",import.meta.url));
 const read=file=>readFileSync(resolve(root,file),"utf8");
-const version=JSON.parse(read("plugin.json")).version;
+const {version, displayName}=JSON.parse(read("plugin.json"));
+const stable="0.3.6";
 
-test("Mac release and Windows preview use separate downloads with a working Windows path",()=>{
+test("Mac stable, Mac music preview and Windows preview have separate working download paths",()=>{
   for (const file of ["package.json","package-lock.json"]) assert.equal(JSON.parse(read(file)).version, version);
   const download="https://github.com/ZSeven-W/craft-flow/releases/download/v";
-  const url=download+version+"/";
+  assert.match(displayName,/Flow Music Preview/);
+  assert.notEqual(version,stable);
+  const url=download+stable+"/";
+  const musicTag="https://github.com/ZSeven-W/craft-flow/releases/tag/v"+version+"-preview";
+  const musicZip=download+version+"-preview/Craft-Flow-"+version+"-Mac-preview.zip";
+  for (const guide of ["docs/INSTALL_AGENT.md","docs/FLOW_QUICKSTART.md"]) {
+    assert.ok(read(guide).includes("]("+musicTag+")"),guide);
+    assert.ok(read(guide).includes("/releases/tag/v"+stable+")"),guide);
+  }
   const preview=read("docs/WINDOWS_QUICKSTART.md").match(/^# Craft Flow · Windows x64 预览版 (\d+\.\d+\.\d+)$/m)?.[1];
-  assert.ok(preview && preview!==version);
+  assert.ok(preview && preview!==version && preview!==stable);
   const windows=download+preview+"/Craft-Flow-"+preview+"-Windows-x64-preview.zip";
   for (const guide of ["README.md","docs/README.zh-CN.md"]) {
     const body=read(guide);
-    for (const name of ["Craft-Flow-"+version+"-Mac.zip","Craft-Flow-Mac.html"]) {
+    assert.ok(body.includes("]("+musicZip+")"));
+    assert.ok(body.includes("]("+musicTag+")"));
+    assert.ok(body.includes("/releases/tag/v"+stable+")"));
+    assert.ok(!body.includes(download+version+"/"));
+    assert.ok(body.indexOf(url+"Craft-Flow-"+stable+"-Mac.zip")<body.indexOf(musicTag));
+    for (const name of ["Craft-Flow-"+stable+"-Mac.zip","Craft-Flow-Mac.html"]) {
       assert.ok(body.includes("]("+url+name+")"),guide+" → "+name);
     }
     assert.ok(body.includes("`%USERPROFILE%\\.gemini\\config\\plugins\\`"));
@@ -25,7 +39,8 @@ test("Mac release and Windows preview use separate downloads with a working Wind
     assert.match(body,/Antigravity App 2\.34\.0/);
     assert.match(body,/unsigned|未签名/);
     assert.ok(body.includes("]("+windows+")"));
-    assert.ok(!body.includes(url+"Craft-Flow-"+version+"-Windows"));
+    assert.ok(!body.includes(url+"Craft-Flow-"+stable+"-Windows"));
+    assert.ok(!body.includes(download+version+"-preview/Craft-Flow-"+version+"-Windows"));
     assert.match(body,/generate_video/);
     assert.match(body,/\.\/screenshots\/|docs\/screenshots\//);
     assert.doesNotMatch(body,/\b0\.2\.0\b|git clone|--with-flow-link/);

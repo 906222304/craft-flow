@@ -7,6 +7,7 @@
 | Platform | Setup |
 | --- | --- |
 | [macOS 0.3.6](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.3.6) | [Mac 安装与使用 · Mac quick start](FLOW_QUICKSTART.md). The user must grant Antigravity Accessibility access to control Chrome. Manual import remains available without it. |
+| [macOS 0.4.1 music preview](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.1-preview) | Install only when the user requests this preview. Otherwise choose 0.3.6 on Mac. Both use the same plugin folder. Automatic MP3 retrieval is experimental. |
 | [Windows x64 preview 0.3.5](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.3.5) | [Windows 安装与使用 · Windows quick start](WINDOWS_QUICKSTART.md) and [device checks](WINDOWS_VERIFY.md). Use the Windows ZIP under a standard user account. Its native helpers are unsigned. Live sign-in, credit spending and automatic return still need Windows device testing. |
 
 Use the [release assets](https://github.com/ZSeven-W/craft-flow/releases) for the intended version and platform. Check the asset name and published checksum, when available. Skip the automatically generated source archives for a normal install. If the matching package is missing, report that and keep the current installation intact.
@@ -96,13 +97,15 @@ On the Mac build host, install the locked dependencies with `npm ci`. The Mac pa
 ```bash
 npm run build
 CRAFT_FLOW_REQUIRE_BUNDLED_NODE=1 npm test
-CRAFT_FLOW_REQUIRE_BUNDLED_NODE=1 npm run package:release -- .tmp/release sample.jpg sample.mp4
+CRAFT_FLOW_REQUIRE_BUNDLED_NODE=1 npm run package:release -- --preview .tmp/release
 (cd .tmp/release && shasum -a 256 -c SHA256.txt)
 ```
 
+The preview build writes only the Mac preview ZIP and SHA256.txt. On a stable checkout, replace `--preview .tmp/release` with `.tmp/release sample.jpg sample.mp4` to include the offline demo.
+
 The sample arguments refer to the approved 2720 × 1530 paper boat JPEG and the separate 640 × 360 eight-second MP4 with sound. Use only material cleared for distribution. The demo embeds the original samples and the complete Mac ZIP. To reuse those samples from a previous local demo page, extract the JPEG and MP4 data URLs without executing its scripts. If you change either sample, update the demo captions, dimensions and price examples accordingly. To regenerate the bilingual cover art from the offline panel, use `python3 scripts/render-readme.py sample.jpg`.
 
-The Mac release contains the Mac ZIP, its offline demo and SHA256.txt. Packaging verifies the installer, embedded download and both README links locally. Use a separate directory for each release. For the Mac ZIP alone, run `npm run package:mac -- .tmp/mac`.
+The stable Mac release contains the Mac ZIP, its offline demo and SHA256.txt. Packaging verifies the installer, embedded download and both README links locally. Use a separate directory for each release. For the Mac ZIP alone, run `npm run package:mac -- .tmp/mac`.
 
 ### Windows x64 preview builds
 

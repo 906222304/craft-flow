@@ -3,7 +3,9 @@ import path from "node:path";
 import os from "node:os";
 
 const LIMIT = 128 * 1024 * 1024;
+const MUSIC_LIMIT = 64 * 1024 * 1024;
 const unavailable = "无法确认这次下载的原件。请将官网下载的图片或 MP4 拖入插件，无需重新生成。";
+const musicUnavailable = "无法确认这次下载的配乐。请将下载的 MP3 或 WAV 导入音轨工坊，无需重新生成。";
 
 // Match only the observed Flow naming convention. No path, URL or wildcard from the page.
 export function flowDownloadName(title, mode = "video", tile = false) {
@@ -73,6 +75,30 @@ export function watchFlowOriginal(title, output, {signal, mode = "video", tile =
   signal?.throwIfAborted();
   if (mode !== "image" && mode !== "video") throw new Error(unavailable);
   const matches = flowDownloadName(title, mode, tile);
+  return watchOriginal(matches, output, {signal, mode, directory, timeout});
+}
+
+// Only arm this when the caller can identify one exact, untruncated track title
+// and the requested download format. The caller still verifies the audio bytes.
+export function watchMusicOriginal(title, output, {signal, format = "mp3", directory = path.join(os.homedir(), "Downloads"), timeout = 60_000} = {}) {
+  signal?.throwIfAborted();
+  if ((format !== "mp3" && format !== "wav") || typeof title !== "string" ||
+      !/^[\p{L}\p{N}][\p{L}\p{M}\p{N} _'’&,()+-]{0,159}$/u.test(title) ||
+      title.trim() !== title || / \(\d+\)$/.test(title)) {
+    throw new Error(musicUnavailable);
+  }
+  const expected = title.normalize("NFC");
+  function matches(name) {
+    if (typeof name !== "string" || !name.endsWith("." + format)) return false;
+    const stem = name.slice(0, -4).normalize("NFC");
+    return stem === expected || (stem.startsWith(expected) && /^ \([1-9]\d{0,5}\)$/.test(stem.slice(expected.length)));
+  }
+  return watchOriginal(matches, output, {signal, mode:"music", directory, timeout});
+}
+
+function watchOriginal(matches, output, {signal, mode, directory, timeout}) {
+  const music = mode === "music";
+  const maxBytes = music ? MUSIC_LIMIT : mode === "image" ? 6 * 1024 * 1024 : LIMIT;
   const start = Date.now();
   const limit = Math.min(timeout, 60_000);
   let watcher, deadline, settle, candidate, stopped = false;
@@ -90,15 +116,16 @@ export function watchFlowOriginal(title, output, {signal, mode = "video", tile =
     if (error) reject(error);
     else resolve();
   }
-  const cancel = () => stop(new Error(unavailable));
+  const cancel = () => stop(new Error(music ? musicUnavailable : unavailable));
   function inspect(name) {
     if (stopped || !matches(name)) return;
     try {
       const file = path.join(directory, name);
       const info = fs.lstatSync(file, {throwIfNoEntry:false});
       if (!info || info.birthtimeMs < start || info.mtimeMs < start || !info.size) return;
-      if (!regular(info) || (mode==="image" && info.size>6*1024*1024) || (candidate && candidate !== name)) return cancel();
-      candidate = name;
+      if (!regular(info) || info.size > maxBytes || (candidate &&
+          (candidate.name !== name || candidate.dev !== info.dev || candidate.ino !== info.ino))) return cancel();
+      candidate = {name, dev:info.dev, ino:info.ino};
       clearTimeout(settle);
       settle = setTimeout(() => {
         if (stopped) return;
@@ -116,9 +143,10 @@ export function watchFlowOriginal(title, output, {signal, mode = "video", tile =
     watcher = fs.watch(directory, {recursive:false}, (_, name) => inspect(name));
     watcher.on("error", cancel);
   } catch {
-    throw new Error("无法接收「下载」文件夹中的原片。请下载后手动导入。");
+    throw new Error(music ? musicUnavailable : "无法接收「下载」文件夹中的原片。请下载后手动导入。");
   }
-  deadline = setTimeout(() => stop(new Error("60 秒内未收到原件。请检查 Chrome 下载位置，或将作品拖入插件。")), limit);
+  deadline = setTimeout(() => stop(new Error(music ? "60 秒内未收到配乐。请将下载的 MP3 或 WAV 导入音轨工坊，无需重新生成。" :
+    "60 秒内未收到原件。请检查 Chrome 下载位置，或将作品拖入插件。")), limit);
   signal?.addEventListener("abort", cancel, {once:true});
   return {result, cancel};
 }

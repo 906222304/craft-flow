@@ -1110,6 +1110,16 @@ function shouldRunStep(step, scope) {
   return Boolean(s && s !== "false" && s !== "0" && s !== "null" && s !== "undefined");
 }
 
+// Validate routes known from pack inputs before running earlier billable steps.
+// Conditions and models based on future outputs are checked by the primitive.
+export function hasPlannedMusicModel(pack, { inputs, effectivePreSteps }, model) {
+  const steps = pack.runtime === "declarative" ? pack.steps : effectivePreSteps;
+  const scope = { inputs };
+  return (steps || []).some(step => step.action === "audio.music" &&
+    !/\{\{\s*(steps|project)\./.test(step.when) && shouldRunStep(step, scope) &&
+    resolveTemplates(step.args?.model, scope) === model);
+}
+
 function expandHomeSimple(p) {
   const s = String(p || "").trim();
   if (s === "~") return os.homedir();

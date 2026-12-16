@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "registryName": "Craft Flow 首发工作流广场",
   "enRegistryName": "Craft Flow Launch Workflow Plaza",
-  "updatedAt": "2026-12-14",
+  "updatedAt": "2026-12-16",
   "categories": [
     { "id": "all", "label": "全部精选", "enLabel": "All Featured" },
     { "id": "effects", "label": "立体 3D", "enLabel": "3D & FX" },
@@ -93,14 +93,14 @@
       "category": "film",
       "runtime": "declarative",
       "author": "Craft Flow Official",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "featured": false,
       "tags": ["老照片修复", "2.5D呼吸感", "怀旧配乐"],
       "enTags": ["Restoration", "2.5D Motion", "Lyria Score"],
       "useCase": "适合纪念照立体复活、家庭相册微电影、复古情绪短片",
       "enUseCase": "Great for bringing keepsake photos to life & nostalgic mini-films",
-      "description": "将照片拆为 2K 清晰前背景图层，渲染柔和呼吸感 2.5D 立体复活短片，可选一键叠加 Lyria 3.5 怀旧钢琴配乐。",
-      "enDescription": "Split any photo into crisp 2K foreground/background RGBA slabs, render gentle breathing 2.5D parallax motion, and optionally score with Lyria 3.5 piano.",
+      "description": "将照片拆为 2K 图层，制作有纵深感的 2.5D 短片。可选 Lyria 4 或 3.5 生成怀旧配乐。",
+      "enDescription": "Turn a photo into a layered 2K parallax clip with an optional nostalgic score by Lyria 4 or 3.5.",
       "packDir": "packs/old-photo-revive"
     },
     {
@@ -111,14 +111,14 @@
       "category": "film",
       "runtime": "declarative",
       "author": "Craft Flow Official",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "featured": false,
       "tags": ["立体片头", "材质塑字", "电影推镜"],
       "enTags": ["Title Card", "Sculpted Type", "Dolly Motion"],
       "useCase": "适合 B站/YouTube/X 视频开场片头、品牌发布会主视觉动效",
       "enUseCase": "Great for YouTube/X video intros & product launch title bumpers",
-      "description": "把大字塑形成琥珀玻璃/青瓷/番茄/钛金等真实材质，再自动渲染 16:9 电影推镜动态片头 MP4。",
-      "enDescription": "Sculpt your title out of amber glass, porcelain, tomatoes, or brushed titanium and automatically render a 16:9 cinematic dolly-in MP4 intro.",
+      "description": "用琥珀玻璃、青花瓷等材质塑造立体字，生成 16:9 动态片头。可选 Lyria 4 或 3.5 配乐。",
+      "enDescription": "Sculpt your title in amber glass, porcelain or another material for a 16:9 intro with an optional Lyria 4 or 3.5 score.",
       "packDir": "packs/formfill-title-intro"
     },
     {
@@ -147,14 +147,14 @@
       "category": "social",
       "runtime": "declarative",
       "author": "Craft Flow Official",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "featured": false,
       "tags": ["表情包", "自动裁切", "Lyria配乐"],
       "enTags": ["Stickers", "Auto Slice", "Lyria BGM"],
       "useCase": "适合 IP 形象宣发短视频、贴纸套组一键出片",
       "enUseCase": "Great for IP launch teasers & turning sticker sets into instant reels",
-      "description": "生成原生透明 RGBA 贴纸套组 → 自动裁切 → 可选生成 Lyria 3.5 BGM 配乐 → 自动送入 Scene Builder 拼成短视频。",
-      "enDescription": "Generate native-alpha RGBA sticker sheets → auto-slice PNGs → optionally compose Lyria 3.5 BGM → sequence straight into a Scene Builder MP4 reel.",
+      "description": "生成透明贴纸套组，自动裁切并排成动态短片。可选 Lyria 4 或 3.5 配乐。",
+      "enDescription": "Generate transparent stickers, slice them into a reel and optionally add music with Lyria 4 or 3.5.",
       "builtin": true
     }
   ]

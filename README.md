@@ -1,20 +1,105 @@
-# Craft Flow
+<p align="center">
+  <img src="assets/logo.svg" alt="Craft Flow" width="92" />
+</p>
 
-**English** · [简体中文](docs/README.zh-CN.md)　|　[Creative tools and gallery](docs/CREATIVE_TOOLS.md) · [Build a workflow](docs/FLOW_PACK_AUTHORING.md)
+<h1 align="center">Craft Flow</h1>
+
+<p align="center">
+  <strong>Create images and videos in Antigravity with your own Google Flow credits — then refine layers, SVG text, music and timelines locally.</strong><br />
+  <sub>No API key or Chrome extension for Flow credits &bull; Multi-Gmail isolated drafts &bull; Image and video quotes &bull; 12 creative modules &bull; 8 Open Flow Packs &bull; Lyria 4 in the Mac 0.4.1 preview &bull; MIT Open Source</sub>
+</p>
+
+<p align="center">
+  <b>English</b> &middot; <a href="docs/README.zh-CN.md">简体中文</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.6/Craft-Flow-0.3.6-Mac.zip"><strong>Download Mac 0.3.6 stable ZIP</strong></a> &middot;
+  <a href="https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.1-preview">Mac 0.4.1 music preview</a> &middot;
+  <a href="https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.6/Craft-Flow-Mac.html">Offline Mac Demo</a> &middot;
+  <a href="docs/CREATIVE_TOOLS.md">Creative Tools &amp; Gallery</a> &middot;
+  <a href="docs/FLOW_QUICKSTART.md">Mac Setup</a> &middot;
+  <a href="docs/WINDOWS_QUICKSTART.md">Windows x64 Preview</a> &middot;
+  <a href="#ecosystem">ZSeven-W Ecosystem</a>
+</p>
+
+<br />
+
+<p align="center">
+  <img src="docs/hero-preview.png" alt="A blue paper sailboat and the Google Flow price check in Craft Flow. The account and price are examples." width="100%" />
+</p>
+<p align="center"><sub>Sign in to Google in your regular Chrome window, check exact Flow credit costs in Craft Flow, confirm once, and bring original images into layers and videos into your timeline.</sub></p>
+
+## Why Craft Flow
 
 **Create images and videos in Antigravity with your own Google Flow credits.** Sign in to Google in your usual Chrome window. Write a prompt, check the price and confirm in Craft Flow. Imported images become layers and videos become timeline clips. No API key or Chrome extension is required for this workflow.
 
-**[Download Craft Flow 0.3.6 for Mac](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.6/Craft-Flow-0.3.6-Mac.zip)** · [Mac setup](docs/FLOW_QUICKSTART.md) · [Windows x64 preview guide](docs/WINDOWS_QUICKSTART.md) · [Mac release and checksums](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.3.6)
+| | |
+| --- | --- |
+| 🎟️ **Spend your own Google Flow credits** | Connect directly to your regular Chrome window without an API key, Chrome extension, or cookie scraping. Generated originals auto-import straight into local layers and timeline clips. |
+| 🧾 **Check price first, recover safely** | Click **Check credits** to inspect the exact model, aspect ratio and credit quote before spending anything. Resume queued checks within 30 minutes or look for completed work for up to 7 days without resubmitting. |
+| 👤 **Multi-Gmail switching with isolated drafts** | Switch between Gmail accounts right inside the panel (remembers up to 10 recent accounts via masked address and hash). Each account keeps its own prompt draft. |
+| 🧊 **4-Layer RGBA 3D Explode &amp; Live SVG** | Arrange layers, inspect 3D exploded depth, double-click live `<text>` typography in layered SVGs, and trim timelines locally — or connect Gemini API / Vertex AI for automated extraction, 8K alpha upscale and AI edits. |
+| 🎵 **Lyria 4 &amp; Flow Music + Scene Builder** | Try keyless music and experimental MP3 retrieval in the Mac 0.4.1 preview. The separately billed Gemini API also supports Lyria 4 generation and segment edits. |
+| 🧩 **Open Workflow Plaza &amp; SHA-256 Audit** | Ships with 12 creative modules and 8 curated Flow Packs (including Naked-Eye 3D and Native RGBA Stickers). Review external scripts before running them. Craft Flow uses SHA-256 to check whether files in the pack have changed. |
 
-![A blue paper sailboat and the Google Flow price check in Craft Flow. The account and price are examples.](docs/hero-preview.png)
+## Visual Gallery
+
+<table>
+  <tr>
+    <th width="50%">Check Credits Before Spending</th>
+    <th width="50%">Multi-Gmail Account Switching</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="docs/screenshots/en-flow-price.png" alt="Craft Flow Google Flow credit quote check panel (example account and quote)" width="82%" />
+      <p><sub>Verify active account, model, aspect ratio and exact credit quote before confirming generation. Example account and price.</sub></p>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/en-flow-accounts.png" alt="Craft Flow multi-Gmail account switcher with isolated drafts (example accounts)" width="96%" />
+      <p><sub>Switch Gmail accounts across Chrome windows with isolated drafts and masked local history. Example accounts and balances.</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <th>4-Layer RGBA Canvas &amp; 3D Explode</th>
+    <th>Live Editable Layered SVG Studio</th>
+  </tr>
+  <tr>
+    <td>
+      <img src="docs/screenshots/en-extract-3d.png" alt="Craft Flow 4-layer RGBA canvas with interactive 3D Explode orbit and 8K upscale inspector" width="100%" />
+      <p><sub>Decompose flat images into pixel-aligned RGBA layers with 3D Explode orbit, per-layer 8K alpha upscale, Outpaint and Polish.</sub></p>
+    </td>
+    <td>
+      <img src="docs/screenshots/en-svg-editor.png" alt="Craft Flow live editable layered SVG editor with embedded photography" width="100%" />
+      <p><sub>Double-click vector <code>&lt;text&gt;</code> on canvas to edit typography live, adjust CSS filters, or AI-edit embedded image layers.</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <th>Naked-Eye 3D Pop-Out Motion (Flow Pack)</th>
+    <th>Open Workflow Plaza &amp; SHA-256 Audit</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="docs/screenshots/naked-eye-3d-demo.webp" alt="Live output from Craft Flow naked-eye-3d Flow Pack with 30fps parallax sway" width="68%" />
+      <p><sub>Built-in <code>naked-eye-3d</code> Flow Pack: RGBA foreground breaks outside all four frame borders with cast shadows and 30fps parallax MP4.</sub></p>
+    </td>
+    <td>
+      <img src="docs/screenshots/en-plaza.png" alt="Craft Flow Open Workflow Plaza showing 8 curated Flow Packs" width="100%" />
+      <p><sub>Browse 8 curated Flow Packs, import custom pipelines, and inspect full <code>flow.json</code> + script source via the <a href="docs/screenshots/en-source-audit.png">SHA-256 Audit Modal</a>.</sub></p>
+    </td>
+  </tr>
+</table>
 
 ## Choose your installer
+
+**[Download Craft Flow 0.3.6 for Mac](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.6/Craft-Flow-0.3.6-Mac.zip)** · [Mac setup](docs/FLOW_QUICKSTART.md) · [Windows x64 preview guide](docs/WINDOWS_QUICKSTART.md) · [Mac release and checksums](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.3.6)
 
 Use [Antigravity App 2.34.0 or later](https://antigravity.google/docs/mcp-apps/), regular Google Chrome and an [eligible Google Flow account](https://support.google.com/flow/answer/16353333?hl=en). Google requires a verified age of at least 18 and a supported region. Some features require a subscription. The IDE and CLI alone do not display the interactive panel.
 
 | Platform | Installer | Before you start |
 | --- | --- | --- |
 | Mac | [Download 0.3.6 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.6/Craft-Flow-0.3.6-Mac.zip) · [Setup and removal](docs/FLOW_QUICKSTART.md) | Connecting Chrome requires Accessibility access for Antigravity. The app can use its bundled Node.js. English or Simplified Chinese works best for Chrome and Flow controls. |
+| Mac music preview | [Download 0.4.1 preview ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.4.1-preview/Craft-Flow-0.4.1-Mac-preview.zip) · [Preview notes](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.1-preview) | Try Flow Music or the Lyria 4 API. Keyless music uses separate credits. Automatic retrieval still needs a full live plugin test. Install only one Mac version at a time. |
 | Windows x64 | [Download 0.3.5 preview ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.5/Craft-Flow-0.3.5-Windows-x64-preview.zip) · [Setup](docs/WINDOWS_QUICKSTART.md) · [Checklist](docs/WINDOWS_VERIFY.md) | Testing only. Both helpers are unsigned. Live sign-in, credit spending and automatic imports need Windows device testing. If blocked, stop and keep security protections enabled. |
 
 1. Extract the ZIP for your platform. Locate the entire `craft-flow` folder containing `plugin.json`. Before upgrading, finish pending imports and back up the old folder outside the plugins directory. Keep your existing plugin data directory.
@@ -40,16 +125,39 @@ Use [Antigravity App 2.34.0 or later](https://antigravity.google/docs/mcp-apps/)
 | Workflow | Cost and requirements |
 | --- | --- |
 | Image or video in the Google Flow panel | The selected Google Flow account supplies the credits. Review the quote before confirming. |
-| Automated layer extraction, SVG generation, Omni API and music | Configure a Gemini API key or Vertex AI under **Settings**. These providers bill separately. The chat tool `generate_video` does not use Flow credits. |
+| Automated layer extraction, SVG generation, Omni API and Lyria 3.5 | Configure a Gemini API key or Vertex AI under **Settings**. These providers bill separately. The chat tool `generate_video` does not use Flow credits. |
 | Arrange layers, edit SVG text or trim existing clips | Local operations. Rendering and export may require FFmpeg or Python. |
 
-See [12 creative modules, 8 workflows and examples](docs/CREATIVE_TOOLS.md) for dependencies and billing. When using Kinetic for local motion, supply a starting image or usable layers. Without them, a prompt may trigger an image API request.
+**Lyria 4 · Mac 0.4.1 music preview** · In **Audio → Audio Studio → Flow Music** on Mac, connect a signed-in [Flow Music](https://www.flowmusic.app/) chat in Chrome. Review the draft and confirm one send. Music uses separate credits. The cost per request is unknown and the balance may update later. The panel tries to add a single matching MP3 to an empty music track. This experimental workflow still needs end-to-end verification in the plugin. You can also import an MP3 or WAV manually. [See the music guide](docs/CREATIVE_TOOLS.md#lyria-4). The stable 0.3.6 download includes Lyria 3.5.
+
+See [12 creative modules, 8 workflows and examples](docs/CREATIVE_TOOLS.md) and [Build a workflow](docs/FLOW_PACK_AUTHORING.md) for dependencies, gallery outputs and billing. When using Kinetic for local motion, supply a starting image or usable layers. Without them, a prompt may trigger an image API request.
 
 ## Permissions and privacy
 
 - Craft Flow operates visible Flow controls in Chrome. On Mac, Accessibility lets Antigravity control other apps. The Windows preview uses UI Automation. You can also download originals yourself and drag them into the panel.
 - Complete sign-in and verification on Google’s page. Craft Flow checks the displayed email and balance without reading passwords or cookies. Submission sends your prompt to Flow. Imports match new filenames in Downloads for up to 60 seconds.
 - The local list keeps a masked address, email hash and last project path for up to 10 recent accounts. Forget saved projects from the panel. Optional API keys saved in Settings go into a local configuration file. Keep it private and run only external scripts you trust.
+
+## Ecosystem
+
+Craft Flow is part of the **[ZSeven-W](https://github.com/ZSeven-W)** open-source AI-native design, creative studio and agent infrastructure ecosystem:
+
+### Design, Creative Studios &amp; Skills
+- **[OpenPencil](https://github.com/ZSeven-W/openpencil)** — Open-source AI-native vector design tool with concurrent Agent Teams (`Design-as-Code` `.op` canvas), plus **[DSH OpenPencil](https://github.com/ZSeven-W/dsh-openpencil)** and **[Codex OpenPencil](https://github.com/ZSeven-W/codex-openpencil)** sidebar plugins
+- **[DSH Game Studio](https://github.com/ZSeven-W/dsh-game-studio)** — Describe a 2D or 3D game in one sentence, play it in the sidebar, swap in AI art, and publish to Web, GitHub Pages, or WeChat Mini Games (`< 4 MB`)
+- **[Craft Skills](https://github.com/ZSeven-W/craft-skills)** — Research-backed, eval-driven skills for AI agents (diary comics, native transparent image generation, single-path dioramas, Qwen Image Gen)
+- **[OpenLark](https://github.com/ZSeven-W/openlark)** — Open-source AI-native collaborative workspace (Docs, Sheets, Base, Slides, Whiteboard &amp; Rust MCP)
+
+### Agent Plugins, Devices, QA &amp; Memory
+- **[DSH Crew](https://github.com/ZSeven-W/dsh-crew)** — Dispatch work to DSH agents from Claude Code, Codex, Antigravity, and Grok
+- **[DSH iOS](https://github.com/ZSeven-W/dsh-ios)** &amp; **[DSH Android](https://github.com/ZSeven-W/dsh-android)** — Live iOS Simulator / USB iPhone and Android emulator / device streams inside the conversation
+- **[DSH QA](https://github.com/ZSeven-W/dsh-qa)**, **[DSH Browser](https://github.com/ZSeven-W/dsh-browser)** &amp; **[DSH Computer](https://github.com/ZSeven-W/dsh-computer)** — Evidence-backed exploratory QA, browser automation, and macOS desktop drivers
+- **[DSH Noema](https://github.com/ZSeven-W/dsh-noema)** / **[Noema](https://github.com/ZSeven-W/noema)** — Durable, inspectable local-first long-term memory for coding agents
+- **[DSH Harbor](https://github.com/ZSeven-W/dsh-harbor)** — Read-only capability ledger and cross-profile drift inspector for installed plugins
+- **[Rish App](https://github.com/ZSeven-W/rish-app)** — Local-first pocket AI agents on iOS and Android with real workspaces and tool approvals
+- **[Jian](https://github.com/ZSeven-W/jian)** · **[Zode](https://github.com/ZSeven-W/zode)** · **[agent-rs](https://github.com/ZSeven-W/agent-rs)** — Rust-native cross-platform `.op` UI framework, terminal coding CLI, and async LLM agent runtime
+
+## License &amp; Support
 
 [Installation and development](docs/INSTALL_AGENT.md) · [Report an issue](https://github.com/ZSeven-W/craft-flow/issues) · [MIT license](LICENSE)
 

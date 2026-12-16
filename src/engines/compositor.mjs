@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { sanitizeSvg } from "./svg-dom.mjs";
+import { bgmFilters, resolveBgmTiming } from "./bgm-timing.mjs";
 import { readImageDimensions } from "./png-inspect.mjs";
 import {
   getChromeBinaryPath,
@@ -987,6 +988,8 @@ export async function buildSceneTimelineVideo({
   clips = [],
   bgmPath = null,
   bgmVolume = 0.28,
+  bgmStartSec = 0,
+  bgmFadeSec = 0,
   voicePath = null,
   voiceVolume = 1.0,
   preserveClipAudio = true,
@@ -1011,6 +1014,13 @@ export async function buildSceneTimelineVideo({
   }
   if (voicePath && !fs.existsSync(voicePath)) {
     throw new Error(`找不到旁白配音文件：${voicePath}`);
+  }
+
+  const timing = resolveBgmTiming(null, bgmPath, { bgmStartSec, bgmFadeSec });
+  if (bgmStartSec > 0) {
+    const sourceSec = await probeMediaDurationSec(bgmPath);
+    if (!sourceSec) throw new Error("无法读取配乐时长。请检查 FFprobe 或将配乐入点设为 0。");
+    resolveBgmTiming(null, bgmPath, timing, sourceSec);
   }
 
   const ffmpegBin = requireFfmpeg("Scene Builder 合片渲染");
@@ -1235,7 +1245,9 @@ export async function buildSceneTimelineVideo({
       }
       if (hasBgm) {
         mixArgs.push("-stream_loop", "-1", "-i", bgmPath);
-        filterSteps.push(`[${nextIdx}:a]volume=${bgmVolume}[bgm]`);
+        // Measure the stitched result after trims, crossfades and frame rounding.
+        const sceneSec = bgmFadeSec > 0 ? await probeMediaDurationSec(stitchedPath) : null;
+        filterSteps.push(`[${nextIdx}:a]${bgmFilters(bgmVolume, timing, sceneSec)}[bgm]`);
         mixInputs.push("[bgm]");
         nextIdx++;
       }

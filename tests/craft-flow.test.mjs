@@ -4740,3 +4740,167 @@ test("Side-pane Flow round trip imports the exact approved image and MP4 into on
   }
   assert.ok(!fs.existsSync(path.join(dir,"google-session.json")));
 });
+
+test("Lyria 4 on bundled MCP routes once, keeps edit state local, preserves 3.5 and validates references", async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cf-lyria-"));
+  const config = path.join(root, "config.json");
+  const calls = [];
+  const wav = makeSilentWavBuffer(4);
+  const fixtureData = wav.toString("base64");
+  const signature = Buffer.alloc(2_000_000, 0x3e).toString("base64");
+  const httpServer = http.createServer((req, res) => {
+    let body = "";
+    req.on("data", b => body += b);
+    req.on("end", () => {
+      const payload = JSON.parse(body);
+      calls.push({ route: req.url, ...payload });
+      const prompt = payload.contents[0].parts.at(-1).text;
+      if (prompt.startsWith("unavailable")) {
+        res.writeHead(503).end(JSON.stringify({ error: { message: "offline test" } }));
+        return;
+      }
+      const parts = [{ text: "Song plan" }];
+      if (!prompt.startsWith("no music")) parts.push({
+        inlineData: { mimeType: "audio/wav", data: fixtureData },
+        ...(req.url.includes("lyria-4") && !prompt.startsWith("unsigned") ? { thoughtSignature: signature } : {}),
+      });
+      res.end(JSON.stringify({ candidates: [{ content: { parts } }] }));
+    });
+  });
+  await new Promise(resolve => httpServer.listen(0, "127.0.0.1", resolve));
+  const cfg = { apiKey: "local-fixture", baseUrl: "http://127.0.0.1:" + httpServer.address().port };
+  const configure = overrides => fs.writeFileSync(config, JSON.stringify({ ...cfg, ...overrides }));
+  configure({});
+  const client = new McpStdioClient(SERVER_BUNDLE, ["--data-dir", root], {
+    HOME: root, GEMINI_API_KEY: "", GOOGLE_API_KEY: "", NO_PROXY: "127.0.0.1,localhost",
+  });
+  t.after(() => { client.close(); httpServer.close(); fs.rmSync(root, { recursive: true, force: true }); });
+  await client.init();
+  const tools = (await client.request("tools/list")).tools;
+  assert.deepEqual(tools.find(t => t.name === "generate_audio").inputSchema.properties.model.enum, ["lyria-4", "lyria-3.5"]);
+  assert.deepEqual(tools.find(t => t.name === "studio_flow_music")._meta.ui.visibility, ["app"]);
+  const make = async () => (await client.callTool("studio_create_project", { mode: "audio" })).structuredContent.project.id;
+  const projectId = await make();
+  const v4 = { projectId, kind: "music", model: "lyria-4", prompt: "Piano in a quiet room" };
+  const call = args => client.callTool("generate_audio", { ...v4, ...args });
+  const ok = res => { assert.ok(!res.isError, res.content[0].text); return res.structuredContent; };
+  const ref = "data:audio/wav;base64," + fixtureData;
+  const first = ok(await call({ referenceDataUrl: ref, mood: "warm", bpm: 87 }));
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].route, "/v1beta/models/lyria-4:generateContent");
+  assert.deepEqual(calls[0].generationConfig.responseModalities, ["AUDIO", "TEXT"]);
+  assert.deepEqual(calls[0].contents[0].parts[0].inlineData, { mimeType: "audio/wav", data: fixtureData });
+  assert.match(calls[0].contents[0].parts[1].text, /warm.*87 BPM.*Instrumental only/);
+  assert.equal(first.project.timeline.bgmPath, first.audio.path);
+  assert.equal(first.audio.canEdit, true);
+  assert.equal(first.audio.durationSec, 4);
+  assert.deepEqual(fs.readFileSync(first.audio.path), wav);
+  assert.ok(JSON.stringify(first).length < 20_000);
+  const record = first.audio.path + ".lyria.json";
+  assert.ok(fs.statSync(record).size > 2_000_000);
+  assert.equal((await client.callTool("studio_load_asset", { path: record })).isError, true);
+  const editTrackId = first.audio.id;
+  const change = "Replace only the drum at 0:10.";
+  const take = ok(await call({ editTrackId, prompt: change, mood: "ignore", bpm: 100 }));
+  assert.equal(calls.length, 2);
+  const [part, edit] = calls[1].contents[0].parts;
+  assert.equal(part.thoughtSignature, signature);
+  assert.equal(part.inlineData.data, fixtureData);
+  assert.deepEqual(edit, { text: change });
+  assert.equal(take.project.timeline.bgmPath, first.audio.path);
+  assert.notEqual(take.audio.path, first.audio.path);
+  assert.equal(take.audio.editTrackId, editTrackId);
+  assert.equal(take.project.audioTracks.length, 2);
+  const other = await make();
+  for (const args of [
+    { editTrackId, projectId: other }, { editTrackId, referenceDataUrl: ref },
+    { editTrackId, model: "lyria-3.5" }, { model: "lyria-4-preview" },
+    { referenceDataUrl: "data:audio/wav;base64," + makeSilentWavBuffer(1).toString("base64") },
+    { referenceDataUrl: "data:audio/mpeg;base64,aGVsbG8=" },
+    { kind: "tts", editTrackId }, { kind: "tts", model: undefined, useGeminiKey: true },
+  ]) assert.equal((await call(args)).isError, true);
+  configure({ authMode: "vertex_adc" });
+  assert.equal((await call({})).isError, true);
+  assert.equal((await call({ useGeminiKey: true })).isError, true, "single-use key cannot route to a custom endpoint");
+  const blocked = await client.callTool("run_flow_pack", {
+    workflowId: "sticker-to-reel", inputs: { theme: "boat", addMusic: true, musicModel: "lyria-4" },
+  });
+  assert.equal(blocked.isError, true);
+  assert.match(blocked.content[0].text, /Lyria 4.*工作流尚未启动/);
+  configure({ baseUrl: cfg.baseUrl + "/other" });
+  assert.equal((await call({ editTrackId })).isError, true);
+  configure({});
+  fs.appendFileSync(first.audio.path, "changed");
+  assert.equal((await call({ editTrackId })).isError, true);
+  assert.equal(calls.length, 2, "invalid inputs and stale edits must not reach a paid provider");
+  assert.equal((await call({ prompt: "unavailable" })).isError, true);
+  assert.equal(calls.length, 3, "503 must not resubmit the same song");
+  assert.equal((await call({ prompt: "no music" })).isError, true);
+  assert.equal(ok(await call({ prompt: "unsigned" })).audio.canEdit, false);
+  assert.equal(ok(await call({ model: undefined })).audio.model, "lyria-3.5");
+  assert.equal(calls.at(-1).route, "/v1beta/models/lyria-3.5:generateContent");
+  ok(await client.callTool("create_flow_pack", {
+    id: "song-check", name: "Music QA", runtime: "declarative",
+    inputs: [{ id: "theme", type: "text", label: "Theme", default: "warm city lights" }],
+    steps: [{ id: "song", action: "audio.music", args: { prompt: "{{inputs.theme}}", model: "lyria-4" } }],
+  }));
+  const workflow = ok(await client.callTool("run_flow_pack", { workflowId: "song-check", inputs: { theme: "Night" } }));
+  assert.equal(calls.at(-1).route, "/v1beta/models/lyria-4:generateContent");
+  const saved = ok(await client.callTool("get_studio_state", { projectId: workflow.projectId })).activeProject;
+  assert.equal(saved.audioTracks.at(-1).model, "lyria-4");
+  assert.equal(saved.audioTracks.at(-1).canEdit, true);
+  assert.equal(saved.timeline.bgmPath, saved.audioTracks.at(-1).path);
+});
+
+test("Flow Music uses the official site and locally imports an ordered, original recording without a key", async t => {
+  const { openFlowMusic, inspectMusic } = await import("../src/engines/music-file.mjs");
+  const sites = [];
+  await openFlowMusic(async url => sites.push(url));
+  assert.deepEqual(sites, ["https://www.flowmusic.app/"]);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cf-music-import-"));
+  const client = new McpStdioClient(SERVER_BUNDLE, ["--data-dir", root], {
+    HOME: root, GEMINI_API_KEY: "", GOOGLE_API_KEY: "", GOOGLE_APPLICATION_CREDENTIALS: "",
+  });
+  t.after(() => { client.close(); fs.rmSync(root, { recursive: true, force: true }); });
+  await client.init();
+  const call = args => client.callTool("studio_flow_music", args);
+  const { project } = (await client.callTool("studio_create_project", { mode: "audio" })).structuredContent;
+  const wav = makeSilentWavBuffer(160);
+  const args = { action: "import", name: "shore.wav", projectId: project.id, total: wav.length };
+  const chunk = (offset, n, transferId) => ({ ...args, transferId, offset, chunk: wav.subarray(offset, offset+n).toString("base64") });
+  const transfer = (await call(chunk(0, 16))).structuredContent.transferId;
+  assert.equal((await call(chunk(10, 20, transfer))).isError, true);
+  assert.equal((await call({ action: "cancel", transferId: transfer })).structuredContent.cancelled, true);
+  assert.equal((await call(chunk(16, 20, transfer))).isError, true);
+  assert.equal((await call({ ...chunk(0, 32), total: 32 })).isError, true);
+  const size = 3 * 1024 * 1024;
+  let result;
+  for (let offset = 0; offset < wav.length; offset += size) {
+    const r = await call(chunk(offset, size, result?.transferId));
+    assert.ok(!r.isError, r.content[0].text);
+    result = r.structuredContent;
+  }
+  assert.equal(result.project.audioTracks.length, 1);
+  assert.equal(result.audio.durationSec, 160);
+  assert.equal(result.audio.canEdit, false);
+  assert.equal(result.project.timeline.bgmPath, result.audio.path);
+  assert.deepEqual(fs.readFileSync(result.audio.path), wav);
+  assert.throws(() => inspectMusic(Buffer.from("ID3 broken file")));
+  const ffmpeg = getRuntimeHealth().ffmpegPath;
+  if (ffmpeg) {
+    const mp3 = execFileSync(ffmpeg, ["-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
+      "-t", "300", "-b:a", "192k", "-f", "mp3", "pipe:1"], { maxBuffer: 10 * 1024 * 1024 });
+    assert.ok(mp3.length > 6_800_000);
+    assert.ok(Math.abs(inspectMusic(mp3).durationSec - 300) < 0.1);
+  }
+});
+
+test("Flow Music restores an unpriced job after restart and only its MP3 reaches the empty timeline", async t => {
+  const {replayMusicPipeline} = await import("./flow-music-pipeline.mjs");
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cf-music-replay-"));
+  t.after(() => fs.rmSync(root,{recursive:true,force:true}));
+  const frame = Buffer.alloc(417);
+  frame.set([0xff,0xfb,0x90,0]);
+  const bytes = Buffer.concat(Array(2030).fill(frame));
+  await replayMusicPipeline(root,bytes,(...args)=>new McpStdioClient(...args));
+});

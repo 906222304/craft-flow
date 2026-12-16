@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
+import {createHash} from "node:crypto";
 import path from "node:path";
 import {execFileSync,spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
@@ -95,4 +96,20 @@ test("Mac release serves its tools and UI using only Antigravity's Node runtime"
   assert.match(result.stderr,/Antigravity bundled Node .* passed with no node on PATH/);
   assert.match(result.stderr,/isolated install and startup/);
   assert.ok(!fs.existsSync(path.join(home,".gemini")));
+});
+
+test("Music preview ships only a named Mac ZIP and its checksum, with no stable demo", {skip:!supported},t=>{
+  const dest=fs.mkdtempSync(path.join(os.tmpdir(),"craft-preview-"));
+  t.after(()=>fs.rmSync(dest,{recursive:true,force:true}));
+  const run=(...args)=>execFileSync(process.execPath,["scripts/package-release.mjs",...args],{
+    cwd:root,encoding:"utf8",stdio:"pipe",timeout:60_000
+  });
+  const {version}=JSON.parse(fs.readFileSync(path.join(root,"plugin.json"),"utf8"));
+  assert.throws(()=>run(dest,"sample.jpg","clip.mp4"),/Choose the release channel/);
+  assert.deepEqual(fs.readdirSync(dest),[]);
+  assert.ok(run("--preview",dest).includes("v"+version+"-preview"));
+  const zip="Craft-Flow-"+version+"-Mac-preview.zip";
+  assert.deepEqual(fs.readdirSync(dest).sort(),[zip,"SHA256.txt"]);
+  const sha=createHash("sha256").update(fs.readFileSync(path.join(dest,zip))).digest("hex");
+  assert.equal(fs.readFileSync(path.join(dest,"SHA256.txt"),"utf8"),sha+"  "+zip+"\n");
 });
