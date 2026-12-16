@@ -23,10 +23,21 @@ function isMacCltInstalled() {
   return macCltInstalledCache;
 }
 
+// Keep interactive sign-in in regular Chrome. The browser override used
+// for rendering can point to a different application or a test executable.
+const windowsChrome = windows ? [process.env.ProgramFiles,process.env["ProgramFiles(x86)"],process.env.LOCALAPPDATA]
+  .filter(dir => dir && path.isAbsolute(dir))
+  .map(dir => path.join(dir,"Google","Chrome","Application","chrome.exe")) : [];
+
+export function installedWindowsChrome() {
+  return windowsChrome.find(p => {
+    try { return fs.lstatSync(p).isFile(); } catch { return false; }
+  });
+}
+
 const CHROME_CANDIDATES = [
   process.env.CRAFT_FLOW_CHROME_PATH,
-  ...(windows ? [process.env.ProgramFiles,process.env["ProgramFiles(x86)"],process.env.LOCALAPPDATA]
-    .filter(Boolean).map(dir=>path.join(dir,"Google","Chrome","Application","chrome.exe")) : []),
+  ...windowsChrome,
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   "/Applications/Chromium.app/Contents/MacOS/Chromium",
   "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
@@ -185,7 +196,8 @@ export function getRuntimeHealth(forceRefresh = false) {
   const nodeMajor = Number(String(process.versions.node || "0").split(".")[0]) || 0;
 
   cachedHealth = {
-    musicSession: process.platform === "darwin",
+    musicSession: ["darwin","win32"].includes(process.platform),
+    backgroundMusic: ["darwin","win32"].includes(process.platform),
     nodeVersion: process.versions.node,
     nodeSupported: nodeMajor >= 20,
     pythonPath: py.path,

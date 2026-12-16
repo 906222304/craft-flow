@@ -1,7 +1,7 @@
 # Optional local diagnostics, standard user. Never requests a login, opens
 # a page, presses a control, or prints UI text, identifiers, file paths or URLs.
 [CmdletBinding()]
-param([switch]$Flow)
+param([switch]$Flow, [switch]$Music)
 $ErrorActionPreference = 'Stop'
 if ($env:OS -ne 'Windows_NT' -or -not [Environment]::Is64BitOperatingSystem) {
     throw 'The Windows x64 preview needs a 64-bit Windows system.'
@@ -29,10 +29,10 @@ function Test-CraftFlowProjectControls([object[]]$Controls, [string]$DocumentTit
         $titles = $headings
     }
     $edits = @($Controls | Where-Object { $_.role -eq 'Edit' -or $_.aria -eq 'textbox' })
-    $chat = @($edits | Where-Object { $_.name -ceq 'Describe your goal, @ to add media, / for direct prompting' })
-    $direct = @($edits | Where-Object { $_.name -cmatch '^Describe the (image|video)$' })
+    $chat = @($edits | Where-Object { $_.name -cmatch '^(?:Describe your goal, @ to add media, / for direct prompting|\u63cf\u8ff0(?:\u4f60|\u60a8)?\u7684?\u76ee\u6807[\uff0c,]\s*(?:\u8f93\u5165|\u4f7f\u7528)?\s*@\s*\u6dfb\u52a0(?:\u5a92\u4f53|\u7d20\u6750)[\uff0c,]\s*(?:\u8f93\u5165|\u4f7f\u7528)?\s*/\s*(?:\u4ee5)?\u76f4\u63a5(?:\u8f93\u5165\u63d0\u793a\u8bcd|\u63d0\u793a|\u751f\u6210|\u8f93\u5165\u63d0\u793a))$' })
+    $direct = @($edits | Where-Object { $_.name -cmatch '^(?:Describe the (image|video)|\u63cf\u8ff0(?:\u4f60|\u60a8)?(?:\u60f3\u8981\u751f\u6210\u7684|\u60f3\u751f\u6210\u7684|\u8981\u751f\u6210\u7684)?(\u56fe\u7247|\u56fe\u50cf|\u89c6\u9891))$' })
     $links = @($Controls | Where-Object { $_.role -eq 'Hyperlink' -or $_.aria -eq 'link' })
-    $chats = @($links | Where-Object { $_.name -ceq 'Chats' })
+    $chats = @($links | Where-Object { $_.name -cmatch '^(?:Chats|\u804a\u5929|\u5bf9\u8bdd)$' })
     $modern = $chats.Count + $chat.Count + $direct.Count -gt 0
     $checks = [ordered]@{
         Heading = $titles.Count
@@ -43,15 +43,15 @@ function Test-CraftFlowProjectControls([object[]]$Controls, [string]$DocumentTit
     if ($modern) {
         $buttons = @($Controls | Where-Object { $_.role -in 'Button','ComboBox' -or $_.aria -in 'button','combobox' })
         $checks.DocumentTitle = [int]($DocumentTitle -cmatch '^Google Flow - (?=.{1,160}$).*\S.*$')
-        $checks.MediaHeading = @($headings | Where-Object { $_.headingLevel -eq 2 -and $_.name -ceq 'All media' }).Count
-        $checks.MediaLink = @($links | Where-Object { $_.name -ceq 'All media' }).Count
+        $checks.MediaHeading = @($headings | Where-Object { $_.headingLevel -eq 2 -and $_.name -cmatch '^(?:All media|\u6240\u6709\u5a92\u4f53|\u5168\u90e8\u5a92\u4f53|\u6240\u6709\u7d20\u6750|\u5168\u90e8\u7d20\u6750)$' }).Count
+        $checks.MediaLink = @($links | Where-Object { $_.name -cmatch '^(?:All media|\u6240\u6709\u5a92\u4f53|\u5168\u90e8\u5a92\u4f53|\u6240\u6709\u7d20\u6750|\u5168\u90e8\u7d20\u6750)$' }).Count
         $checks.ChatsLink = $chats.Count
         $checks.ChatBox = $chat.Count
         $checks.DirectBox = $direct.Count
-        $checks.AgentSettings = @($buttons | Where-Object { $_.name -cmatch '^Agent settings, (Standard|Deep thinking)$' }).Count
-        $checks.RemoveCommand = @($buttons | Where-Object { $_.name -ceq 'Remove command' }).Count
-        $checks.DirectSettings = @($buttons | Where-Object { $_.name -ceq 'Settings trigger' }).Count
-        $checks.Start = @($buttons | Where-Object { $_.name -ceq 'Start generation' }).Count
+        $checks.AgentSettings = @($buttons | Where-Object { $_.name -cmatch '^(?:Agent settings, (?:Standard|Deep thinking)|(?:\u667a\u80fd\u4f53|Agent|\u4ee3\u7406)\u8bbe\u7f6e[\uff0c,\uff1a:]\s*(?:\u6807\u51c6|\u6df1\u5ea6\u601d\u8003|\u6df1\u5ea6\u601d\u7ef4))$' }).Count
+        $checks.RemoveCommand = @($buttons | Where-Object { $_.name -cmatch '^(?:Remove command|\u79fb\u9664\u547d\u4ee4|\u79fb\u9664\u6307\u4ee4|\u5220\u9664\u547d\u4ee4|\u5220\u9664\u6307\u4ee4)$' }).Count
+        $checks.DirectSettings = @($buttons | Where-Object { $_.name -cmatch '^(Settings trigger|\u751f\u6210\u8bbe\u7f6e|\u8bbe\u7f6e\u89e6\u53d1\u5668)$' }).Count
+        $checks.Start = @($buttons | Where-Object { $_.name -cmatch '^(Start generation|\u5f00\u59cb\u751f\u6210)$' }).Count
     }
     foreach ($item in $checks.GetEnumerator()) { Write-Output ("{0} {1}" -f $item.Key,$item.Value) }
     if ($modern) {
@@ -71,7 +71,8 @@ function Test-CraftFlowProjectControls([object[]]$Controls, [string]$DocumentTit
 }
 Test-CraftFlowComponent $ui 'UI Automation'
 Test-CraftFlowComponent $media 'Media Foundation'
-if (-not $Flow) { return }
+if (-not $Flow -and -not $Music) { return }
+if ($Flow -and $Music) { throw 'Select either -Flow or -Music for the front Chrome tab.' }
 
 $process = New-Object System.Diagnostics.Process
 $process.StartInfo.FileName = $ui
@@ -91,11 +92,33 @@ function Read-CraftFlowControls([string]$Command, [string[]]$Fields) {
     $task = $process.StandardOutput.ReadLineAsync()
     if (-not $task.Wait(15000)) { throw 'UI Automation read timed out.' }
     try { $reply = $task.Result | ConvertFrom-Json } catch { throw 'Invalid component reply.' }
-    if (-not $reply -or $reply.error) { throw 'Could not read the selected project. Check Chrome and retry.' }
+    if (-not $reply -or $reply.error) {
+        if ($Music) {
+            if ($Command -eq 'musicFront') {
+                throw 'No Flow Music conversation detected. Open https://www.flowmusic.app/session in regular Chrome. Sign in if prompted, then keep the chat selected in the front unminimized window.'
+            }
+            throw 'Could not read the selected Flow Music chat. Keep that tab selected, wait for it to load, then run the check again.'
+        }
+        throw 'Could not read the selected project. Check Chrome and retry.'
+    }
     return $reply
 }
 if (-not $process.Start()) { throw 'Cannot start UI Automation.' }
 try {
+    if ($Music) {
+        $w = Read-CraftFlowControls 'musicFront' @()
+        $page = Read-CraftFlowControls 'snapshot' @($w.pid, $w.window, $w.doc, $w.url)
+        $checks = [ordered]@{
+            Profile = @($page.nodes | Where-Object { $_.name -match '^(Profile|\u4e2a\u4eba\u8d44\u6599|\u500b\u4eba\u8cc7\u6599)$' -and $_.url }).Count
+            Composer = @($page.nodes | Where-Object { $_.name -match '^(Chat message|\u804a\u5929\u6d88\u606f|\u804a\u5929\u8a0a\u606f)$' -and $null -ne $_.value }).Count
+            Producer = @($page.nodes | Where-Object { $_.name -match '^(Producer settings|\u5236\u4f5c\u4eba\u8bbe\u7f6e|\u88fd\u4f5c\u4eba\u8a2d\u5b9a)$' }).Count
+            Settings = @($page.nodes | Where-Object { $_.name -match '^(Settings menu|\u8bbe\u7f6e\u83dc\u5355|\u8a2d\u5b9a\u9078\u55ae)$' }).Count
+        }
+        foreach ($item in $checks.GetEnumerator()) { Write-Output ("{0} {1}" -f $item.Key,$item.Value) }
+        if (@($checks.Values | Where-Object { $_ -ne 1 }).Count) { throw 'Music controls incomplete. No action was taken.' }
+        Write-Output 'Music controls visible. No model, account balance, generation or download was tested.'
+        return
+    }
     $result = Read-CraftFlowControls 'windows' @()
     $selected = @($result.windows | Where-Object { $_.front -and -not $_.minimized -and $_.url -match '^https://flow\.google\.com/(u/[0-9]+/)?project/[0-9a-f-]{36}/?$' })
     if ($selected.Count -ne 1) {

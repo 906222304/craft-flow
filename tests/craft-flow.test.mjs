@@ -4855,8 +4855,10 @@ test("Lyria 4 on bundled MCP routes once, keeps edit state local, preserves 3.5 
 test("Flow Music uses the official site and locally imports an ordered, original recording without a key", async t => {
   const { openFlowMusic, inspectMusic } = await import("../src/engines/music-file.mjs");
   const sites = [];
-  await openFlowMusic(async url => sites.push(url));
-  assert.deepEqual(sites, ["https://www.flowmusic.app/"]);
+  assert.deepEqual(await openFlowMusic(async url => sites.push(url)), {opened:true});
+  assert.deepEqual(sites, ["https://www.flowmusic.app/session"]);
+  await assert.rejects(openFlowMusic(async () => { throw new Error("internal detail"); }),
+    error => error.message.endsWith(sites[0]) && !error.message.includes("internal detail"));
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cf-music-import-"));
   const client = new McpStdioClient(SERVER_BUNDLE, ["--data-dir", root], {
     HOME: root, GEMINI_API_KEY: "", GOOGLE_API_KEY: "", GOOGLE_APPLICATION_CREDENTIALS: "",

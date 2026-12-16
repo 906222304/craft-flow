@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
 import {buildSync} from "esbuild";
-import {windowsDownloads} from "../src/engines/flow-windows-downloads.mjs";
+import {macDownloads,windowsDownloads} from "../src/engines/flow-windows-downloads.mjs";
 import {createWindowsFlowDriver} from "../src/engines/flow-windows.mjs";
 
 function fixture(t){
@@ -66,7 +66,7 @@ test("Windows rejects unsafe, stale or racing folder changes without leaking pat
   assert.equal(folders.resolve(),null);
 });
 
-test("Panel limits the folder picker to direct Windows connections and sends no path",async()=>{
+test("Panel limits the folder picker to direct desktop connections and sends no path",async()=>{
   const {outputFiles}=buildSync({entryPoints:["src/ui/flow-studio.ts"],bundle:true,write:false,format:"cjs"});
   const button={dataset:{downloadAction:"windowsPickDownloads"},isConnected:true};
   const sandbox={module:{exports:{}},window:{clearTimeout},document:{
@@ -84,7 +84,7 @@ test("Panel limits the folder picker to direct Windows connections and sends no 
     }
   });
   await panel.refresh();
-  assert.doesNotMatch(panel.modal("x"),/data-download-folder/);
+  assert.match(panel.modal("x"),/macPickDownloads/);
   windows=true;
   await panel.refresh();
   assert.match(panel.modal("x"),/Windows Downloads/);
@@ -98,4 +98,23 @@ test("Panel limits the folder picker to direct Windows connections and sends no 
   await new Promise(setImmediate);
   assert.doesNotMatch(panel.modal("x"),/windowsResetDownloads/);
   assert.deepEqual(calls.slice(2),[{action:"windowsPickDownloads"},{action:"windowsResetDownloads"}]);
+});
+
+test("Mac chooser preserves the last selection on cancel and never follows a replacement symlink",async t=>{
+  const {root}=fixture(t);
+  const local=fs.realpathSync(root);
+  const folder=path.join(local,"下载 2");
+  fs.mkdirSync(folder);
+  let pick=folder;
+  const settings=()=>macDownloads(root,(file,v,mode)=>fs.writeFileSync(file,JSON.stringify(v),{mode}),{pick:async()=>pick});
+  assert.deepEqual(await settings().change("macPickDownloads"),{custom:true,name:"下载 2"});
+  assert.equal(settings().resolve(),folder);
+  pick=null;
+  await settings().change("macPickDownloads");
+  for (pick of ["/","/a/../b","relative","//volume/name",folder+"\n"]) await assert.rejects(settings().change("macPickDownloads"));
+  fs.renameSync(folder,folder+"-old");
+  fs.symlinkSync(folder+"-old",folder,"dir");
+  assert.throws(()=>settings().resolve(),/下载文件夹/);
+  await settings().change("macResetDownloads");
+  assert.equal(settings().resolve(),null);
 });

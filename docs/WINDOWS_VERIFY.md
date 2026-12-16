@@ -14,6 +14,12 @@
 
 请用插件文件夹里**同一版本**的 `verify-windows.ps1` 和 `dist/windows/flow-ui.exe`。如果首页停在 Quick Flows，选「项目」(Projects)。先打开已有图片或视频的项目，即使素材按「今天」等日期分组，也应显示正确的项目名。旧版应显示 `Heading 1`，允许出现日期标题。请先关闭 Flow Agent。新版英文界面请停在 **All media**，保持侧栏展开。自检应显示 `DocumentTitle 1`、`MediaHeading 1` 和 `ChatsLink 1`。此时 `Heading 0` 是正常的。空白聊天区会显示 `ChatBox 1` 和 `Prompt 0`，图片或视频直接模式会显示 `DirectBox 1` 和 `Prompt 1`。在插件内分别查价，看到报价就停。如果提示手动选择模式，请在官网空输入框键入 `/`，点选 `/image` 或 `/video`，不要按回车。返回插件重新查价。若失败，请只提供版本、失败步骤和脱敏后的诊断结果。
 
+## 音乐控件只读检查
+
+在常用 Chrome 里打开 [Flow Music 工作室](https://www.flowmusic.app/session)，按官网提示登录。确认原对话和曲库已加载，保持这个标签页选中，窗口未最小化。用 0.4.5 预览包里的 `.\verify-windows.ps1 -Music` 单独检查。Profile、Composer、Producer 和 Settings 各显示 1 表示四项控件可见。它不会打开设置、填写草稿、发送或下载。没有已登录的对话时可跳过此项。
+
+In the 0.4.5 preview, open the [studio](https://www.flowmusic.app/session) in regular Chrome, wait for the original chat and library to load and run `.\verify-windows.ps1 -Music`. A count of 1 for each control verifies visibility only. It never opens menus, writes a draft, sends or downloads.
+
 ## 可选诊断
 
 在资源管理器打开已安装的 craft-flow 文件夹。在此目录打开 PowerShell，使用普通权限。请先确认文件来源可信。若系统或单位策略限制运行，请停止，记录错误并反馈。不要绕过执行策略或关闭安全保护。

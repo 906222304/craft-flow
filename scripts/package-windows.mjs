@@ -91,9 +91,12 @@ function releaseBytes(name,source) {
       .replace("new filenames in Downloads","new filenames in the chosen download folder")
       .replace(/^- \*\*Flow Music\*\* [\s\S]*?(?=^- \*\*Lyria API\*\* )/m,
         "- **Flow Music** uses separate music credits without an API key. On Windows,\n"+
-        "  choose **Open Flow Music**. Let the user sign in, handle any Google One\n"+
-        "  prompts, generate on the website and download the track. In Audio Studio,\n"+
-        "  choose **Import audio** for a local MP3 or WAV up to 64 MiB. Never call\n"+
+        "  keep the user's music chat selected in regular Chrome. If the chat is\n"+
+        "  missing, choose **Open Flow Music** to open the studio. Let the user\n"+
+        "  sign in only if prompted and handle any Google One prompts or spending.\n"+
+        "  The panel can check the selected chat. Windows generation and automatic\n"+
+        "  retrieval still need live testing. If needed, have the user download the\n"+
+        "  track and choose **Import audio** for a local MP3 or WAV up to 64 MiB. Never call\n"+
         "  the app-only `studio_flow_music` from chat.\n");
     assert.ok(skill.includes("Windows x64 preview") && !/\bMac(?:OS)?\b/i.test(skill),"Review Windows skill instructions");
     return Buffer.from(skill);

@@ -1,19 +1,41 @@
 import {lstatSync,readFileSync,realpathSync,rmSync} from "node:fs";
-import {join,win32} from "node:path";
+import {execFile} from "node:child_process";
+import {promisify} from "node:util";
+import {join,win32,posix} from "node:path";
 import {pickWindowsDownloads} from "./flow-windows-client.mjs";
 
 const folderError=()=>new Error("无法使用该下载文件夹。请重新选择 Chrome 下载到的本地文件夹，或恢复默认位置。");
-const validDownloads=value=>typeof value==="string" && /^[A-Z]:\\[^\\]/i.test(value) &&
+const validWindows=value=>typeof value==="string" && /^[A-Z]:\\[^\\]/i.test(value) &&
   !/[\x00-\x1f:*?"<>|/]/.test(value.slice(2)) && win32.normalize(value)===value &&
   !value.endsWith("\\") && value.length<=32767;
-function localFolder(dir){
-  return lstatSync(dir).isDirectory() && realpathSync.native(dir).toLowerCase()===dir.toLowerCase();
+async function pickMacDownloads(signal) {
+  const {stdout}=await promisify(execFile)("/usr/bin/osascript",["-e",`try
+    set chosenFolder to choose folder with prompt "Craft Flow · 选择 Chrome 下载文件夹 / Choose Chrome downloads folder"
+    return POSIX path of chosenFolder
+  on error number -128
+    return ""
+  end try`],{signal,timeout:120000});
+  return stdout==="\n" ? null : stdout.replace(/\/\n$/,"");
+}
+const validMac=dir=>typeof dir==="string" && dir.startsWith("/") && !dir.endsWith("/") &&
+  !/[\x00-\x1f\x7f]/.test(dir) && posix.normalize(dir)===dir && dir.length<=4096;
+export function macDownloads(dataDir,write,options={}){
+  return folderPreference(dataDir,write,"mac",posix,validMac,{
+    pick:pickMacDownloads,check:dir=>lstatSync(dir).isDirectory() && realpathSync.native(dir)===dir,...options
+  });
+}
+export function windowsDownloads(dataDir,write,options={}){
+  return folderPreference(dataDir,write,"windows",win32,validWindows,{
+    pick:pickWindowsDownloads,
+    check:dir=>lstatSync(dir).isDirectory() && realpathSync.native(dir).toLowerCase()===dir.toLowerCase(),
+    ...options
+  });
 }
 
 // Only a native user selection can set this preference. Never enumerate the
 // directory. If a chosen drive disappears, do not switch to another folder.
-export function windowsDownloads(dataDir,write,{pick=pickWindowsDownloads,check=localFolder}={}){
-  const file=join(dataDir,"flow-windows-downloads.json");
+function folderPreference(dataDir,write,platform,paths,validDownloads,{pick,check}){
+  const file=join(dataDir,"flow-"+platform+"-downloads.json");
   let choosing=false;
   function read(){
     let info;
@@ -26,7 +48,7 @@ export function windowsDownloads(dataDir,write,{pick=pickWindowsDownloads,check=
   function label(){
     try{
       const dir=read();
-      return dir ? {custom:true,name:win32.basename(dir)} : {custom:false};
+      return dir ? {custom:true,name:paths.basename(dir)} : {custom:false};
     }catch{return {custom:true,invalid:true};}
   }
   function resolve(){
@@ -41,9 +63,9 @@ export function windowsDownloads(dataDir,write,{pick=pickWindowsDownloads,check=
     choosing=true;
     try{
       signal?.throwIfAborted();
-      if(action==="windowsResetDownloads"){
+      if(action===platform+"ResetDownloads"){
         rmSync(file,{force:true});
-      }else if(action==="windowsPickDownloads"){
+      }else if(action===platform+"PickDownloads"){
         const directory=await pick(signal);
         signal?.throwIfAborted();
         if(directory!==null){

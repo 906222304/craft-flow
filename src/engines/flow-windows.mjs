@@ -1,3 +1,4 @@
+import {flowModels} from "./flow-controls.mjs";
 import path from "node:path";
 import {setTimeout as wait} from "node:timers/promises";
 import {failFlow as fail} from "./flow-mac.mjs";
@@ -136,11 +137,11 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
         const {input,submit,kind}=control;
         if(kind!=="classic" && kind!==q.mode)fail("CHANGED");
         if(empty && (typeof input.value!=="string" || clean(input.value) || submit.enabled!==false ||
-          s.find("Button",/^Clear prompt$/).length || (kind==="classic" && !agentOff(s))))fail("DRAFT");
+          s.find("Button",labels.clear).length || (kind==="classic" && !agentOff(s))))fail("DRAFT");
         return control;
       }
       function clearMenus(s){
-        if(s.panels.length || s.menu || s.settings || s.find(["List","Group"],/^Commands$/).length ||
+        if(s.panels.length || s.menu || s.settings || s.find(["List","Group"],labels.commands).length ||
           s.find("Dialog").length)fail("MENU");
       }
       const view=s=>({ref:{...bound(w),title,layout},items:s.media,pending:s.pending.length});
@@ -198,7 +199,9 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
       if(page.pending.length)fail("BUSY");
       clearMenus(page);
       const mode=q.mode==="video"?/^(Video|视频)$/i:/^(Image|图片|图像)$/i;
-      const model=q.mode==="video"?"Omni 1.2 Flash":"Nano Banana 3";
+      const allowed=flowModels[q.mode];
+      const model=q.model || allowed[0];
+      if(!allowed.includes(model))fail("MODEL");
       const selected=(s,re)=>s.find("RadioButton",re).filter(n=>n.selected===true).length===1;
       const direct=layout==="chats";
       const modeSelected=s=>direct ? composer(s,fail).kind===q.mode : selected(s,mode);
@@ -210,7 +213,7 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
         let control=composer(page,fail);
         if(control.kind!=="chat"){
           if(control.submit.enabled!==false || typeof control.input.value!=="string" ||
-             clean(control.input.value) || page.find("Button",/^Clear prompt$/).length)fail("DRAFT");
+             clean(control.input.value) || page.find("Button",labels.clear).length)fail("DRAFT");
           await action(control.remove,"removeCommand");
           page=await until(s=>s.find("Edit",labels.chat).length===1);
           control=composer(page,fail);
@@ -218,17 +221,17 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
         if(control.kind!=="chat")fail(manual);
         clearMenus(page);
         if(control.submit.enabled!==false || control.input.empty===false ||
-           page.find("Button",/^Clear prompt$/).length)fail("DRAFT");
+           page.find("Button",labels.clear).length)fail("DRAFT");
         // Some UIA providers expose the chat label without a Value pattern.
         // Never try writing to that editor or claim it contains a draft.
         if(control.input.empty!==true)fail(manual);
-        const option=q.mode==="video"?/^\/video Generate a video directly$/:/^\/image Generate an image directly$/;
+        const option=labels[q.mode];
         try{
           await action(control.input,"commands");
           const picker=await until(s=>s.find("ListItem",option).length>0);
           const chat=picker.get("Edit",labels.chat,"CHANGED");
           if(chat.id!==control.input.id)fail("CHANGED");
-          const list=picker.find(["List","Group","Custom"],/^Commands$/);
+          const list=picker.find(["List","Group","Custom"],labels.commands);
           const choices=picker.find("ListItem",option);
           if(chat.slash!==true || list.length!==1 || choices.length!==1 || choices[0].parent!==list[0].id){
             if(chat.slash===true)await action(chat,"resetCommands");
@@ -270,6 +273,18 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
         if(!modeSelected(s))fail("COST");
         await action(s.get(["Button","ComboBox"],labels.family));
         const models=v=>v.find(["MenuItem","ListItem"]).filter(n=>n.name.replace(/^🍌\s*/u,"")===model);
+        if(q.listModels && q.op==="quote"){
+          const choices=await until(v=>v.menu);
+          const options=choices.find(["MenuItem","ListItem"]);
+          const available=allowed.filter(m=>{
+            const matches=options.filter(n=>n.name.replace(/^🍌\s*/u,"")===m);
+            return matches.length===1 && matches[0].enabled;
+          });
+          await action(choices.get(["Button","ComboBox"],labels.family));
+          if((await until(v=>!v.menu)).menu)fail("MENU");
+          if(!available.length)fail("MODEL");
+          return {models:available,account};
+        }
         const choices=await until(v=>models(v).length);
         await action(unique(models(choices),fail,"MODEL"));
         s=await until(v=>!v.menu && modeSelected(v),500);
@@ -318,11 +333,14 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
     if(settings)fail("CONTROL");
     await run({op:"window",url:validateUrl(url)});
   }
-  async function watch(title,file,options){
-    const downloads=folders?.resolve() ?? (await withClient(client=>client.call("support"),options.signal)).downloads;
+  async function downloadsDirectory(signal){
+    const downloads=folders?.resolve() ?? (await withClient(client=>client.call("support"),signal)).downloads;
     if(typeof downloads!=="string" || !/^[A-Z]:[\\/]/i.test(downloads) ||
        !path.win32.isAbsolute(downloads) || path.win32.parse(downloads).root===downloads)fail("ORIGINAL");
-    return watchOriginal(title,file,{...options,directory:downloads});
+    return downloads;
   }
-  return {run,open,watch};
+  async function watch(title,file,options){
+    return watchOriginal(title,file,{...options,directory:await downloadsDirectory(options.signal)});
+  }
+  return {run,open,watch,downloadsDirectory};
 }

@@ -216,3 +216,14 @@ for(const mode of ["image","video"])test("A user can select an older "+mode+" bu
   assert.equal(events.filter(x=>x==="download").length,1);
   assert.ok(!events.includes("quote") && !events.includes("submit"));
 });
+
+test("A different model, even at the same cost, invalidates the one-shot approval",async()=>{
+  const {prepare,request,events}=fixture();
+  const q=await prepare();
+  const args={...q,action:"quote",model:"Nano Banana 2"};
+  const {quoteId}=await request(args);
+  await assert.rejects(request({...q,quoteId,model:"Nano Banana 3"}),{macCode:"CHANGED"});
+  await assert.rejects(request({...q,quoteId,model:"Nano Banana 2"}),{macCode:"CHANGED"});
+  await assert.rejects(request({...args,model:"Veo 3.1"}),{macCode:"MODEL"});
+  assert.ok(!events.includes("submit"));
+});

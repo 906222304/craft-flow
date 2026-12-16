@@ -92,8 +92,9 @@ import {
   uninstallFlowPack,
 } from "./engines/plaza.mjs";
 import { createFlowStudio } from "./engines/flow-studio.mjs";
+import { resultMonitor, trackMusic, trackOriginal } from "./engines/flow-background.mjs";
 import { createMacFlow } from "./engines/flow-mac.mjs";
-import { windowsDownloads } from "./engines/flow-windows-downloads.mjs";
+import { macDownloads, windowsDownloads } from "./engines/flow-windows-downloads.mjs";
 import { createWindowsFlowDriver } from "./engines/flow-windows.mjs";
 import { accountBook } from "./engines/flow-account-book.mjs";
 import { macProjectBookmark } from "./engines/flow-mac-start.mjs";
@@ -182,9 +183,12 @@ function musicProject(projectId) {
   if (project.id !== projectId) throw new Error("请重新选择原工程。");
   return project;
 }
+const mediaMonitor=resultMonitor();
+const musicMonitor=resultMonitor();
 const studioMusic = createFlowMusic({
   directory: DATA_DIR,
   verifyProject: musicProject,
+  downloads: signal=>windowsFlow ? windowsFlow.downloadsDirectory(signal) : desktopFolders?.resolve(),
   save(projectId, result, title, musicJobId) {
     const project = musicProject(projectId);
     const found = project.audioTracks?.find(track => track.musicJobId === musicJobId);
@@ -195,7 +199,11 @@ const studioMusic = createFlowMusic({
 const flowStudio = createFlowStudio(DATA_DIR);
 const windowsFolders=process.platform==="win32" ? windowsDownloads(DATA_DIR,atomicWriteJson) : null;
 const windowsFlow=windowsFolders ? createWindowsFlowDriver({folders:windowsFolders}) : null;
+const desktopFolders=windowsFolders || (process.platform==="darwin" ? macDownloads(DATA_DIR,atomicWriteJson) : null);
+const folderActions=windowsFolders ? ["windowsPickDownloads","windowsResetDownloads"] :
+  desktopFolders ? ["macPickDownloads","macResetDownloads"] : [];
 const desktopFlow = createMacFlow({
+  folders:windowsFlow ? undefined : desktopFolders,
   ...windowsFlow,
   book:accountBook(DATA_DIR,atomicWriteJson),
   bookmark:macProjectBookmark(DATA_DIR,atomicWriteJson),
@@ -2947,7 +2955,7 @@ function summarizeProjectMarkdown(project, svgManifest = null) {
 // ============================================================================
 
 const server = new Server(
-  { name: "craft-flow", version: "0.4.4" },
+  { name: "craft-flow", version: "0.4.5" },
   { capabilities: { tools: {}, resources: {} } }
 );
 
@@ -3655,7 +3663,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
         properties: {
           action: { type: "string", enum: ["open", "import", "cancel", "inspect", "draft", "confirmSend", "collect", "forget"] },
           connectionId: { type: "string", maxLength: 36 }, approvalId: { type: "string", maxLength: 36 },
-          pendingId: { type: "string", maxLength: 36 }, acceptUnpriced: { type: "boolean" },
+          background: { type:"boolean" }, pendingId: { type: "string", maxLength: 36 }, acceptUnpriced: { type: "boolean" },
           prompt: { type: "string", maxLength: 4000 },
           projectId: { type: "string" }, name: { type: "string" }, transferId: { type: "string" },
           total: { type: "integer" }, offset: { type: "integer" }, chunk: { type: "string" },
@@ -3672,14 +3680,14 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
         properties: {
           action: { type: "string", enum: ["open", "image", "upload", "cancel", "disconnect", "status", "quote", "generate", "latest",
             "browserStart", "browserStatus", "browserConfirm", "browserStop", "browserReceive",
-            ...(windowsFolders ? ["windowsPickDownloads","windowsResetDownloads"] : []),
+            ...folderActions,
             "macAccounts", "macSwitch", "macAddAccount", "macForgetAccount",
-            "macConnect", "macTrack", "macImport", "macRecover", "macReview", "macOpenOriginal", "macCollect", "macEndRecovery", "macOpen", "macPermission", "macStart", "macPoll",
+            "macConnect", "macModels", "macBackground", "macTrack", "macImport", "macRecover", "macReview", "macOpenOriginal", "macCollect", "macEndRecovery", "macOpen", "macPermission", "macStart", "macPoll",
             "macCreate", "macShow", "macSelect", "macUseWindow", "macStop", "macResume", "macContinue", "macForget"] },
           accountId: { type:"string", maxLength:36 },
           mediaTitle: { type: "string", maxLength: 160 },
           mediaIndex: { type: "integer", minimum: 0, maximum: 1800 },
-          trackInPanel: { type: "boolean" },
+          trackInPanel: { type: "boolean" }, expires: { type:"integer" }, model: { type:"string", maxLength:64 },
           taskId: { type: "string", maxLength: 36 }, projectUrl: { type: "string", maxLength: 100 },
           mode: { type: "string", enum: ["image", "video"] }, prompt: { type: "string", maxLength: 5000 },
           linkId: { type: "string", maxLength: 64 }, quoteId: { type: "string" }, credits: { type: "integer", minimum: 0 },
@@ -5111,7 +5119,18 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
 
     if (name === "studio_flow_music") {
       if (["inspect", "draft", "confirmSend", "collect", "forget"].includes(args.action)) {
+        if (args.action==="collect" || args.action==="forget") {
+          if (args.pendingId) await musicMonitor.take(args.projectId,args.pendingId);
+        }
         const state = await studioMusic(args, signal);
+        if (args.action==="confirmSend" && args.background===true && state.pendingId) {
+          const expires=Date.now()+30*60_000;
+          trackMusic(musicMonitor,async target=>{
+            assertStudioStorageReady(target.projectId);
+            return studioMusic(target);
+          },{projectId:args.projectId,pendingId:state.pendingId},expires);
+        }
+        if (state.pendingId)state.backgroundUntil=musicMonitor.until(args.projectId,state.pendingId);
         return { content: [{ type: "text", text: state.audio ? "已收取配乐。" : "OK" }], structuredContent: state };
       }
       const result = args.action === "open" ? await openFlowMusic() : await importFlowMusic(args, signal, (buffer, fileName) => {
@@ -6658,6 +6677,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     }
     if (name === "studio_google_flow") {
       let projectId = args.projectId;
+      // A background import belongs to the original project, independent of
+      // the lifetime of the UI request that handed over the receipt.
+      const signal=args.action==="macBackground" ? null : extra?.signal;
       const ensureDownloadProject = mode => {
         if (projectId) return;
         const fresh = createEmptyProject({title:"Google Flow", mode});
@@ -6718,18 +6740,40 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
             return saveImage(fs.readFileSync(source), true);
         };
         const options = { signal, save, progress: (progress, total, message) => onProgress({progress, total, message}) };
-        if (String(args.action).startsWith("browser")) result = await flowBrowser.app(args, save);
-        else if (windowsFolders && ["windowsPickDownloads","windowsResetDownloads"].includes(args.action))
-          result = {downloads:await windowsFolders.change(args.action,signal)};
+        if (args.action==="macBackground") {
+          extra?.signal?.throwIfAborted();
+          const {linkId,mode,expires}=args;
+          if(!projectId || !loadProject(projectId))throw new Error("请在原工程继续检查。");
+          const page=await desktopFlow.request({action:"status",projectId});
+          extra?.signal?.throwIfAborted();
+          if(!page.canTrack || page.recovery?.otherProject!==false || page.recovery.uncertain ||
+             page.linkId!==linkId || page.expires!==expires || page.recovery.mode!==mode)
+            throw new Error("无法将这次检查转到后台，请在原工程核对。");
+          result={running:trackOriginal(mediaMonitor,desktopFlow,{projectId,linkId,mode,expires},async(file,kind)=>{
+            assertStudioStorageReady(projectId);
+            if(!loadProject(projectId))throw new Error("原工程不存在。");
+            return save(file,kind);
+          })};
+        }
+        else if (String(args.action).startsWith("browser")) result = await flowBrowser.app(args, save);
+        else if (desktopFolders && folderActions.includes(args.action))
+          result = {downloads:await desktopFolders.change(args.action,signal)};
         else if (windowsFlow || String(args.action).startsWith("mac") || String(args.linkId).startsWith("mac-") ||
-                 (args.action === "status" && desktopFlow.active())) result = await desktopFlow.request(args, options);
+                 (args.action === "status" && desktopFlow.active())) {
+          const resumed=args.action==="status" && await mediaMonitor.take(projectId);
+          result = await desktopFlow.request(args, options);
+          if (projectId && (result.tracking || result.canTrack)) {
+            result.canBackground=true;
+            if(resumed)result.resumed=true;
+          }
+        }
         else {
           result = await flowStudio.request(args, options);
           if (args.action === "status" || args.action === "disconnect") result.mac = await desktopFlow.support(signal);
         }
-        if(windowsFlow && result && !String(args.action).startsWith("browser")){
-          result={...result,desktop:"windows"};
-          if(args.action==="status" || result.connected)result.downloads=windowsFolders.label();
+        if(desktopFolders && result && !String(args.action).startsWith("browser")){
+          result={...result,desktop:windowsFlow?"windows":"mac"};
+          if(args.action==="status" || result.connected)result.downloads=desktopFolders.label();
         }
       }
       return { content: [{ type: "text", text: "Google Flow" }], structuredContent: result };

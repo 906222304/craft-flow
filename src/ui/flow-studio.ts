@@ -1,3 +1,4 @@
+import { flowModels } from "../engines/flow-controls.mjs";
 import { t } from "./i18n";
 import { googleIcon } from "./google-account";
 import { flowBrowser } from "./flow-browser";
@@ -10,7 +11,7 @@ type FlowReview = {
   blocked?:"duplicate" | "filename";
 };
 type FlowTracking = {
-  tracking:true; linkId:string; mode:Mode; expires:number;
+  tracking:true; canBackground?:boolean; linkId:string; mode:Mode; expires:number;
   stage:"waiting" | "queued" | "rendering" | "ready"; percent?:number; needsWindow?:boolean;
 };
 type ActiveTrack = {
@@ -24,6 +25,7 @@ export type FlowHost = {
   project: () => string | undefined;
   visible: () => boolean;
   redraw: () => void;
+  notify?: (message:string) => void;
   clearFlowPrompts: () => void;
   complete: (args: Record<string, unknown>) => Promise<void>;
 };
@@ -31,20 +33,25 @@ export type FlowHost = {
 export function flowStudioPanel(host: FlowHost) {
   let mode: Mode = "image";
   const drafts = { image: "", video: "" };
+  const models:Partial<Record<Mode,string[]>> = {};
+  const chosen:Partial<Record<Mode,string>> = {};
+  function modelArgs() {
+    return connection.direct && chosen[mode] ? {model:chosen[mode]} : {};
+  }
   let draftOwner: string | undefined;
   let accounts: FlowAccounts | undefined;
   // Both desktop adapters use the original mac* protocol. The host, not
   // the browser rendering this view, selects the adapter for this session.
   let windows = false;
   type Downloads = {custom:boolean; name?:string; invalid?:boolean};
-  let downloads:Downloads = {custom:false};
+  let downloads:Downloads | undefined;
   let connection: {
     connected:boolean; title?:string; linkId?:string; helper?:boolean; images?:number; videos?:number;
     account?:FlowAccount; accountRequired?:boolean; desktop?:string; downloads?:Downloads;
     originals?:boolean; firstVideo?:string; firstImage?:string; direct?:boolean; mac?:string;
     remembered?:boolean; notSaved?:boolean; paused?:{taskId:string;created:boolean;remembered?:boolean;missing?:boolean;switching?:boolean};
     recovery?:{mode:Mode; uncertain:boolean; otherProject:boolean};
-    canTrack?:boolean; expires?:number; reviewUntil?:number; attempted?:boolean;
+    canBackground?:boolean; canTrack?:boolean; expires?:number; reviewUntil?:number; attempted?:boolean;
     library?:Record<Mode,LibraryItem[]>;
   } = {connected:false};
   const selection = {image:"", video:""};
@@ -59,8 +66,13 @@ export function flowStudioPanel(host: FlowHost) {
   }
   function updateConnection(result: typeof connection, switching = false) {
     if (result.desktop) windows = result.desktop === "windows";
-    if (windows && result.downloads) downloads = result.downloads;
-    if (result.linkId !== connection.linkId) selection.image = selection.video = "";
+    if (result.downloads) downloads = result.downloads;
+    else if (windows && !downloads) downloads = {custom:false};
+    if (result.linkId !== connection.linkId || result.account?.email !== connection.account?.email) {
+      selection.image = selection.video = "";
+      delete models.image; delete models.video;
+      delete chosen.image; delete chosen.video;
+    }
     if (result.connected && result.direct) {
       const owner = !result.accountRequired ? result.account?.email : undefined;
       // Never put the previous account's text into a new account's composer.
@@ -106,7 +118,22 @@ export function flowStudioPanel(host: FlowHost) {
     window.clearTimeout(timer);
     if (stop && taskId) void host.call({action:"macStop",taskId}).catch(() => {});
   }
+  let handoff:Promise<void> | undefined;
   function close() {
+    const projectId=draftProject;
+    if (tracking && connection.canBackground && projectId && projectId===host.project()) {
+      const {linkId,mode,expires}=tracking.result;
+      const inflight=checking;
+      handoff=(async()=>{
+        try {
+          if (inflight) await inflight;
+          const result=await host.call({action:"macBackground",projectId,linkId,mode,expires});
+          if (!result?.running) throw new Error();
+        } catch {
+          host.notify?.(t("后台检查未启动。请回到原工程点「继续检查」。","Background checks paused. Resume in the original project."));
+        }
+      })();
+    }
     ++version;
     accounts = undefined;
     pauseTracking();
@@ -428,6 +455,7 @@ export function flowStudioPanel(host: FlowHost) {
       return;
     }
     connection.expires = result.expires;
+    connection.canBackground = !!draftProject && result.canBackground===true;
     clearReview();
     if (Date.now() >= result.expires) { recover(); return; }
     forgetQuote();
@@ -639,10 +667,11 @@ export function flowStudioPanel(host: FlowHost) {
     failure = "";
     forgetQuote();
     const projectId = host.project();
-    const args = action === "quote" ? { action, linkId: connection.linkId, projectId, mode, prompt: drafts[mode].trim(), downloadOriginal: mode === "video" && autoDownload }
+    const args = action === "quote" ? { action, ...modelArgs(), linkId: connection.linkId, projectId, mode, prompt: drafts[mode].trim(), downloadOriginal: mode === "video" && autoDownload }
       : action === "disconnect" ? {action, linkId: connection.linkId} : action==="status" ? {action,projectId} : { action };
     if (host.visible()) host.redraw();
     try {
+      if (handoff) await handoff;
       if (checking) await checking.catch(()=>{});
       if (nonce !== version || projectId !== host.project()) return;
       const res = await host.call(args);
@@ -660,6 +689,11 @@ export function flowStudioPanel(host: FlowHost) {
       if (action === "status") recovering = !!res.recovery;
       if (action==="status" && res.recovery) {
         mode = res.recovery.mode;
+        if (res.resumed && res.canTrack && !res.recovery.otherProject && !res.recovery.uncertain && !importError && host.visible()) {
+          pending="";
+          startTracking({tracking:true,linkId:res.linkId,mode,expires:res.expires,stage:"waiting",canBackground:res.canBackground},true);
+          return;
+        }
         if (importError && sameReceipt) {
           connection.canTrack = false;
           failure = importError;
@@ -712,18 +746,43 @@ export function flowStudioPanel(host: FlowHost) {
       }
     }
   }
+  async function readModels() {
+    if (!connection.direct || !connection.connected || pending || setup || tracking || accounts || connection.accountRequired) return;
+    const nonce=++version, projectId=host.project(), linkId=connection.linkId;
+    forgetQuote();
+    pending="macModels";
+    failure="";
+    host.redraw();
+    try {
+      const result=await host.call({action:"macModels",linkId,projectId,mode});
+      if (version!==nonce || projectId!==host.project()) return;
+      if (linkId!==result.linkId || result.mode!==mode || connection.account?.email!==result.account?.email ||
+          !Array.isArray(result.models) || !result.models.length || !result.models.every((m:string)=>flowModels[mode].includes(m)))
+        throw new Error(t("请重新检查项目和账号。","Check your project and account again."));
+      models[mode]=result.models;
+      if (!result.models.includes(chosen[mode])) chosen[mode]=result.models[0];
+    } catch(error:any) {
+      if (version===nonce) {
+        delete models[mode]; delete chosen[mode];
+        failure=error.message || t("未能读取可选模型。","Could not read available models.");
+      }
+    } finally {
+      if (version===nonce) {pending=""; if (host.visible()) host.redraw();}
+    }
+  }
   function downloadFolder(disabled:string) {
-    if (!windows || setup || tracking || accounts) return "";
+    if (!downloads || setup || tracking || accounts) return "";
+    const prefix = windows ? "windows" : "mac";
     const folder = downloads.invalid ? t("请重新选择","Choose again") :
-      downloads.custom ? downloads.name : t("Windows 的「下载」文件夹","Windows Downloads");
+      downloads.custom ? downloads.name : !windows ? t("Mac 的「下载」文件夹","Mac Downloads") : t("Windows 的「下载」文件夹","Windows Downloads");
     return `<div class="cf-flow-row" data-download-folder>
       <span>${t("Chrome 下载位置","Chrome downloads")} · <bdi>${host.escape(folder || "")}</bdi></span>
-      <button type="button" class="cf-chip" data-download-action="windowsPickDownloads" ${disabled}>${pending==="windowsPickDownloads" ? t("选择中…","Choosing…") : t("选择文件夹","Choose folder")}</button>
-      ${downloads.custom ? `<button type="button" class="cf-chip" data-download-action="windowsResetDownloads" ${disabled}>${t("恢复默认","Reset to default")}</button>` : ""}
+      <button type="button" class="cf-chip" data-download-action="${prefix}PickDownloads" ${disabled}>${pending===prefix+"PickDownloads" ? t("选择中…","Choosing…") : t("选择文件夹","Choose folder")}</button>
+      ${downloads.custom ? `<button type="button" class="cf-chip" data-download-action="${prefix}ResetDownloads" ${disabled}>${t("恢复默认","Reset to default")}</button>` : ""}
     </div>`;
   }
   async function chooseDownloads(action:string) {
-    if (!windows || pending || setup || accounts || tracking) return;
+    if (!downloads || pending || setup || accounts || tracking) return;
     const nonce = ++version;
     pending = action;
     failure = "";
@@ -816,7 +875,7 @@ export function flowStudioPanel(host: FlowHost) {
         <strong>${mode==="image" ? t("等待 Flow 图片","Waiting for your image") : t("等待 Flow 视频","Waiting for your video")}${title ? " · "+esc(title) : ""}</strong>
         <p class="cf-flow-ready" role="status" data-track-state>${esc(trackingStage(tracking))}</p>
         <p class="mono" data-track-clock>${esc(trackingClock(tracking))}</p>
-        <p>${t("完成后将尝试自动取回。请保留 Chrome 项目标签页。关闭面板会暂停检查，提交后 30 分钟内可继续。","Craft Flow will try to import your result. Keep the project tab open in Chrome. Closing this panel pauses checks. Resume within 30 minutes of submission.")}</p>
+        <p>${connection.canBackground ? t("关闭面板后，插件会在提交后 30 分钟内继续检查并尝试取回原件。请保持 Antigravity 和 Chrome 项目页打开。","Closing this panel keeps checks and automatic import running for up to 30 minutes after submission. Keep Antigravity and the Chrome project open.") : t("完成后将尝试自动取回。请保留 Chrome 项目标签页。关闭面板会暂停检查，提交后 30 分钟内可继续。","Craft Flow will try to import your result. Keep the project tab open in Chrome. Closing this panel pauses checks. Resume within 30 minutes of submission.")}</p>
         <p>${t("请取回作品后再切换账号，以免取错项目。","Import the result before switching accounts to keep it in the right project.")}</p>
         <button type="button" class="cf-chip" data-pause-tracking>${t("暂停检查","Pause checks")}</button>
       </div></div>`;
@@ -862,6 +921,12 @@ export function flowStudioPanel(host: FlowHost) {
         <div class="cf-seg">${(["image","video"] as const).map(kind=>`<button type="button" class="cf-seg-btn ${kind===mode ? "is-active":""}" data-studio-mode="${kind}" ${disabled}>${kind==="image"?t("生图","Image"):t("生视频","Video")}</button>`).join("")}</div>
         ${connected && !direct ? `<button class="cf-btn cf-btn-ghost" data-studio="latest" ${disabled}>${mode==="image"? t("取回首张图片","Import first image"):original ? t("下载原片并导入","Import original") : t("取回首条视频","Import first video")}</button>`:""}
       </div>
+      ${direct && !connection.accountRequired ? `<div class="cf-flow-row">
+        ${models[mode] ? `<select class="cf-select" data-flow-model aria-label="${t("模型","Model")}" ${disabled}>
+          ${models[mode]!.map(m=>`<option value="${esc(m)}" ${m===chosen[mode]?"selected":""}>${esc(m)}</option>`).join("")}
+        </select>` : ""}
+        <button class="cf-chip" type="button" data-read-models ${disabled}>${pending==="macModels" ? t("读取中…","Checking…") : models[mode] ? t("刷新模型","Refresh models") : t("查看可用模型","Check available models")}</button>
+      </div>` : ""}
       ${direct && media && !connection.accountRequired ? `<div class="cf-flow-row cf-mac-media">
         ${items.length > 1 ? `<select class="cf-select" data-flow-media aria-label="${mode==="image"?t("选择项目图片","Choose project image"):t("选择项目视频","Choose project video")}" ${disabled}>
           ${items.map(item=>`<option value="${item.index}" ${item.title===media ? "selected":""}>${esc(item.title)}</option>`).join("")}
@@ -878,13 +943,13 @@ export function flowStudioPanel(host: FlowHost) {
       ${assisted ? browser.controls() : ""}
       ${connected ? `<div class="cf-flow-price">
         ${quote ? `<strong>${quote.credits} ${t("积分","credits")}</strong> <span>${esc(quote.details)}</span>`
-          : direct ? `<span>${mode === "image" ? "Nano Banana 3" : "Omni 1.2 Flash"} · ${t("查价会选定该模型和单份输出。确认后才提交。","Checking selects this model and one output. Confirm before submitting.")}</span>`
+          : direct ? `<span>${esc(chosen[mode] || flowModels[mode][0])} · ${t("查价会选定该模型和单份输出。确认后才提交。","Checking selects this model and one output. Confirm before submitting.")}</span>`
           : `<span>${t("查询会将项目切换到所选模式、数量 1。确认后才会提交。","Checking sets the project mode and output count to one. Confirm before submitting.")}</span>`}
         <button type="button" id="flow-confirm" class="cf-btn cf-btn-primary" ${pending || setup || connection.accountRequired || !drafts[mode].trim() ? "disabled":""}>
           ${quote ? t("确认生成","Confirm generation") : pending === "quote" ? t("正在查询…","Checking…") : t("查看所需积分","Check credits")}
         </button>
         ${direct ? `<p>${quote ? t("使用当前 Chrome 中的 Flow 账号。确认后提交 1 份，报价保留 2 分钟。","Uses the Flow account in Chrome. Confirm one output within 2 minutes.")
-          : windows ? t("请选择 Chrome 实际使用的下载文件夹。取回后，图片加入图层，视频加入时间线。","Choose the folder where Chrome saves downloads. Images go to layers and videos to the timeline.")
+          : downloads ? t("请选择 Chrome 实际使用的下载文件夹。取回后，图片加入图层，视频加入时间线。","Choose the folder where Chrome saves downloads. Images go to layers and videos to the timeline.")
           : t("取回后，图片加入图层，视频加入时间线。请将 Chrome 下载位置设为「下载」。","Originals go to your layers or timeline. Use the Downloads folder in Chrome.")}</p>` : ""}
       </div>`:""}
       ${direct ? downloadFolder(disabled) : ""}
@@ -925,7 +990,7 @@ export function flowStudioPanel(host: FlowHost) {
       if (resume) resume.onclick = () => {
         if (!current() || confirmEnd || review?.blocked || !connection.canTrack || connection.attempted || !connection.linkId || !connection.expires || !connection.recovery ||
             connection.recovery.uncertain || connection.recovery.otherProject || host.project() !== draftProject) return;
-        startTracking({tracking:true, linkId:connection.linkId, mode, expires:connection.expires, stage:"waiting"}, true);
+        startTracking({tracking:true, linkId:connection.linkId, mode, expires:connection.expires, stage:"waiting",canBackground:connection.canBackground}, true);
       };
       if (check) check.onclick = () => { if (current()) void manualRequest("macReview"); };
       if (retry) retry.onclick = () => { if (current()) void request("status"); };
@@ -1016,6 +1081,16 @@ export function flowStudioPanel(host: FlowHost) {
     document.querySelectorAll<HTMLButtonElement>("[data-studio-mode]").forEach(btn => {
       btn.onclick = () => { if (current() && !btn.disabled) {mode = btn.dataset.studioMode as Mode; autoDownload = false; forgetQuote(); failure = ""; host.redraw();} };
     });
+    const listModels = document.querySelector<HTMLButtonElement>("[data-read-models]");
+    if (listModels) listModels.onclick = () => { if (current() && !listModels.disabled) void readModels(); };
+    const model = document.querySelector<HTMLSelectElement>("[data-flow-model]");
+    if (model) model.onchange = () => {
+      if (!current() || model.disabled || !models[mode]?.includes(model.value)) return;
+      chosen[mode]=model.value;
+      forgetQuote();
+      failure="";
+      host.redraw();
+    };
     const selector = document.querySelector<HTMLSelectElement>("[data-flow-media]");
     if (selector) selector.onchange = () => {
       if (!current() || selector.disabled) return;
@@ -1070,7 +1145,7 @@ export function flowStudioPanel(host: FlowHost) {
       const { quoteId, credits, projectId } = quote;
       forgetQuote();
       confirm.disabled = true;
-      void host.complete({action:"generate", linkId:connection.linkId, mode, prompt:drafts[mode].trim(), quoteId, credits, projectId, downloadOriginal: mode === "video" && autoDownload});
+      void host.complete({action:"generate", ...modelArgs(), linkId:connection.linkId, mode, prompt:drafts[mode].trim(), quoteId, credits, projectId, downloadOriginal: mode === "video" && autoDownload});
     };
   }
   // Use the connection already checked by the panel. Rendering the toolbar

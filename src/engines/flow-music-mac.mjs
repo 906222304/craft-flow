@@ -1,3 +1,4 @@
+import {validMusicTitle} from "./flow-download.mjs";
 import {execFile} from "node:child_process";
 import {createHash} from "node:crypto";
 import os from "node:os";
@@ -6,6 +7,14 @@ import os from "node:os";
 // against inert accessibility fixtures. Only this function's code travels in
 // the script. The prompt and window binding travel separately via stdin.
 export function musicSession(q, ui) {
+  // JXA is synchronous. Windows awaits the same operations over a UIA
+  // pipe. All identity, duplicate, price and download checks are shared.
+  const steps = workflow();
+  if (ui.runSteps) return ui.runSteps(steps);
+  let step = steps.next();
+  while (!step.done) step = steps.next(step.value);
+  return step.value;
+  function* workflow() {
   const {attr, name, children, key, href, pause} = ui;
   function stop(code) { throw Object.assign(new Error(code), {code, preflight:code !== "UNCERTAIN"}); }
   function one(rows, code) {
@@ -103,6 +112,11 @@ export function musicSession(q, ui) {
     if (attr(input, "AXEnabled") !== true) stop("INPUT");
     if ((placeholder || empty) && (attr(input, "AXValue") !== "" ||
         (!placeholder && attr(sender, "AXEnabled") !== false))) stop("DRAFT");
+    // Chrome can remount a single-field wrapper when closing Producer settings.
+    // Only accept this shape when the original send control is its direct sibling.
+    const wrapped = !!field.path && attr(field.parent, "AXRole") === "AXGroup" &&
+      children(field.parent).length === 1 && key(children(field.parent)[0]) === key(input) &&
+      attr(field.outer, "AXRole") === "AXGroup" && children(field.outer).some(e=>key(e)===key(sender));
     if (confirming) {
       if (attr(start.doc, "AXElementBusy") === true || attr(start.doc, "AXBusy") === true ||
           button(rows, /^(?:Stop (?:generating|generation|response|streaming)|Cancel (?:generation|upload)|Generating[.…]*|Sending[.…]*|停止生成|取消生成|生成中[.…]*|发送中[.…]*)$/i).length) stop("PENDING");
@@ -111,31 +125,32 @@ export function musicSession(q, ui) {
       if (attr(input, "AXValue") !== q.prompt || attr(sender, "AXEnabled") !== true) stop("INPUT");
       // Only accept the known text-only composer layout. A second row, preview,
       // removable attachment or unrecognized control needs review on the site.
-      const box = field.parent;
+      const box = wrapped ? field.outer : field.parent;
+      const outer = wrapped ? field.path[field.path.length - 3] : field.outer;
       if (attr(box, "AXRole") !== "AXGroup") stop("ATTACHMENT");
-      if (field.outer && attr(field.outer, "AXRole") === "AXGroup") {
-        const other = children(field.outer).filter(e => key(e) !== key(box));
+      if (outer && attr(outer, "AXRole") === "AXGroup") {
+        const other = children(outer).filter(e => key(e) !== key(box));
         if (other.length > 1 || other.some(e => attr(e, "AXRole") !== "AXButton" || name(e))) stop("ATTACHMENT");
       }
       const audio = one(find(rows, ["AXPopUpButton"], add), "ATTACHMENT").e;
       const speech = find(rows, ["AXButton"], voice);
       if (speech.length > 1 || attr(audio, "AXExpanded") !== false ||
           button(rows, /^(?:Remove (?:attachment|audio|image|file)|移除(?:附件|音频|图片|文件))/i).length) stop("ATTACHMENT");
-      const known = [input, audio, sender].concat(speech.map(r => r.e)).map(key);
+      const known = [wrapped ? field.parent : input, audio, sender].concat(speech.map(r => r.e)).map(key);
       const actual = children(box).map(key);
       if (known.length !== actual.length || known.some(k => actual.filter(n => n === k).length !== 1) ||
           children(input).some(e => attr(e, "AXRole") !== "AXStaticText")) stop("ATTACHMENT");
     }
-    return {input, sender, placeholder};
+    return {input, sender, placeholder, wrapped};
   }
   // These helpers only open settings and close unmodified dialogs.
-  function press(node, re) {
+  function* press(node, re) {
     guard();
-    if (!re.test(name(node)) || attr(node, "AXEnabled") !== true || !ui.press(node)) stop("MENU");
+    if (!re.test(name(node)) || attr(node, "AXEnabled") !== true || !(yield ui.press(node))) stop("MENU");
   }
-  function waitPanel(wanted) {
+  function* waitPanel(wanted) {
     for (let i = 0; i < 6; i++) {
-      pause(i === 0 ? 0.25 : 0.15);
+      yield pause(i === 0 ? 0.25 : 0.15);
       guard();
       const panels = collect(start.doc).filter(r => r.panel);
       if (!wanted && !panels.length) return null;
@@ -147,25 +162,25 @@ export function musicSession(q, ui) {
     }
     stop("MENU");
   }
-  function readModel(rows) {
+  function* readModel(rows) {
     const triggers = button(rows, producer);
     if (triggers.length !== 1) return null;
-    press(triggers[0].e, producer);
-    const dialog = waitPanel(producer);
+    yield* press(triggers[0].e, producer);
+    const dialog = yield* waitPanel(producer);
     if (dialog.role === "AXMenu") stop("MENU");
     const inner = collect(dialog.e);
     const models = find(inner, ["AXComboBox", "AXPopUpButton", "AXButton"], modelName);
     const model = models.length === 1 ? "Lyria " + modelName.exec(models[0].label)[1] : null;
-    press(one(button(inner, close), "MENU").e, close);
-    waitPanel(null);
+    yield* press(one(button(inner, close), "MENU").e, close);
+    yield* waitPanel(null);
     return model;
   }
-  function readBalance(rows) {
+  function* readBalance(rows) {
     const triggers = button(rows, settings);
     if (triggers.length !== 1) return {credits:null, plan:null};
     const trigger = triggers[0].e;
-    press(trigger, settings);
-    const menu = waitPanel(settings);
+    yield* press(trigger, settings);
+    const menu = yield* waitPanel(settings);
     if (menu.role !== "AXMenu") stop("MENU");
     const inner = collect(menu.e);
     const amounts = [], tiers = [];
@@ -177,8 +192,18 @@ export function musicSession(q, ui) {
       if (plan) tiers.push({role:row.role, value:plan[1] === profile ? plan[2].toUpperCase() : null});
     }
     guard();
-    if (!ui.cancelMenu(menu.e)) press(trigger, settings);
-    waitPanel(null);
+    yield ui.cancelMenu(menu.e);
+    // Chrome may acknowledge Cancel while the same menu is still open.
+    // Only toggle the original trigger if that exact menu is still present.
+    yield pause(0.3);
+    guard();
+    const remaining = collect(start.doc).filter(r => r.panel);
+    if (remaining.length) {
+      const current = one(remaining, "MENU");
+      if (current.role !== "AXMenu" || !settings.test(current.label) || key(current.e) !== key(menu.e)) stop("MENU");
+      yield* press(trigger, settings);
+    }
+    yield* waitPanel(null);
     // Chrome can expose a menu item and its link twice. Only the matching
     // pair is redundant. Two distinct links are ambiguous even at one price.
     function unique(entries) {
@@ -298,17 +323,17 @@ export function musicSession(q, ui) {
     if (attr(item, "AXEnabled") !== true) stop("DOWNLOAD");
     return item;
   }
-  function download(rows) {
+  function* download(rows) {
     const trigger = verifySong(rows);
     const label = "More options for " + q.candidate.title;
     guard();
     if (name(trigger) !== label || attr(trigger, "AXEnabled") !== true || attr(trigger, "AXExpanded") !== false ||
-        !ui.press(trigger)) stop("DOWNLOAD");
+        !(yield ui.press(trigger))) stop("DOWNLOAD");
     // Radix hides both the profile and the message list while a menu is
     // displayed. Keep the document, outer menu and expandable item pinned.
-    function menu(opened) {
+    function* menu(opened) {
       for (let i = 0; i < 6; i++) {
-        pause(i ? 0.15 : 0.25);
+        yield pause(i ? 0.15 : 0.25);
         guard();
         const panels = collect(start.doc).filter(r => r.panel);
         if (!panels.length && !opened) continue;
@@ -334,29 +359,29 @@ export function musicSession(q, ui) {
       }
       stop("DOWNLOAD");
     }
-    const opened = menu(null);
+    const opened = yield* menu(null);
     guard();
     if (!isMenuItem(opened.item, "Download") || attr(opened.item, "AXExpanded") !== false ||
-        !ui.expand(opened.item)) stop("DOWNLOAD");
-    const mp3 = menu(opened);
+        !(yield ui.expand(opened.item))) stop("DOWNLOAD");
+    const mp3 = yield* menu(opened);
     guard();
     if (name(opened.root) !== label || attr(opened.item, "AXExpanded") !== true ||
         !isMenuItem(mp3, "MP3") || attr(mp3, "AXEnabled") !== true) stop("DOWNLOAD");
     // Only after the exact menu is ready may the controller arm the
     // short-lived listener. Never click if it could not start.
-    if (ui.beforeDownload() !== true) stop("DOWNLOAD");
+    if ((yield ui.beforeDownload()) !== true) stop("DOWNLOAD");
     guard();
     if (name(opened.root) !== label || attr(opened.item, "AXExpanded") !== true ||
         !isMenuItem(mp3, "MP3") || attr(mp3, "AXEnabled") !== true) stop("DOWNLOAD");
     let clicked = false;
-    try { clicked = ui.press(mp3); } catch (_) { stop("DOWNLOAD"); }
+    try { clicked = yield ui.press(mp3); } catch (_) { stop("DOWNLOAD"); }
     if (clicked !== true) stop("DOWNLOAD");
     return {ref, profile, downloaded:true};
   }
   const first = page();
   if (q.op === "locate") return {ref, profile};
   if (lookup) {
-    if (q.op === "download") return download(first);
+    if (q.op === "download") return yield* download(first);
     let found;
     try { found = song(first); } catch (e) { if (e.code !== "HISTORY") throw e; }
     guard();
@@ -366,14 +391,14 @@ export function musicSession(q, ui) {
   const before = editor(first, draft);
   let balance, model;
   if (confirming) {
-    model = readModel(first);
+    model = yield* readModel(first);
     if (!model || model !== q.model) stop("MODEL");
-    balance = readBalance(page());
+    balance = yield* readBalance(page());
     if (balance.credits !== q.credits) stop("BALANCE");
     if (balance.plan !== q.plan) stop("CHANGED");
   } else {
-    balance = readBalance(first);
-    model = readModel(page());
+    balance = yield* readBalance(first);
+    model = yield* readModel(page());
   }
   const after = page();
   const grantPending = button(after, grant).length > 0;
@@ -383,7 +408,8 @@ export function musicSession(q, ui) {
   if (!model || model !== q.model) stop("MODEL");
   skipDuplicate(after);
   const ready = editor(after, draft);
-  if (key(ready.input) !== key(before.input) || key(ready.sender) !== key(before.sender) ||
+  const remounted = before.wrapped && ready.wrapped && attr(before.input, "AXRole") === null;
+  if ((!remounted && key(ready.input) !== key(before.input)) || key(ready.sender) !== key(before.sender) ||
       ready.placeholder !== before.placeholder) stop("CHANGED");
   guard();
   if (confirming) {
@@ -393,7 +419,7 @@ export function musicSession(q, ui) {
     // Once the action has been attempted even an AX error can mean a click
     // was delivered. Never retry, undo it, or claim it did not happen.
     let accepted = false;
-    try { accepted = ui.press(ready.sender); } catch (_) { stop("UNCERTAIN"); }
+    try { accepted = yield ui.press(ready.sender); } catch (_) { stop("UNCERTAIN"); }
     if (accepted !== true) stop("UNCERTAIN");
     result.sent = true;
     return result;
@@ -401,14 +427,15 @@ export function musicSession(q, ui) {
   // Do not retry, clear or overwrite text, even if the UI fails to acknowledge it.
   if (attr(ready.input, "AXValue") !== "" ||
       (ready.placeholder ? !repeat.test(name(ready.sender)) : attr(ready.sender, "AXEnabled") !== false)) stop("DRAFT");
-  if (!ui.setDraft(ready.input, q.prompt)) stop("INPUT");
-  pause(0.5);
+  if (!(yield ui.setDraft(ready.input, q.prompt))) stop("INPUT");
+  yield pause(0.5);
   const check = editor(page(), false);
   if (key(check.input) !== key(ready.input) || (!ready.placeholder && key(check.sender) !== key(ready.sender)) ||
       attr(check.input, "AXValue") !== q.prompt || attr(check.sender, "AXEnabled") !== true) stop("INPUT");
   guard();
   result.drafted = true;
   return result;
+  }
 }
 
 // All native application access is restricted to the selected top-level
@@ -502,9 +529,9 @@ function run() {
 `;
 
 const messages = {
-  PLATFORM:"音乐对话连接目前支持 Mac 上的 Google Chrome。其他平台可导入本地音乐。",
+  PLATFORM:"请在 Mac 或 Windows 使用常用的 Google Chrome。其他平台可导入本地音乐。",
   PERMISSION:"请在 Mac 系统设置的「隐私与安全性 → 辅助功能」中确认 Antigravity 已获授权。",
-  CONNECT:"请在常用 Chrome 中登录 Flow Music，选中「对话」页，保持窗口未最小化。",
+  CONNECT:"未找到音乐对话。请在常用 Chrome 选中 Flow Music 对话，保持窗口未最小化。若停在首页，请点「打开 Flow Music」进入工作室。",
   CHANGED:"音乐账号、对话或窗口已变化。请重新检查连接，未发送消息。",
   PROFILE:"无法确认 Flow Music 个人资料。请核对账号后重新连接。",
   MODEL:"未能确认相同的音乐模型。请在制作人设置中核对后重新连接。",
@@ -587,8 +614,7 @@ function identity(profile) {
 function track(value) {
   const {id, title, durationSec} = value || {};
   if (typeof id !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ||
-      typeof title !== "string" || !/^[\p{L}\p{N}][\p{L}\p{M}\p{N} _'’&,()+-]{0,159}$/u.test(title) ||
-      title !== title.trim() || / \(\d+\)$/.test(title) ||
+      !validMusicTitle(title) ||
       !Number.isSafeInteger(durationSec) || durationSec < 1 || durationSec > 5999) return null;
   return {id, title, durationSec};
 }
@@ -616,12 +642,15 @@ async function lookupSong(q, execute, signal, arm) {
 const models = ["Lyria 4", "Lyria 3.5"];
 const plans = ["MEMBER", "PLUS", "STARTER", "FREE"];
 export function createMusicMac({execute = runMac, platform = process.platform} = {}) {
+  return musicDriver(execute, platform === "darwin");
+}
+export function musicDriver(execute, available = true) {
   let busy = false;
   return async function requestMusic(request, signal, arm) {
     if (signal?.aborted && request?.op === "confirmSend")
       throw Object.assign(new Error("已取消本次音乐发送。"), {name:"AbortError", beforeSend:true});
     signal?.throwIfAborted();
-    if (platform !== "darwin") fail("PLATFORM");
+    if (!available) fail("PLATFORM");
     if (!["inspect", "locate", "draft", "confirmSend", "find", "download"].includes(request?.op)) fail("ACTION");
     if (busy) fail("BUSY");
     const q = {op:request.op};

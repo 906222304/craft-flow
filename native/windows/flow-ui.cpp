@@ -149,28 +149,32 @@ vector<wstring> installations() {
   return paths;
 }
 
-enum class Route { Other, Home, Project };
+enum class Route { Other, Home, Project, Music };
 Route route(const wstring &url) {
-  const wstring host = L"https://flow.google.com/";
+  const wstring music = L"https://www.flowmusic.app/session/";
+  const bool session = url.compare(0, music.size(), music) == 0;
+  const wstring host = session ? music : L"https://flow.google.com/";
   if (url.compare(0, host.size(), host) != 0) return Route::Other;
   size_t pos = host.size();
-  if (url.compare(pos, 2, L"u/") == 0) {
+  if (!session && url.compare(pos, 2, L"u/") == 0) {
     pos += 2;
     const auto end = url.find(L'/', pos);
     if (end == wstring::npos || end == pos || end - pos > 2 ||
         (end - pos > 1 && url[pos] == L'0') || url.find_first_not_of(L"0123456789", pos) != end) return Route::Other;
     pos = end + 1;
   }
-  if (pos == url.size()) return Route::Home;
-  if (url.compare(pos, 8, L"project/") != 0) return Route::Other;
-  pos += 8;
+  if (!session) {
+    if (pos == url.size()) return Route::Home;
+    if (url.compare(pos, 8, L"project/") != 0) return Route::Other;
+    pos += 8;
+  }
   if (url.size() != pos + 36 && !(url.size() == pos + 37 && url.back() == L'/')) return Route::Other;
   for (size_t i = 0; i < 36; i++) {
     wchar_t c = url[pos + i];
     bool dash = (i == 8 || i == 13 || i == 18 || i == 23);
     if (dash ? c != L'-' : !((c >= L'0' && c <= L'9') || (c >= L'a' && c <= L'f'))) return Route::Other;
   }
-  return Route::Project;
+  return session ? Route::Music : Route::Project;
 }
 
 struct Window {
@@ -350,7 +354,7 @@ struct Automation {
     web->AddProperty(UIA_RuntimeIdPropertyId); // Some providers already cache this by default.
     for (int id : {UIA_AriaRolePropertyId, UIA_NamePropertyId,
          UIA_IsPasswordPropertyId, UIA_IsEnabledPropertyId, UIA_ToggleToggleStatePropertyId,
-         UIA_SelectionItemIsSelectedPropertyId}) check(web->AddProperty(id));
+         UIA_SelectionItemIsSelectedPropertyId, UIA_ExpandCollapseExpandCollapseStatePropertyId}) check(web->AddProperty(id));
     // HeadingLevel is available since Windows 10 1809. AriaRole can
     // identify headings independently on providers without that property.
     web->AddProperty(UIA_HeadingLevelPropertyId);
@@ -426,11 +430,36 @@ const char *controlName(int type) {
     default: return "Custom";
   }
 }
+bool equalAny(const wstring &s, std::initializer_list<const wchar_t*> choices);
 bool chatLabel(const wstring &label) {
-  return label == L"Describe your goal, @ to add media, / for direct prompting";
+  if (label == L"Describe your goal, @ to add media, / for direct prompting") return true;
+  wstring text = label;
+  text.erase(std::remove(text.begin(),text.end(),L' '),text.end());
+  std::replace(text.begin(),text.end(),L',',L'，');
+  auto at = text.find(L'@'), slash = text.find(L'/');
+  return at != wstring::npos && slash > at && slash != wstring::npos &&
+    equalAny(text.substr(0,at), {L"描述目标，",L"描述你的目标，",L"描述您的目标，",L"描述目标，输入",L"描述你的目标，输入",L"描述您的目标，输入",L"描述目标，使用",L"描述你的目标，使用",L"描述您的目标，使用"}) &&
+    equalAny(text.substr(at,slash-at), {L"@添加媒体，",L"@添加素材，",L"@添加媒体，输入",L"@添加素材，输入",L"@添加媒体，使用",L"@添加素材，使用"}) &&
+    equalAny(text.substr(slash), {L"/直接输入提示词",L"/直接提示",L"/直接生成",L"/直接输入提示",L"/以直接输入提示词",L"/以直接提示",L"/以直接生成",L"/以直接输入提示"});
 }
 bool directLabel(const wstring &label) {
-  return label == L"Describe the image" || label == L"Describe the video";
+  if (label == L"Describe the image" || label == L"Describe the video") return true;
+  for (auto prefix : {L"描述", L"描述你", L"描述您"}) {
+    for (auto suffix : {L"", L"想要生成的", L"想生成的", L"要生成的"}) {
+      wstring start = wstring(prefix) + suffix;
+      if (label.compare(0,start.size(),start)==0 && equalAny(label.substr(start.size()),{L"图片",L"图像",L"视频"})) return true;
+    }
+  }
+  return false;
+}
+bool musicField(const wstring &name) {
+  return equalAny(name,{L"Chat message",L"聊天消息",L"聊天訊息"});
+}
+bool musicSettings(const wstring &name) {
+  return equalAny(name,{L"Settings menu",L"设置菜单",L"設定選單"});
+}
+bool songOptions(const wstring &name) {
+  return name.size()>17 && name.compare(0,17,L"More options for ")==0;
 }
 bool promptLabel(const wstring &label) {
   if (directLabel(label)) return true;
@@ -479,7 +508,7 @@ struct Node {
   bool same(const Node &other) const {
     return id == other.id && parent == other.parent && name == other.name && type == other.type && aria == other.aria;
   }
-  string json() const {
+  string json(bool music) const {
     string out = "{\"id\":\"" + id + "\",\"parent\":\"" + parent + "\",\"role\":\"" +
       controlName(type) + "\",\"aria\":" + quote(aria) + ",\"name\":" + quote(name) + ",\"enabled\":" + boolean(enabled);
     const int heading = cachedNumber(el.p, UIA_HeadingLevelPropertyId);
@@ -494,6 +523,32 @@ struct Node {
       if (selected >= 0) out += string(",\"selected\":") + boolean(selected == 1);
     }
     wstring value;
+    if (music) {
+      const int expanded = cachedNumber(el.p, UIA_ExpandCollapseExpandCollapseStatePropertyId);
+      if (expanded == ExpandCollapseState_Expanded || expanded == ExpandCollapseState_Collapsed)
+        out += string(",\"expanded\":") + boolean(expanded == ExpandCollapseState_Expanded);
+      if ((type == UIA_EditControlTypeId || aria == L"textbox") && musicField(name) && promptValue(el.p,value))
+        out += ",\"value\":" + quote(value);
+      if (type == UIA_GroupControlTypeId || type == UIA_CustomControlTypeId || aria == L"group") {
+        Bstr automation;
+        if (SUCCEEDED(el->get_CurrentAutomationId(&automation.p)) && automation.str().compare(0,5,L"song-")==0)
+          out += ",\"automationId\":" + quote(automation.str());
+      }
+      if (type == UIA_HyperlinkControlTypeId || aria == L"link") {
+        for (auto prop : {UIA_ValueValuePropertyId, UIA_LegacyIAccessibleValuePropertyId}) {
+          Variant raw;
+          if (FAILED(el->GetCurrentPropertyValueEx(prop,TRUE,&raw.v)) || raw.v.vt != VT_BSTR || !raw.v.bstrVal) continue;
+          wstring link(raw.v.bstrVal,SysStringLen(raw.v.bstrVal));
+          const wstring host=L"https://www.flowmusic.app/";
+          if (link.compare(0,host.size(),host)==0 && link.size()<=100 &&
+              link.find_first_of(L"?#") == wstring::npos &&
+              (link.compare(host.size(),5,L"song/")==0 || equalAny(name,{L"Profile",L"个人资料",L"個人資料"}))) {
+            out += ",\"url\":" + quote(link); break;
+          }
+        }
+      }
+      return out + "}";
+    }
     if (prompt() && promptValue(el.p, value)) out += ",\"value\":" + quote(value);
     // Never return chat contents or treat a chat as an editable generation prompt.
     if (chat() && promptValue(el.p, value))
@@ -518,12 +573,23 @@ struct Snapshot {
       e->get_CachedAriaRole(&aria.p);
       Node n{e,cachedId(e.p),parent,type,name.str(),aria.str(),enabled != FALSE};
       if (type == UIA_DocumentControlTypeId) return;
-      if (n.prompt() || n.chat()) {
+      const bool music = route(doc.url)==Route::Music;
+      if (music) {
+        if ((type==UIA_EditControlTypeId || n.aria==L"textbox") && !musicField(n.name)) return;
+        if (n.aria==L"searchbox" || type==UIA_ToolBarControlTypeId) return;
+      } else if (n.prompt() || n.chat()) {
         if (route(doc.url) != Route::Project) return;
       } else if (type == UIA_EditControlTypeId ||
                  n.aria == L"textbox" || n.aria == L"searchbox") return;
       require(nodes.emplace(n.id, n).second);
       order.push_back(n.id);
+      if (music) {
+        if (type!=UIA_TextControlTypeId && type!=UIA_ImageControlTypeId && type!=UIA_HyperlinkControlTypeId &&
+            type!=UIA_EditControlTypeId && n.aria!=L"textbox" &&
+            (type!=UIA_ButtonControlTypeId || n.name.compare(0,5,L"Play ")==0 || n.name.compare(0,6,L"Pause ")==0))
+          capture(uia,e.p,n.id,depth+1);
+        return;
+      }
       if (n.prompt() || n.chat() || type == UIA_TextControlTypeId || type == UIA_ImageControlTypeId ||
           type == UIA_ButtonControlTypeId || type == UIA_RadioButtonControlTypeId ||
           type == UIA_CheckBoxControlTypeId || type == UIA_MenuItemControlTypeId ||
@@ -544,7 +610,7 @@ struct Snapshot {
     out += "\"nodes\":[";
     for (auto &id : order) {
       if (out.back() != '[') out += ',';
-      out += nodes.at(id).json();
+      out += nodes.at(id).json(route(doc.url)==Route::Music);
       require(out.size() < 2000000);
     }
     return out + "]}";
@@ -584,7 +650,9 @@ bool permittedPress(const Node &node, Route scope) {
       role == L"menuitem" || role == L"menuitemradio" || role == L"menuitemcheckbox") {
     wstring family = name;
     if (family.compare(0, wcslen(L"🍌"), L"🍌") == 0) family.erase(0, family.find_first_not_of(L' ', wcslen(L"🍌")));
-    if (equalAny(family, {L"Nano Banana 3",L"Omni 1.2 Flash"}) || equalAny(name, {L"Download",L"下载"})) return true;
+    if (equalAny(family, {L"Nano Banana 3",L"Nano Banana 2",L"Nano Banana Pro",L"Nano Banana",L"Imagen 4",
+      L"Omni 1.2 Flash",L"Omni 1.2",L"Veo 3.1",L"Veo 3.1 Fast",L"Veo 3.1 Quality",
+      L"Veo 3.1 - Fast",L"Veo 3.1 - Quality",L"Veo 3.1 Lite"}) || equalAny(name, {L"Download",L"下载"})) return true;
     // The JS side additionally verifies the exact resolution/label grammar.
     for (auto *label : {L"Original size",L"原始尺寸",L"原始大小",L"原始分辨率"}) {
       auto at = name.find(label);
@@ -644,6 +712,9 @@ struct Provider {
   wstring inputLabel;
   string inputId;
   wstring prompt;
+  string musicSnapshot;
+  Node musicToggle{};
+  Document settingsDoc{};
   bool submitted = false;
   bool created = false;
 
@@ -657,6 +728,7 @@ struct Provider {
       if (++visited > 32) { incomplete = true; break; }
       try {
         const auto doc = uia.document(window);
+        if (route(doc.url)==Route::Music) continue;
         if (out.back() != '[') out += ',';
         out += "{" + window.fields() + ",\"doc\":\"" + doc.id + "\",\"url\":" + quote(doc.url) +
           ",\"front\":" + boolean(candidates.front().hwnd == window.hwnd) +
@@ -668,11 +740,19 @@ struct Provider {
     }
     return out + (incomplete ? "],\"incomplete\":true}" : "]}");
   }
+  Document musicFront() const {
+    const auto all = desktop.list();
+    require(!all.empty() && !IsIconic(all.front().hwnd) && Desktop::possibleFlow(all.front()), "CONNECT");
+    const auto doc = uia.document(all.front());
+    require(route(doc.url)==Route::Music,"CONNECT");
+    return doc;
+  }
   Document bind(const vector<wstring> &args) const {
     Window w = desktop.match(args[0], args[1]);
     require(w.hwnd != nullptr, "CLOSED");
     require(!IsIconic(w.hwnd), "WINDOW");
-    const auto doc = uia.document(w);
+    const auto doc = route(args[3])==Route::Music ? musicFront() : uia.document(w);
+    require(doc.window.hwnd==w.hwnd, "CHANGED");
     require(doc.id == utf8(args[2]) && doc.url == args[3] && route(doc.url) != Route::Other, "CHANGED");
     return doc;
   }
@@ -683,12 +763,76 @@ struct Provider {
     require(fresh.doc.same(bind(args)), "CHANGED");
     return fresh;
   }
+  void musicAction(const Snapshot &fresh, const Node &node, const wstring &verb, const wstring &text) {
+    const bool button=node.type==UIA_ButtonControlTypeId || node.type==UIA_SplitButtonControlTypeId || node.aria==L"button";
+    const bool item=node.type==UIA_MenuItemControlTypeId || node.aria==L"menuitem" || button;
+    const auto &name=node.name;
+    if (verb==L"musicDraft" || verb==L"musicSend") {
+      const Node *field=nullptr;
+      for (auto &entry:fresh.nodes) {
+        const Node &n=entry.second;
+        if ((n.type==UIA_EditControlTypeId || n.aria==L"textbox") && musicField(n.name)) {
+          require(!field && n.enabled,"INPUT");
+          field=&n;
+        }
+      }
+      wstring current;
+      require(field && !text.empty() && text.size()<=4000 && promptValue(field->el.p,current),"INPUT");
+      verifyControl(*field);
+      if (verb==L"musicDraft") {
+        require(field==&node && current.empty() && inputId.empty(),"DRAFT");
+        auto value=pattern<IUIAutomationValuePattern>(node.el.p,UIA_ValuePatternId,IID_IUIAutomationValuePattern);
+        BOOL readOnly=TRUE;
+        require(value && SUCCEEDED(value->get_CurrentIsReadOnly(&readOnly)) && !readOnly,"INPUT");
+        Bstr entry;
+        entry.p=SysAllocStringLen(text.data(),UINT(text.size()));
+        require(entry.p!=nullptr,"INPUT");
+        inputId=node.id;
+        check(value->SetValue(entry.p),"INPUT");
+        return;
+      }
+      auto parent=fresh.nodes.find(field->parent);
+      bool sibling=field->parent==node.parent;
+      if (!sibling && parent!=fresh.nodes.end() && !node.parent.empty() && parent->second.parent==node.parent) {
+        const auto &wrapper=parent->second;
+        sibling=(wrapper.type==UIA_GroupControlTypeId || wrapper.aria==L"group") &&
+          std::count_if(fresh.nodes.begin(),fresh.nodes.end(),[&](auto &entry){return entry.second.parent==field->parent;})==1;
+      }
+      require(!submitted && inputId.empty() && current==text && button && !field->parent.empty() &&
+              sibling && equalAny(name,{L"Send message",L"发送消息",L"傳送訊息"}),"INPUT");
+      verifyControl(node);
+      submitted=true;
+      try {invoke(node);} catch (...) {fail("UNCERTAIN");}
+      return;
+    }
+    require(text.empty(),"INPUT");
+    if (verb==L"musicClose" && musicSettings(name) && (node.type==UIA_MenuControlTypeId || node.aria==L"menu")) {
+      require(musicToggle.el && settingsDoc.same(fresh.doc),"MENU");
+      auto toggle=pattern<IUIAutomationExpandCollapsePattern>(musicToggle.el.p,UIA_ExpandCollapsePatternId,IID_IUIAutomationExpandCollapsePattern);
+      if (!toggle) {
+        verifyControl(musicToggle);
+        invoke(musicToggle);
+        return;
+      }
+      ExpandCollapseState state;
+      require(SUCCEEDED(toggle->get_CurrentExpandCollapseState(&state)) && state==ExpandCollapseState_Expanded,"MENU");
+      check(toggle->Collapse(),"MENU");
+      return;
+    }
+    require((verb==L"musicExpand" && item && equalAny(name,{L"Download",L"下载"})) ||
+            (verb==L"musicPress" && ((button && (musicSettings(name) || songOptions(name) ||
+              equalAny(name,{L"Producer settings",L"制作人设置",L"製作人設定",L"Close",L"关闭",L"關閉"}))) ||
+              (item && name==L"MP3"))),"CONTROL");
+    verifyControl(node);
+    if (musicSettings(name)) { musicToggle=node; settingsDoc=fresh.doc; }
+    invoke(node);
+  }
   void action(const vector<wstring> &args) {
     const string id = utf8(args[4]);
     const auto &verb = args[5], &text = args[6];
     const auto prior = std::exchange(last, Snapshot{});
     require(prior.nodes.count(id) && prior.nodes.at(id).enabled, "CONTROL");
-    require(verb == L"set" || text.empty(), "INPUT");
+    require(verb == L"set" || verb==L"musicDraft" || verb==L"musicSend" || text.empty(), "INPUT");
     // Re-resolve within this document, compare the prior role, name and
     // parent, and confirm the selected document again before interacting.
     const auto fresh = capture(args);
@@ -696,13 +840,20 @@ struct Provider {
     const auto &node = fresh.nodes.at(id);
     require(node.same(prior.nodes.at(id)) && node.enabled, "CHANGED");
     const auto scope = route(fresh.doc.url);
+    if (scope==Route::Music) {
+      // Decisions apply to this exact tree, including the current draft and
+      // profile. Reject changes while waiting for a user or a native dialog.
+      require(std::exchange(musicSnapshot,string{})==fresh.json(),"CHANGED");
+      musicAction(fresh,node,verb,text);
+      return;
+    }
     if (verb == L"removeCommand") {
-      require(scope == Route::Project && inputId.empty() && node.name == L"Remove command" &&
+      require(scope == Route::Project && inputId.empty() && equalAny(node.name,{L"Remove command",L"移除指令",L"移除命令",L"删除命令",L"删除指令"}) &&
               (node.type == UIA_ButtonControlTypeId || node.aria == L"button"), "CONTROL");
       int found = 0;
       for (const auto &pair : fresh.nodes) {
         const auto &box = pair.second;
-        if (box.chat() || box.name == L"Clear prompt" || (generateButton(box.name) && box.enabled)) fail("DRAFT");
+        if (box.chat() || equalAny(box.name,{L"Clear prompt",L"清空提示词",L"清除提示词",L"清除提示"}) || (generateButton(box.name) && box.enabled)) fail("DRAFT");
         if (!box.prompt()) continue;
         wstring current;
         require(directLabel(box.name) && promptValue(box.el.p,current) &&
@@ -738,9 +889,10 @@ struct Provider {
     }
     if (verb == L"chooseCommand") {
       require(scope == Route::Project && !commandAttempted && commandDoc.same(fresh.doc) && fresh.nodes.count(commandInput) &&
-              fresh.nodes.count(node.parent) && fresh.nodes.at(node.parent).name == L"Commands" &&
+              fresh.nodes.count(node.parent) && equalAny(fresh.nodes.at(node.parent).name,{L"Commands",L"指令",L"命令"}) &&
               (node.type == UIA_ListItemControlTypeId || node.aria == L"option") &&
-              equalAny(node.name, {L"/image Generate an image directly", L"/video Generate a video directly"}), "CONTROL");
+              equalAny(node.name, {L"/image Generate an image directly", L"/video Generate a video directly",
+                L"/image 直接生成图片",L"/image 直接生成图像",L"/image 直接生成一张图片",L"/image 直接生成一张图像",L"/video 直接生成视频",L"/video 直接生成一段视频"}), "CONTROL");
       const auto &box = fresh.nodes.at(commandInput);
       wstring current;
       require(box.chat() && promptValue(box.el.p,current) && current == L"/", "CHANGED");
@@ -812,6 +964,10 @@ struct Provider {
       return string("{\"mac\":\"") + (desktop.chrome.empty() ? "chrome" : "ready") +
         "\",\"downloads\":" + quote(folder(FOLDERID_Downloads)) + "}";
     }
+    if (name == "musicFront" && n == 0) {
+      const auto doc=musicFront();
+      return "{" + doc.window.fields() + ",\"doc\":\"" + doc.id + "\",\"url\":" + quote(doc.url) + "}";
+    }
     if (name == "windows" && n == 0) return windows();
     if (name == "open" && n == 1) return desktop.open(args.front());
     if (name == "exists" && n == 2) {
@@ -831,6 +987,7 @@ struct Provider {
       last = Snapshot{};
       auto fresh = capture(args);
       auto result = fresh.json();
+      musicSnapshot = route(fresh.doc.url)==Route::Music ? result : string{};
       last = std::move(fresh);
       return result;
     }

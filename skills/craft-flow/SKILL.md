@@ -58,9 +58,10 @@ within 30 minutes of starting. If the window closed, use **Reopen Chrome**
 when offered. If creation was already requested, use **Open Flow home**,
 find the project and choose **Connect current project**. Never repeat creation.
 
-After a confirmed submission, keep Chrome and the panel open. Progress
-checks run about every 6 seconds for up to 30 minutes after submission.
-Closing the panel or choosing **Pause checks** pauses tracking. Within
+Before quoting, users can choose **Check available models**. Check the cost
+again if the model changes. Keep the selected Chrome project open and wait
+for background confirmation before closing the panel. Checks can continue
+for up to 30 minutes. Choose **Pause checks** to pause tracking. Within
 that window, return to the original local project and choose **Resume and import**
 if offered.
 
@@ -70,7 +71,7 @@ downloading files. Use it from the same local project after a pause, timeout,
 service restart or failed automatic import. The original Google account and
 Flow project must still be accessible. If the project is closed, choose
 **Open original project** and then **Refresh results** once the library loads.
-If a download was attempted, check the local project and Downloads first.
+If a download was attempted, check the local project and the selected download folder first.
 Have the user verify the title and type and select the desired result if several appear. Choose **Import original image**
 or **Import original video** only for the selected work. For missing results,
 duplicate titles or jobs older than 7 days, manually download the original and
@@ -126,7 +127,7 @@ selects the requested mode and a single output. Leave confirmation to the user.
 Never substitute a direct API call, handle login data or retry an ambiguous
 submission. Importing the first visible result does not generate a new one.
 For videos, check the displayed title before choosing **Import original**.
-When requested, the plugin checks new filenames in Downloads for up to 60
+When requested, the plugin checks new filenames in the selected download folder for up to 60
 seconds and imports only a matching new MP4. Automatic retrieval of a newly
 generated original is opt-in before the quote. If retrieval fails, import the
 downloaded file manually without submitting another generation.
@@ -136,24 +137,27 @@ downloaded file manually without submitting another generation.
 Call `open_studio({ mode: "audio", projectId })` for the intended project.
 
 - **Flow Music** uses separate music credits without an API key. The Mac
-  connection in the 0.4.4 preview is experimental and still needs a full
-  live plugin test. Never call the app-only `studio_flow_music` from chat.
-  Guide the user to **Open Flow Music** in regular Chrome. Leave sign-in and
-  optional Google One access to them. With Mac Accessibility access for
+  connection in the 0.4.5 preview is experimental. A Mac test imported a
+  track into the timeline. Closed-panel retrieval needs further testing. Never call the app-only `studio_flow_music` from chat.
+  If the user's music chat is already open in regular Chrome, keep it selected.
+  Otherwise choose **Open Flow Music** to open the studio. Leave any sign-in
+  prompts and optional Google One access to the user. With Mac Accessibility access for
   Antigravity, keep the selected chat open in an unminimized window. Have
   the user select Lyria 4 in Producer settings, choose
   **Connect current music chat** and check their profile, model and balance.
   **Prepare draft** only
   fills the site composer. Leave **Send once · cost unknown** to the user.
   Never guarantee the cost or song count. The balance can update later.
-  Keep the panel open. It tries to download one uniquely matched MP3 and
-  watches Downloads for that file for up to 60 seconds. It fills an empty
+  Keep the panel open until it confirms background checks. Keep the original
+  chat selected and the plugin service running for up to 30 minutes. It tries
+  to download one uniquely matched MP3 and watches the chosen download
+  folder for that file for up to 60 seconds. It fills an empty
   timeline music slot or keeps the new track in **Project tracks** without
   replacing existing music. If missing, check the original chat and download
   first. Reconnect in the same project and choose **Check track**. Never
   resend automatically. **Stop tracking locally** clears the local record
   without cancelling site generation. **Import audio** supports local MP3
-  or WAV files up to 64 MiB and is the only Flow Music route on other platforms.
+  or WAV files up to 64 MiB.
 - **Lyria API** starts with Lyria 4. It uses separate API billing. Confirm the
   user's choice of paid service and model before submitting. The Gemini API
   charges $0.10 per Lyria 4 generation or edit and $0.08 per 3.5 generation.

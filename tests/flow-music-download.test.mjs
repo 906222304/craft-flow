@@ -116,3 +116,16 @@ test("Music cancellation, abort and timeout release observation before later arr
   await sleep(700);
   assert.equal(fs.existsSync(output), false);
 });
+
+test("Music matches literal punctuation on both desktop adapters without accepting a prefix", async t=>{
+  await Promise.all(["清晨的纸船。","清晨，纸船","Morning, boat.","《月下纸舟》"].map(async name=>{
+    const {directory,output,file}=fixture(t);
+    const item=watchMusicOriginal(name,output,{directory,timeout:4000});
+    t.after(item.cancel);
+    await sleep(75);
+    fs.writeFileSync(file(name.slice(0,-1)+".mp3"),"other");
+    fs.writeFileSync(file(name+".mp3"),bytes);
+    await item.result;
+    assert.deepEqual(fs.readFileSync(output),bytes);
+  }));
+});

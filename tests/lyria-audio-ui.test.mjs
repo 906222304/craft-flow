@@ -251,6 +251,21 @@ async function prepare(h) {
   await h.fire("btn-music-draft");
 }
 
+test("Opening the studio offers a way back to the chat without claiming sign-in or preparing music",async()=>{
+  const h=member("zh");
+  assert.match(h.html,/已显示音乐对话/);
+  h.respond=()=>({opened:true});
+  const open=h.control("btn-aud-open").click;
+  await open({detail:1});
+  await open({detail:2});
+  assert.deepEqual(h.calls,[{method:"studio_flow_music",action:"open"}]);
+  assert.doesNotMatch(h.html,/音乐积分余额|btn-music-send|btn-music-draft/);
+  h.respond=()=>page;
+  await h.fire("btn-music-connect");
+  assert.match(h.html,/@demo · Lyria 4/);
+  assert.doesNotMatch(h.html,/若停在首页/);
+});
+
 test("Music chat is opt-in by capability and source, and requires a separate unpriced confirmation", async () => {
   const h = member("zh");
   assert.match(h.html, /连接当前音乐对话/);
@@ -552,4 +567,27 @@ test("Only the same Flow Music profile can reuse a draft after reconnecting", as
   assert.equal(h.calls.filter(call => call.action === "draft").length, 1);
   assert.equal(h.calls.some(call => call.action === "confirmSend"), false);
   assert.ok(!h.state.audDraft.flowPrompt);
+});
+
+test("A service-owned music job uses no panel timer and only clears for its own saved track", async () => {
+  const h = member("zh");
+  h.state.runtimeHealth.backgroundMusic = true;
+  await prepare(h);
+  h.respond = () => ({ ...pending, backgroundUntil: Date.now() + 1_800_000 });
+  await h.fire("btn-music-send");
+  assert.equal(h.calls.at(-1).background, true);
+  assert.equal(h.timers.size, 0);
+  assert.match(h.html, /可切换面板/);
+  h.state.activeModule = "timeline";
+  h.render();
+  h.state.project.audioTracks = [{ id:"x", kind:"music", path:"song.mp3", title:"新曲", durationSec:35, musicJobId:"other" }];
+  h.state.project.timeline = { bgmPath:"song.mp3" };
+  h.state.activeModule = "audio";
+  h.render();
+  assert.match(h.html, /btn-music-collect/);
+  h.state.project.audioTracks[0].musicJobId = "job";
+  h.render();
+  assert.match(h.html, /已保存并加入时间线/);
+  assert.doesNotMatch(h.html, /btn-music-collect/);
+  assert.equal(h.calls.length, 3);
 });

@@ -126,7 +126,7 @@ function fixture(t) {
       case "close":s.owner=false;break;
       case "settings":s.settings=!s.settings;break;
       case "video":case "image":s.mode=id;break;
-      case "family":s.family=true;break;
+      case "family":s.family=!s.family;break;
       case "model":s.family=false;break;
       case "one":s.quantity=1;break;
       case "input":s.value=text;break;
@@ -489,4 +489,38 @@ test("Windows UIA never guesses between matching originals or accepts an upscale
     assert.ok(!actions.includes("original") && !actions.includes("upscale"));
     if(change==="duplicate")assert.ok(!actions.includes("tile0"));
   }
+});
+
+test("Chinese Chats switches direct modes and never submits while quoting",async t=>{
+  const {s,actions,run,connect}=fixture(t);
+  Object.assign(s,{chats:true,direct:"video",priceText:"0 个点数"});
+  const labels={"Chats":"对话","All media":"所有媒体","Describe the video":"描述视频","Describe the image":"描述图片",
+    "Remove command":"移除命令","Describe your goal, @ to add media, / for direct prompting":"描述你的目标，输入 @ 添加媒体，输入 / 直接生成",
+    "Commands":"指令","/image Generate an image directly":"/image 直接生成图片","Agent settings, Standard":"智能体设置，标准",
+    "Start generation":"开始生成","Settings trigger":"生成设置"};
+  s.mutate=nodes=>nodes.map(n=>({...n,name:labels[n.name]??n.name}));
+  const ref=await connect();
+  const q=await run({op:"quote",ref,expectedEmail:email,mode:"image"});
+  assert.equal(q.direct,"image");
+  assert.deepEqual(actions.slice(2,5),["remove","chat","cmd-image"]);
+  assert.ok(!actions.includes("submit"));
+});
+
+test("Windows reads the verified family menu and checks Veo duration, mode and price",async t=>{
+  const {run,connect,s,actions}=fixture(t);
+  s.mode="video";s.price=12;s.chats=true;s.direct="video";
+  s.mutate=nodes=>{
+    if(s.family)nodes.push({id:"veo",name:"Veo 3.1",role:"MenuItem",enabled:true,parent:""},
+      {id:"lite",name:"Veo 3.1 Lite",role:"MenuItem",enabled:false,parent:""});
+    return nodes;
+  };
+  const ref=await connect();
+  const req={op:"quote",expectedEmail:email,mode:"video",ref};
+  assert.deepEqual((await run({...req,listModels:true})).models,["Omni 1.2 Flash","Veo 3.1"]);
+  assert.ok(!s.family && !s.settings);
+  s.mutate=nodes=>nodes.map(n=>n.id==="model"?{...n,name:"Veo 3.1"}:n);
+  const quote=await run({...req,model:"Veo 3.1"});
+  assert.match(quote.details,/^Veo 3\.1.*720p.*8 Sec/);
+  assert.equal(quote.credits,12);
+  assert.ok(!actions.includes("input") && !actions.includes("submit"));
 });

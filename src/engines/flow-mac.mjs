@@ -5,6 +5,7 @@ import {promisify} from "node:util";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import {flowModels} from "./flow-controls.mjs";
 import {macScript} from "./flow-mac-ui.mjs";
 import {canonicalProject, macOnboarding} from "./flow-mac-start.mjs";
 import {reviewDeadline, trackingLifetime} from "./flow-receipt.mjs";
@@ -198,7 +199,7 @@ async function nextItem(before,mode,inspect,sleep,signal,progress) {
 
 // Only the in-memory quote can authorize a submission. A pending receipt
 // survives a restart solely to recognize an original in the same project.
-export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,now=Date.now,sleep=wait,bookmark,receipt,book}={}) {
+export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,folders,now=Date.now,sleep=wait,bookmark,receipt,book}={}) {
   let link,quote,busy=false,loginStep,verifyingLogin,tracker,selection,switching;
   const accounts=flowAccounts({book,now,run});
   const readPending=()=>receipt?.readForReview ? receipt.readForReview(now()) : receipt?.read(now());
@@ -539,7 +540,8 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,n
       temp=fs.mkdtempSync(path.join(os.tmpdir(),"cf-original-"));
       const file=path.join(temp,mode==="video"?"clip.mp4":"image");
       progress(72,100,"Google Flow · 正在取回原件");
-      download=await watch(title,file,{signal,mode,tile:true});
+      const directory=folders?.resolve();
+      download=await watch(title,file,{signal,mode,tile:true,...(directory?{directory}:{})});
       signal?.throwIfAborted();
       const result=await run({op:"download",ref,title,mode,...(expectedItems?{expectedItems}:{})},signal);
       if(!result.downloaded)fail("ORIGINAL");
@@ -552,7 +554,7 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,n
     }
     try {
       signal?.throwIfAborted();
-      const changesLink=book && ["status","macConnect","macResume","macForget","macPoll","macSelect","disconnect","quote"].includes(action);
+      const changesLink=book && ["status","macConnect","macResume","macForget","macPoll","macSelect","disconnect","quote","macModels"].includes(action);
       if(receipt?.lock && (changesLink || accountActions.has(action) || manualActions.has(action) || ["generate","macTrack","macImport","macRecover","macEndRecovery","latest"].includes(action))){
         try {release=receipt.lock();}catch{if(action==="macTrack")trackBusy();fail("BUSY");}
       }
@@ -616,7 +618,7 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,n
       if(action==="macRecover"){
         quote=null;
         if(!recovery || args.linkId!==recovery.id || projectHash(projectId)!==recovery.projectHash ||
-           mode!==recovery.mode || now()>=recovery.expires)fail("RESUME");
+           mode!==recovery.mode || (args.expires!==undefined && args.expires!==recovery.expires) || now()>=recovery.expires)fail("RESUME");
         const result=await locateResult(recovery,signal);
         const {items,pending}=result;
         if(pending)fail("PENDING");
@@ -663,7 +665,7 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,n
       }
       if(action==="macTrack" || action==="macImport"){
         if(!trackable(recovery) || args.linkId!==recovery.id || projectHash(projectId)!==recovery.projectHash ||
-           mode!==recovery.mode || now()>=recovery.expires)fail("RESUME");
+           mode!==recovery.mode || (args.expires!==undefined && args.expires!==recovery.expires) || now()>=recovery.expires)fail("RESUME");
         let observation;
         try {
           observation=await observe(recovery,signal,action==="macImport");
@@ -703,16 +705,24 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,n
       if(!["image","video"].includes(mode))fail("CHANGED");
       if(book && !link.account)fail("ACCOUNT");
       const prompt=typeof args.prompt==="string"?args.prompt.trim():"";
+      if(action==="macModels"){
+        quote=null;
+        const {account,models}=await run({op:"quote",ref,mode,listModels:true,...(book?{expectedEmail:link.account.email}:{})},signal);
+        if(book)link.account=publicAccount(account,link.accountKey);
+        if(!Array.isArray(models) || !models.length || !models.every(m=>flowModels[mode].includes(m)))fail("MODEL");
+        return {models,linkId:id,mode,account:link.account};
+      }
       if(action==="quote"){
         quote=null;
+        if(args.model!==undefined && !flowModels[mode].includes(args.model))fail("MODEL");
         if(!prompt || prompt.length>5000)fail("INPUT");
-        const {account,...expected}=await run({op:"quote",ref,mode,...(book?{expectedEmail:link.account.email}:{})},signal);
+        const {account,...expected}=await run({op:"quote",ref,mode,...(args.model?{model:args.model}:{}),...(book?{expectedEmail:link.account.email}:{})},signal);
         if(book)link.account=publicAccount(account,link.accountKey);
         if(!Number.isSafeInteger(expected.credits)||expected.credits<0||!expected.details||!expected.settings?.length)fail("COST");
         const baseline=await inspect();
         if(baseline.pending)fail("BUSY");
         const status=view(link,baseline.items);
-        quote={id:randomUUID(),projectId,linkId:id,mode,hash:digest(prompt),expected,
+        quote={id:randomUUID(),projectId,linkId:id,mode,model:args.model,hash:digest(prompt),expected,
           before:baseline.items,expires:now()+120000,revision:bookmark?.revision?.()};
         return {...status,credits:expected.credits,details:expected.details,quoteId:quote.id};
       }
@@ -721,7 +731,7 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,n
       quote=null;
       if(action==="generate"){
         if(!prior || prior.id!==args.quoteId || prior.projectId!==projectId || prior.linkId!==id ||
-            prior.mode!==mode || prior.hash!==digest(prompt) || prior.expected.credits!==args.credits ||
+            prior.mode!==mode || prior.model!==args.model || prior.hash!==digest(prompt) || prior.expected.credits!==args.credits ||
             prior.expires<=now() || prior.revision!==bookmark?.revision?.())fail("CHANGED");
         progress(1,100,"Google Flow · 正在复核本次积分");
         const job={id,projectHash:projectHash(projectId),mode,url:canonicalProject(ref.url),
@@ -732,7 +742,7 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,n
         recovery=job;
         let submitted;
         try {
-          submitted=await run({op:"submit",ref,mode,prompt,expected:prior.expected,before:prior.before,expires:prior.expires,
+          submitted=await run({op:"submit",ref,mode,...(prior.model?{model:prior.model}:{}),prompt,expected:prior.expected,before:prior.before,expires:prior.expires,
             ...(book?{expectedEmail:link.account.email}:{})},signal);
           if(!submitted?.submitted || !Array.isArray(submitted.items))fail("UNCERTAIN");
         }catch(error){
@@ -823,7 +833,7 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,n
       if(error.macCode==="ACCOUNT"){
         quote=null;
         error.code="FLOW_ACCOUNT";
-        if(link && ["quote","generate","latest"].includes(action))link.account=undefined;
+        if(link && ["quote","macModels","generate","latest"].includes(action))link.account=undefined;
       }
       if(submittedHere){
         const message=error.macCode==="DUPLICATE" ? errors.DUPLICATE : "已点击生成，尚未确认导入。请打开原项目核对结果，不要重复生成。";

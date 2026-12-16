@@ -1,8 +1,16 @@
-# Craft Flow · Windows x64 预览版 0.4.4
+# Craft Flow · Windows x64 预览版 0.4.5
+
+> **0.4.5 预览版新增功能**
+>
+> - **模型**　新版 Chats 展开「所有媒体」或 All media。输入框为空时，插件会尝试切到生图或生视频。点「查看可用模型」，选择官网当前可识别的模型。查价后切换模型要重新查价。已有草稿请先自行处理。
+> - **取回**　在原工程点「选择文件夹」，选择 Chrome 实际下载目录。图片、视频和音乐共用这一设置。插件不修改 Chrome。需要重置时点「恢复默认」。
+> - **后台检查**　有本地工程且面板提示可以关闭时，关闭面板后仍会查收，最长到提交后 30 分钟。保留 Antigravity 插件服务和选中的 Chrome 项目页。图片和视频可点「暂停检查」。服务重启后回原工程继续，别重复生成。
+> - **进入音乐工作室**　在「配音乐」点「打开 Flow Music」，或在常用 Chrome 打开 [Flow Music 工作室](https://www.flowmusic.app/session)。看到原对话就直接点「连接当前音乐对话」。只有官网要求时才登录。若打开了其他账号，请先在正确的 Chrome 个人资料中选中原对话。
+> - **免 Key 音乐**　核对账号、模型和余额，准备草稿。接受单次扣点和出歌数量未知后，点「发送一次」。保持原对话选中。只取回唯一匹配的 MP3，已有配乐时新曲存到工程音轨。中断后回原工程检查作品。Windows 的发送和取回尚待真机验证。
 
 在 Antigravity 里用自己的 Google Flow 账号查价、确认生成，并尝试把原图或视频带回工程。这个流程不需要 Chrome 扩展或 API Key。英文说明见下方。
 
-0.4.3 已在 Windows 11、Chrome 158 上验证连接、账号和余额读取、模式切换及图片和视频查价。Chrome 159 经典界面用户也确认了连接和图片查价。0.4.4 的中文报价和标点标题修复待真机复测。首次登录、实际扣点与自动取回仍待验证。请先用已有项目核对邮箱、余额和报价，不必花积分。包内两个 Windows 程序尚未签名。如果 Windows 或单位策略阻止运行，请停止使用并反馈提示，不要关闭安全保护。
+0.4.3 已在 Windows 11、Chrome 158 上验证连接、账号和余额读取、模式切换及图片和视频查价。Chrome 159 经典界面用户也确认了连接和图片查价。0.4.5 已在真机识别新版英文 Chats 项目与 Flow Music 对话控件。中文报价和标点标题取回仍待真机复测。首次登录、实际扣点与自动取回仍待验证。请先用已有项目核对邮箱、余额和报价，不必花积分。包内两个 Windows 程序尚未签名。如果 Windows 或单位策略阻止运行，请停止使用并反馈提示，不要关闭安全保护。
 
 ## 安装一次
 
@@ -29,17 +37,17 @@
 
 ## 先查价，不花积分
 
-**新版 Chats 界面（测试中）**　请展开左侧栏，停在 **All media**。查价时插件会尝试在空白聊天框打开 `/` 菜单。若提示手动选择，请在官网空白框键入 `/`，用鼠标选 `/image` 或 `/video`。看到 **Describe the image** 或 **Describe the video** 后回插件查价。无需发送聊天消息。新版目前只匹配英文控件。
+**新版 Chats 界面（0.4.5 预览版）**　展开侧栏，选中「所有媒体」或 **All media**。查价时插件会尝试在空白输入框里切换模式。若提示手动选择，请在空白框键入 `/` 并点选 `/image` 或 `/video`，回插件重新查价。无需发送聊天消息。
 
 1. 在面板里核对邮箱、项目名和剩余积分。若提示「未显示余额」，点「检查连接」或在官网查看。选「生图」或「生视频」，输入描述，例如「一只纸船在晨光中的湖面漂过」。
 2. 点「查看所需积分」。查价会在官网选择模型和单份输出，不提交生成。只想测试连接，到这里即可停下。
 3. 要生成时，核对官网账号、价格和参数，在两分钟内点一次「确认生成」。Google Flow 按该账号结算积分。自动拆层、Omni API 等另用所配置服务的额度，单独计费。只使用 Google Flow 面板可跳过 API 设置。
-4. 保持面板和 Chrome 项目窗口打开，选中项目标签页，不要最小化。插件默认使用 Windows「下载」文件夹。如果 Chrome 下载到其他位置，在面板点「选择文件夹」，选中 Chrome 实际使用的本地目录即可。点「恢复默认」可清除选择，不会修改 Chrome 设置。遇到下载确认请自行处理。插件会尝试把原图加入图层，把 MP4 加入时间线。视频导入需要可用的 Windows 媒体组件，或 FFmpeg 和 FFprobe。
+4. 等到面板提示可以关闭。保持 Chrome 项目窗口打开，选中项目标签页，不要最小化。插件默认使用 Windows「下载」文件夹。如果 Chrome 下载到其他位置，在面板点「选择文件夹」，选中 Chrome 实际使用的本地目录即可。点「恢复默认」可清除选择，不会修改 Chrome 设置。遇到下载确认请自行处理。插件会尝试把原图加入图层，把 MP4 加入时间线。视频导入需要可用的 Windows 媒体组件，或 FFmpeg 和 FFprobe。
 
 ## 等待太久或没收到作品
 
-- 关闭面板或点「暂停检查」会暂停自动检查，官网任务可能仍在继续。提交后 30 分钟内回到原本地工程，若看到「继续检查并自动取回」，可点它恢复。
-- **0.4.4 预览版**　若旧版漏掉了带「。」等标点的作品，保留本机记录，升级后在原工程点「查找已生成的作品」。若提示同名，请点「打开原项目」，按画面核对后下载原件，再点「导入作品」。无需重新生成。
+- 点「暂停检查」可暂停查收。看到后台查收提示后，关闭面板也会继续检查，官网任务可能仍在继续。提交后 30 分钟内回到原本地工程，若看到「继续检查并自动取回」，可点它恢复。
+- **0.4.5 预览版**　若旧版漏掉了带「。」等标点的作品，保留本机记录，升级后在原工程点「查找已生成的作品」。若提示同名，请点「打开原项目」，按画面核对后下载原件，再点「导入作品」。无需重新生成。
 - 提交后 7 天内可点「查找已生成的作品」，在原账号和原项目中核对标题与类型，再选择要取回的原件。查找不消耗积分，不会再次生成。若下载过，请先检查本地工程和下载目录。若标题重复、下载位置不同或已超过 7 天，可在官网下载原件拖入面板。请勿为了找回作品重复提交。
 - 本机一次只保留一笔待取回记录。先完成取回，再切换账号或提交下一次生成。如果已手动导入或不再需要找回，点「放弃取回」→「清除本机记录」。这会结束本机跟踪，不会取消官网任务或删除官网作品。想稍后再查时选「保留记录」。
 
@@ -53,7 +61,16 @@
 
 ## English · Windows x64 preview
 
-In 0.4.3, we checked a signed-in project, account and balance display, mode switching and both quotes on Windows 11 with Chrome 158. A user confirmed connection and image quotes in Chrome 159's classic layout. The 0.4.4 fixes still need device testing. First sign-in, spending and automatic downloads still need testing. Both Windows helper programs are unsigned. If Windows or your organization blocks them, stop and report the message. Keep security settings enabled.
+> **New in the 0.4.5 preview** · Keep All media open and the composer empty. Use **Check available models** and request a new quote whenever you change models. **Choose folder** sets the Chrome download location Craft Flow monitors for images, videos and music. It leaves Chrome settings untouched.
+>
+> When the panel says it is safe to close, checks can continue in the original project for up to 30 minutes after submission. Keep the plugin service running and the original Chrome tab selected. For images and video, choose **Pause checks** to stop. After a restart, resume in the original project.
+>
+> In Audio Studio, choose **Open Flow Music** or visit the [studio](https://www.flowmusic.app/session) in your regular Chrome profile. If the chat is already visible, choose **Connect current music chat**. Sign in only if prompted.
+>
+> Check the account, model and balance. Prepare a draft and send once only if you accept the unknown music credit cost and song count. A single matching MP3 goes to an empty timeline or to Project tracks if a soundtrack already exists. Reconnect to check a delayed result without sending again. Windows music submission and retrieval still need device testing.
+
+
+In 0.4.3, we checked a signed-in project, account and balance display, mode switching and both quotes on Windows 11 with Chrome 158. A user confirmed connection and image quotes in Chrome 159's classic layout. In 0.4.5 we verified detection of English Chats and Flow Music controls on a Windows PC. Chinese quotes and punctuated titles still need live checks. First sign-in, spending and automatic downloads still need testing. Both Windows helper programs are unsigned. If Windows or your organization blocks them, stop and report the message. Keep security settings enabled.
 
 Use [Antigravity App 2.34.0 or later](https://antigravity.google/docs/mcp-apps/) and regular Google Chrome with standard user privileges. You need a personal Google account with [access to Flow](https://support.google.com/flow/answer/16353333?hl=en). No Chrome extension or API key is required for this workflow.
 
@@ -66,14 +83,14 @@ Use [Antigravity App 2.34.0 or later](https://antigravity.google/docs/mcp-apps/)
 4. Keep the project tab selected and the window open without minimizing it. For multiple accounts, select each project in its own Chrome window. Choose Switch account → Refresh list, or Add account to sign in yourself. Check the price again after switching.
 5. Check your email, project and balance. For an unknown balance, use Check connection or check Flow directly. Enter a prompt and choose Check credits. This selects the model and one output. Stop here to test without spending credits.
 6. To generate, verify the account, cost and settings, then choose Confirm generation once within two minutes. Google Flow charges the selected account. Optional services such as automatic layer extraction and Omni API are billed separately.
-7. Leave the panel open. Craft Flow defaults to Windows Downloads. If Chrome saves elsewhere, select **Choose folder** and pick that local folder. **Reset to default** clears the preference without changing Chrome. Craft Flow tries to import images as layers and videos as timeline clips. Video import requires working Windows media components or FFmpeg and FFprobe.
+7. Keep the panel open until background checks are confirmed. Craft Flow defaults to Windows Downloads. If Chrome saves elsewhere, select **Choose folder** and pick that local folder. **Reset to default** clears the preference without changing Chrome. Craft Flow tries to import images as layers and videos as timeline clips. Video import requires working Windows media components or FFmpeg and FFprobe.
 
-**Chats layout (experimental)** — Keep the sidebar expanded on **All media**. When checking a price, Craft Flow tries to open the slash menu in an empty chat. If prompted, type `/` and click `/image` or `/video`. When you see **Describe the image** or **Describe the video**, return to Craft Flow and check the price again. Do not send a chat. The new layout currently requires English controls.
+**Chats layout (0.4.5 preview)** · Keep the sidebar on **All media** in English or Simplified Chinese. Craft Flow tries to select the requested mode in an empty composer. If prompted, type `/`, click `/image` or `/video` and return to Craft Flow to check the price. Leave existing drafts intact.
 
 ### Recover a delayed result
 
-- Closing the panel or choosing Pause checks pauses tracking. Within 30 minutes of submission, return to the same local project and choose Resume and import if available.
-- **0.4.4 preview** · If an earlier version missed a title containing punctuation, keep the local record and choose **Find completed work** in the original project after upgrading. For duplicate names, choose **Open original project**, check the preview, download the right original and choose **Import media**. No need to generate again.
+- Use Pause checks to stop tracking. Wait for background confirmation before closing the panel. Within 30 minutes of submission, return to the same local project and choose Resume and import if available.
+- **0.4.5 preview** · If an earlier version missed a title containing punctuation, keep the local record and choose **Find completed work** in the original project after upgrading. For duplicate names, choose **Open original project**, check the preview, download the right original and choose **Import media**. No need to generate again.
 - For up to 7 days after submission, choose Find completed work to check the original account and project. Searching costs no credits and never submits a new job. Check the title and media type before importing. If a download was attempted, check your project and download folder first. If import fails, download the original and drag it into the panel. Never regenerate to recover a download.
 - Resolve the one pending import before switching accounts or generating again. To end tracking after a manual import, choose Stop recovery → Clear local record. This leaves the job and existing work on Flow intact. Choose Keep record to check later.
 

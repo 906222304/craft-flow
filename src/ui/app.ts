@@ -207,7 +207,7 @@ interface MockBridge {
 // ============================================================================
 
 const mockBridge: MockBridge | null = (window as any).__CRAFT_FLOW_MOCK__ || null;
-const mcpApp = mockBridge ? null : new App({ name: "Craft Flow", version: "0.4.4" }, {});
+const mcpApp = mockBridge ? null : new App({ name: "Craft Flow", version: "0.4.5" }, {});
 
 const state = {
   ready: false,
@@ -3230,6 +3230,7 @@ const studio = flowStudioPanel({
   escape: esc,
   visible: () => state.modal?.kind === "flowStudio",
   redraw: redrawFlowStudio,
+  notify: message => showToast(message,"info"),
   clearFlowPrompts: () => {
     // Redrawing the modal leaves the launcher's textarea mounted underneath.
     // Only clear Flow inputs. API and local editing drafts are independent.
@@ -3286,6 +3287,7 @@ const studio = flowStudioPanel({
     } finally { clearBusy(); }
   }
 });
+window.addEventListener("pagehide",()=>{if(state.modal?.kind==="flowStudio")studio.close();});
 let flowPreview = "";
 async function importFlowDownload(file: File) {
   if (state.busy) return;

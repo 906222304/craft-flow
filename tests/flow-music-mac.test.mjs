@@ -77,6 +77,7 @@ test("An unrecognized page, changed account, stale window, existing draft or ove
   for (const [expected, change] of [
     ["CONNECT", s => { s.ref.url = s.doc.url = url.replace("www.", "www.lookalike."); }],
     ["CONNECT", s => { s.ref.url = s.doc.url = origin + "library/my-songs"; }],
+    ["CONNECT", s => { s.ref.url = s.doc.url = origin + "session"; }],
     ["CHANGED", s => { s.ref.pid += 1; }],
     ["CHANGED", s => { s.ref.doc = "another"; }],
     ["CHANGED", s => { s.ref.window = "another"; }],
@@ -445,5 +446,30 @@ test("Only arm the receiver after choosing the song, immediately before the MP3 
       await assert.rejects(s.request(download));
       assert.deepEqual(s.events.slice(-2), ["Expand Download", "arm"]);
     }
+  }
+});
+
+test("Music lookup accepts complete punctuated titles and rejects extensions or clipped titles",async()=>{
+  for(const title of ["清晨的纸船。","清晨，纸船","Morning, boat.","《月下纸舟》","Song.mp3","Song…","Song..."]){
+    const request=createMusicMac({platform:"darwin",execute:()=>({...identity,prompt:draft.prompt,candidate:{title,id:songId,durationSec:53}})});
+    const result=await request({...identity,op:"find",promptHash:digest(draft.prompt)});
+    assert.equal(result.candidate?.title,title.startsWith("Song")?undefined:title);
+  }
+});
+
+test("A detached Chrome input can remount inside a single-field wrapper, never alongside a preview",async()=>{
+  for (const extra of [false,true]) {
+    const st=ready();
+    const wrap=input=>st.make("AXGroup","",{children:[input]});
+    st.composer.children[0]=wrap(st.input);
+    st.state.onCancel=()=>{
+      const field=wrap({...st.input,key:"remount"});
+      st.input.AXRole=null;
+      if(extra)field.children.push(st.make("AXImage","preview"));
+      st.composer.children[0]=field;
+    };
+    if(extra)await assert.rejects(st.request(approved()),code("ATTACHMENT"));
+    else assert.equal((await st.request(approved())).sent,true);
+    assert.equal(st.events.includes("Send message"),!extra);
   }
 });

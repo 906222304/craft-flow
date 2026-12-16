@@ -5,6 +5,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { acquirePackLock } from "./workflows.mjs";
 import { inspectMusic } from "./music-file.mjs";
 import { watchMusicOriginal } from "./flow-download.mjs";
+import { createMusicWindows } from "./flow-music-windows.mjs";
 import { createMusicMac } from "./flow-music-mac.mjs";
 
 const digest = value => createHash("sha256").update(value).digest("hex");
@@ -18,13 +19,15 @@ const samePage = (a, b) => a.profile === b.profile && a.model === b.model &&
 
 // Bind all billing decisions to a private in-memory record. The UI never
 // supplies a Chrome target, a download path, a balance or a site account.
-export function createFlowMusic({directory, verifyProject, save, mac = createMusicMac(),
+export function createFlowMusic({directory, verifyProject, save, mac,
+    driver = mac ?? (process.platform==="win32" ? createMusicWindows() : createMusicMac()),
+    downloads,
     now = Date.now, watch = watchMusicOriginal, results = {
       async find(page, job, signal) {
-        return (await mac({...page, op:"find", promptHash:job.promptHash}, signal)).candidate;
+        return (await driver({...page, op:"find", promptHash:job.promptHash}, signal)).candidate;
       },
       async download(page, job, candidate, signal, arm) {
-        const reply = await mac({...page, op:"download", promptHash:job.promptHash, candidate}, signal, arm);
+        const reply = await driver({...page, op:"download", promptHash:job.promptHash, candidate}, signal, arm);
         if (!reply.downloaded) throw new Error("未能确认下载结果，请检查原曲，切勿重复生成。");
       },
     }} = {}) {
@@ -66,7 +69,7 @@ export function createFlowMusic({directory, verifyProject, save, mac = createMus
       const pending = job ? {pending:true, pendingId:job.id} : {};
       if (action === "inspect") {
         connection = approval = null;
-        const page = await mac({op:"inspect"}, signal);
+        const page = await driver({op:"inspect"}, signal);
         return connect(page, projectId, pending);
       }
       if (action === "forget" || action === "collect") {
@@ -78,7 +81,7 @@ export function createFlowMusic({directory, verifyProject, save, mac = createMus
         }
         // Poll only the selected conversation. Opening the settings menus on
         // each tick can interrupt Producer while it is still composing.
-        const page = await mac({op:"locate"}, signal);
+        const page = await driver({op:"locate"}, signal);
         if (identity(page) !== job.session) throw new Error("请先选中原来的 Flow Music 账号和对话。");
         const candidate = await results.find(page, job, signal);
         if (!candidate) return {...pending, retryable:true, message:"尚未识别到唯一匹配的歌曲。可稍后再检查或从官网手动导入，请勿重复生成。"};
@@ -86,10 +89,11 @@ export function createFlowMusic({directory, verifyProject, save, mac = createMus
         const output = path.join(dir,"original.mp3");
         let listener;
         try {
+          const directory = await downloads?.(signal);
           await results.download(page, job, candidate, signal, () => {
             signal?.throwIfAborted();
             if (listener || !release.isStillHeld() || read(file)?.id !== job.id) throw new Error(stale);
-            listener = watch(candidate.title, output, {signal, format:"mp3"});
+            listener = watch(candidate.title, output, {signal, format:"mp3", ...(directory ? {directory} : {})});
           });
           if (!listener) throw new Error("未启动本次 MP3 接收，请核对原作品。");
           await listener.result;
@@ -117,7 +121,7 @@ export function createFlowMusic({directory, verifyProject, save, mac = createMus
             c.expiresAt <= now() || !c.page.model) throw new Error(stale);
         const prompt = args.prompt?.trim();
         if (!prompt || prompt.length > 4000) throw new Error("请输入不超过 4000 字的配乐描述。");
-        const page = await mac({...c.page, op:"draft", prompt},signal);
+        const page = await driver({...c.page, op:"draft", prompt},signal);
         if (!page.drafted || !samePage(c.page,page)) throw new Error(stale);
         const data = connect(page, projectId);
         if (!Number.isSafeInteger(page.credits) || page.credits <= 0 ||
@@ -137,7 +141,7 @@ export function createFlowMusic({directory, verifyProject, save, mac = createMus
       fs.writeFileSync(file, JSON.stringify(record), {flag:"wx", mode:0o600});
       connection = null;
       try {
-        const result = await mac({...a.page, op:"confirmSend", prompt:a.prompt, approvedOnce:true,
+        const result = await driver({...a.page, op:"confirmSend", prompt:a.prompt, approvedOnce:true,
           expiresAt:a.expiresAt}, signal);
         if (!result.sent) throw new Error(uncertain);
       } catch (err) {

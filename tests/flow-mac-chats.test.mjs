@@ -4,7 +4,7 @@ import {macScript} from "../src/engines/flow-mac-ui.mjs";
 
 // Run the shipped JXA logic against an in-memory accessibility tree. No native
 // calls, browser access or network requests. The simulated app stays in front.
-function fixture(){
+function fixture({picker=false,zh=false}={}){
   const array=items=>({count:items.length,objectAtIndex:i=>items[i]});
   let next=0;
   const make=(role,name,props={})=>({id:++next,AXRole:role,AXTitle:name,AXEnabled:true,...props});
@@ -36,8 +36,18 @@ function fixture(){
       controls.push(family,radio("x1"),make("AXLink",s.priceText ?? s.credits+" credits"));
       if(video)controls.push(radio("16:9"),radio("360p 360p generates faster at lower resolution"),make("AXStaticText","",{AXValue:"8 Sec"}));
       else controls.push(button("Aspect ratio: 16:9"),radio("2k"));
-      if(s.menu)controls.push(make("AXMenuItem",video?"Omni 1.2 Flash":"🍌 Nano Banana 3"));
+      if(s.menu){controls.push(make("AXMenuItem",video?"Omni 1.2 Flash":"🍌 Nano Banana 3")); for(const m of s.models||[])controls.push(make("AXMenuItem",m));}
     }
+    if(picker && s.kind==="chat" && input.AXValue==="/" && !s.noMenu){
+      const choices=[make("AXListBoxOption",zh?"/image 直接生成图片":"/image Generate an image directly"),
+        make("AXListBoxOption",zh?"/video 直接生成视频":"/video Generate a video directly")];
+      if(s.ambiguous)choices.push(choices[0]);
+      controls.push(make("AXList",zh?"指令":"Commands",{AXChildren:array(choices)}));
+    }
+    if(zh)for(const c of controls)c.AXTitle=({"All media":"所有媒体","Chats":"聊天",
+      "Describe your goal, @ to add media, / for direct prompting":"描述目标，@ 添加媒体，/ 直接输入提示词",
+      "Describe the image":"描述图片","Describe the video":"描述视频","Agent settings, Standard":"智能体设置，标准",
+      "Remove command":"移除指令","Settings trigger":"生成设置","Start generation":"开始生成"})[c.AXTitle]||c.AXTitle;
     return array(controls);
   };
   const $=Object.assign(v=>v,{
@@ -52,8 +62,10 @@ function fixture(){
     AXUIElementPerformAction(e){
       s.events.push(e.AXTitle);
       if(e===newWindow)s.onOpen();
+      else if(e.AXRole==="AXListBoxOption"){s.kind=e.AXTitle.startsWith("/image")?"image":"video";input.AXValue="";}
+      else if(["Remove command","移除指令"].includes(e.AXTitle))s.kind="chat";
       else if(e===settings)s.settings=!s.settings;
-      else if(e===family)s.menu=true;
+      else if(e===family)s.menu=!s.menu;
       else if(e.AXRole==="AXMenuItem")s.menu=false;
       else assert.equal(e,start);
       return 0;
@@ -65,6 +77,12 @@ function fixture(){
         return 0;
       }
       assert.equal(e,input);
+      if(picker && s.kind==="chat"){
+        assert.ok(str==="/" || (str==="" && input.AXValue==="/"));
+        s.events.push("picker:"+str);
+        input[k]=str;
+        return 0;
+      }
       assert.notEqual(s.kind,"chat");
       s.events.push("write");
       input[k]=str;
@@ -72,6 +90,7 @@ function fixture(){
       return 0;
     }
   });
+  if(picker)$.AXUIElementIsAttributeSettable=(e,k,r)=>{r[0]=true;return 0;};
   const ObjC={import(){},unwrap:v=>v,castRefToObject:r=>r};
   const execute=Function("$","ObjC","Ref","delay",macScript+"\nreturn execute;")($,ObjC,()=>[],t=>{
     s.delays.push(t);
@@ -204,4 +223,46 @@ test("Mac Chats quotes direct modes only, and refuses changed modes before and a
   assert.throws(()=>execute(approved),{code:"INPUT"});
   assert.ok(s.events.includes("write"));
   assert.ok(!s.events.includes("Start generation"));
+});
+
+test("Mac English and Chinese chat menus switch empty modes only during a quote",()=>{
+  for(const zh of [false,true]){
+    const {s,quote,ref,execute}=fixture({picker:true,zh});
+    assert.equal(quote("image").direct,"image");
+    assert.equal(quote("video").direct,"video");
+    assert.equal(s.input.AXValue,"");
+    assert.equal(s.events.filter(e=>e==="picker:/").length,2);
+    assert.ok(!s.events.some(e=>["write","Start generation","开始生成"].includes(e)));
+    s.input.AXValue="keep me";
+    assert.throws(()=>quote("image"),{code:"DRAFT"});
+    assert.equal(s.input.AXValue,"keep me");
+    s.input.AXValue="";
+    assert.throws(()=>execute({op:"submit",mode:"image",ref}),{code:"CHANGED"});
+    assert.equal(s.kind,"video");
+  }
+});
+test("Mac removes only its own slash when the command list is missing or ambiguous",()=>{
+  for(const flag of ["noMenu","ambiguous"]){
+    const {s,quote}=fixture({picker:true});
+    s[flag]=true;
+    assert.throws(()=>quote("image"),{code:"DIRECT_IMAGE"});
+    assert.equal(s.input.AXValue,"");
+    assert.deepEqual(s.events,["picker:/","picker:"]);
+  }
+  const {s,quote}=fixture({picker:true});
+  s.onDelay=()=>{if(s.input.AXValue==="/")s.input.AXValue="new draft";};
+  assert.throws(()=>quote("image"));
+  assert.equal(s.input.AXValue,"new draft");
+});
+
+test("Mac reads only unique current-mode models and quotes the user's selection without sending",()=>{
+  const {s,ref,execute}=fixture({picker:true});
+  s.kind="image";
+  s.models=["🍌 Nano Banana 2","Nano Banana Pro","Nano Banana Pro","Veo 3.1","Unrelated"];
+  const req={op:"quote",ref,mode:"image"};
+  assert.deepEqual(execute({...req,listModels:true}).models,["Nano Banana 3","Nano Banana 2"]);
+  assert.ok(!s.menu && !s.settings);
+  assert.match(execute({...req,model:"Nano Banana 2"}).details,/^Nano Banana 2 ·/);
+  assert.throws(()=>execute({...req,model:"Veo 3.1"}),{code:"MODEL"});
+  assert.ok(!s.events.includes("write") && !s.events.includes("Start generation"));
 });

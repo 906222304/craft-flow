@@ -1,6 +1,7 @@
 import {execFile,spawn} from "node:child_process";
 import path from "node:path";
 import {promisify} from "node:util";
+import {installedWindowsChrome} from "./runtime-env.mjs";
 
 // One short-lived UI Automation process per operation. The renderer has no
 // generic action/selector endpoint. Only this module talks to the local helper.
@@ -13,6 +14,20 @@ function helperEnv(){
     if(process.env[name])env[name]=process.env[name];
   }
   return env;
+}
+
+// The system URL handler may be Edge. Use the same regular Chrome locations
+// as the UIA bridge, without a custom browser profile or a process timeout.
+export async function openWindowsChrome(url, {chrome=installedWindowsChrome(), start=spawn}={}) {
+  if (!chrome) throw new Error("Chrome unavailable");
+  await new Promise((resolve,reject)=>{
+    const child=start(chrome,[url],{env:helperEnv(),stdio:"ignore",detached:true,shell:false});
+    child.once("error",reject);
+    child.once("spawn",()=>{
+      child.unref();
+      resolve();
+    });
+  });
 }
 
 // The separate helper exits after one native folder dialog. Never accept a
@@ -65,7 +80,7 @@ export function windowsClient({helper=helperPath(), start=spawn, timeout=35_000}
     });
     function call(command,...args){
       signal?.throwIfAborted();
-      if(ended || pending || !["support","windows","open","show","exists","snapshot","action"].includes(command))throw new Error("Invalid Windows Flow request");
+      if(ended || pending || !["support","windows","musicFront","open","show","exists","snapshot","action"].includes(command))throw new Error("Invalid Windows Flow request");
       const line=[command,...args.map(v=>Buffer.from(String(v),"utf8").toString("hex"))].join("\t");
       if(line.length>65536)throw new Error("Windows Flow request too large");
       return new Promise((resolve,reject)=>{

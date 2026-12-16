@@ -43,6 +43,7 @@ interface AudioDraft {
   flowPromptProfile?: string;
   flowApproval?: { id: string; expiresAt: number; prompt: string };
   flowPending?: string;
+  backgroundUntil?:number;
   flowNote?: string;
   flowCheck?: MusicCheck;
 }
@@ -74,7 +75,18 @@ function draftFor(state: any): AudioDraft {
       instrumental: true,
     };
   }
-  return state.audDraft;
+  const draft=state.audDraft;
+  if (draft.flowPending && draft.backgroundUntil) {
+    const saved=state.project?.audioTracks?.find((track:any)=>track.musicJobId===draft.flowPending);
+    if (saved) {
+      disconnectMusic(draft);
+      draft.flowPending=draft.flowPrompt=draft.flowPromptProfile=draft.backgroundUntil=undefined;
+      draft.flowNote=state.project.timeline?.bgmPath===saved.path ?
+        t("配乐已保存并加入时间线。","Track saved and added to the timeline.") :
+        t("新配乐已保存到工程音轨，保留了原配乐。","Track saved. Existing timeline music was kept.");
+    }
+  }
+  return draft;
 }
 
 function editable(track: any) {
@@ -88,7 +100,7 @@ function renderMusicSession({ esc }: PanelHost, draft: AudioDraft) {
   return `
     <div class="cf-aud-actions">
       <button type="button" class="cf-btn ${page || flowPending ? "" : "cf-btn-primary"}" id="btn-music-connect">${t("连接当前音乐对话", "Connect current music chat")}</button>
-      <span class="cf-card-sub">${t("先在 Chrome 选中已登录的 Flow Music 对话。", "Select your signed-in Flow Music chat in Chrome first.")}</span>
+      ${page || flowPending ? "" : `<span class="cf-card-sub">${t("Chrome 已显示音乐对话时，直接连接即可。若停在首页，点「打开 Flow Music」进入工作室，按官网提示登录。", "If your chat is already open in Chrome, connect here. From the homepage, choose Open Flow Music to enter the studio. Sign in only if prompted.")}</span>`}
     </div>
     ${page ? `<div>
       <p class="cf-card-title">@${esc(page.profile)} · ${esc(page.model || t("未识别模型", "Model unknown"))}${page.plan ? " · " + esc(page.plan) : ""}</p>
@@ -98,7 +110,9 @@ function renderMusicSession({ esc }: PanelHost, draft: AudioDraft) {
     ${draft.flowNote ? `<p class="cf-card-sub" role="status">${esc(draft.flowNote)}</p>` : ""}
     ${flowApproval || flowPending ? `<p class="cf-card-sub">${t("只下载唯一匹配的 MP3，最多 60 秒内只识别本次下载。时间线没有配乐时自动加入，已有配乐时仅保存到工程音轨。", "Only a unique MP3 match is downloaded. Craft Flow watches for that download alone for up to 60 seconds. If the timeline already has music, the new track stays in Project tracks. Otherwise it goes straight to the timeline.")}</p>` : ""}
     ${flowPending ? `
-      <p class="cf-card-sub">${draft.flowCheck
+      <p class="cf-card-sub">${draft.backgroundUntil && Date.now()<draft.backgroundUntil
+        ? t("可切换面板。插件将在 30 分钟内尝试查收，保留 Chrome 原对话。手动检查将接管本次查收。","You can switch panels. Keep the original Chrome chat selected for checks over the next 30 minutes. A manual check takes over.")
+        : draft.flowCheck
         ? t("正在等待自动取回。请保持本面板打开，并在 Chrome 选中原对话。手动检查会停止自动查收。", "Waiting to retrieve your music automatically. Keep this panel open and the original Chrome chat selected. Checking manually stops automatic checks.")
         : t("请选中原对话，点击「检查作品」取回配乐，也可手动导入。", "Select the original chat and check for your track, or import it manually.")}</p>
       <div class="cf-aud-actions">
@@ -442,6 +456,7 @@ async function runMusicSession(host: PanelHost, draft: AudioDraft, action: Sessi
       }
       args.approvalId = approval.id;
       args.acceptUnpriced = true;
+      if (state.runtimeHealth.backgroundMusic===true) args.background=true;
     }
   }
   // Consume the local confirmation before any await, including a cancelled or uncertain send.
@@ -479,6 +494,7 @@ async function runMusicSession(host: PanelHost, draft: AudioDraft, action: Sessi
     const invalid = t("无法核对音乐任务，请重新连接。", "Could not verify this music request. Reconnect to check.");
     if (result?.pending && (result.pending !== true || typeof result.pendingId !== "string" || !result.pendingId))
       throw new Error(invalid);
+    draft.backgroundUntil=Number.isSafeInteger(result?.backgroundUntil) ? result.backgroundUntil : undefined;
     if (action === "inspect" || action === "draft") {
       if (!result?.connectionId || !result.profile || (action === "draft" &&
           (page?.profile !== result.profile || page?.model !== result.model || prompt !== draft.flowPrompt?.trim()))) throw new Error(invalid);
@@ -507,7 +523,7 @@ async function runMusicSession(host: PanelHost, draft: AudioDraft, action: Sessi
       if (pendingId && result.pendingId !== pendingId) throw new Error(invalid);
       draft.flowPending = result.pendingId;
       const retryable = result.retryable === true && !result.downloadAttempted;
-      if (check && (action === "confirmSend" || retryable)) scheduleMusicCheck(host, draft, check);
+      if (!draft.backgroundUntil && check && (action === "confirmSend" || retryable)) scheduleMusicCheck(host, draft, check);
       else stopMusicChecks(draft);
       draft.flowNote = action === "confirmSend"
         ? t("已发送一次，请勿重复发送。", "Sent once. Do not send again.")
@@ -597,8 +613,8 @@ export function bindAudioEvents(host: PanelHost) {
       next?.setSelectionRange?.(input.selectionStart, input.selectionEnd);
     }
   });
-  el("btn-aud-open")?.addEventListener("click", async () => {
-    if (!current()) return;
+  el("btn-aud-open")?.addEventListener("click", async (event) => {
+    if (!current() || draft.source !== "flow" || event.detail > 1) return;
     if (draft.flowConnection || draft.flowCheck) {
       disconnectMusic(draft);
       render();

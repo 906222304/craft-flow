@@ -1,3 +1,4 @@
+import {controls} from "./flow-controls.mjs";
 import {flowPriceLabel} from "./flow-price.mjs";
 
 // Normalize Chrome's UI Automation tree only inside a verified Flow document.
@@ -7,10 +8,7 @@ export const labels={
   trigger:/^(Settings trigger|生成设置|设置触发器)$/i,
   start:/^(Start generation|开始生成)$/i,
   prompt:/^(What do you want to create\?|[你您](?:想|希望)创作什么[？?])$/i,
-  chat:/^Describe your goal, @ to add media, \/ for direct prompting$/,
-  chatSettings:/^Agent settings, (Standard|Deep thinking)$/,
-  direct:/^Describe the (image|video)$/,
-  remove:/^Remove command$/,
+  ...controls,
   agent:/^Flow (?:Agent|智能体)$/i,
   one:/^[×x]\s*1$/i,
   details:/^(Account details|账号详情|帳號詳細資料|帳戶詳細資料)$/i,
@@ -35,12 +33,12 @@ export function projectIdentity(page,documentTitle,fail){
   const primary=headings.filter(node=>node.headingLevel===1);
   const chat=page.find("Edit",labels.chat);
   const direct=page.find("Edit",labels.direct);
-  const hasSidebar=page.find("Hyperlink",/^Chats$/).length>0;
+  const hasSidebar=page.find("Hyperlink",labels.chats).length>0;
   if(chat.length || direct.length || hasSidebar){
     const title=typeof documentTitle==="string" ? /^Google Flow - (.{1,160})$/u.exec(documentTitle)?.[1] : undefined;
     if(!title?.trim() || primary.length || page.find("Edit",labels.prompt).length ||
-       headings.filter(n=>n.name==="All media" && n.headingLevel===2).length!==1 ||
-       page.find("Hyperlink",/^All media$/).length!==1 || page.find("Hyperlink",/^Chats$/).length!==1 ||
+       headings.filter(n=>labels.media.test(n.name) && n.headingLevel===2).length!==1 ||
+       page.find("Hyperlink",labels.media).length!==1 || page.find("Hyperlink",labels.chats).length!==1 ||
        chat.length+direct.length!==1)fail("PAGE");
     return {title:title.trim(),layout:"chats"};
   }
@@ -65,7 +63,7 @@ export function composer(page,fail){
   if(page.find(["Button","ComboBox"],labels.chatSettings).length)fail("CONTROL");
   const remove=page.get("Button",labels.remove);
   const input=direct[0];
-  return {kind:labels.direct.exec(input.name)[1],input,submit,remove,
+  return {kind:/video$|视频$/.test(input.name)?"video":"image",input,submit,remove,
     settings:page.get(["Button","ComboBox"],labels.trigger)};
 }
 const ariaRoles=new Map(Object.entries({
@@ -154,7 +152,7 @@ export function priceFor(page,mode,model,fail) {
   const selected=page.find("RadioButton").filter(n=>n.selected===true);
   const direct=page.layout==="chats";
   const modes=page.find("RadioButton",/^(Image|Video|图片|图像|视频)$/i);
-  if(page.menu || (direct ? modes.length || composer(page,fail).kind!==(model==="Omni 1.2 Flash"?"video":"image")
+  if(page.menu || (direct ? modes.length || composer(page,fail).kind!==(mode.test("Video")?"video":"image")
      : selected.filter(n=>mode.test(n.name)).length!==1) ||
      selected.filter(n=>labels.one.test(n.name)).length!==1 ||
      selected.some(n=>/^[×x]\s*\d+$/i.test(n.name) && !labels.one.test(n.name)))fail("COST");
@@ -164,7 +162,7 @@ export function priceFor(page,mode,model,fail) {
   const aspect=page.find(["Button","ComboBox"],/^(Aspect ratio|宽高比|画幅)[：:]/i);
   if(aspect.length)settings.push(unique(aspect,fail,"COST").name.split(/[：:]\s*/).slice(1).join(":"));
   if(!Number.isSafeInteger(credits) || settings.filter(v=>/^\d+:\d+$/.test(v)).length!==1)fail("COST");
-  if(model==="Omni 1.2 Flash"){
+  if(mode.test("Video")){
     if(settings.filter(v=>/^\d{3,4}p\b/i.test(v)).length!==1)fail("COST");
     settings.push(page.get("Text",/^\d+\s*(?:Sec|秒)$/i,"COST").name);
   }

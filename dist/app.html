@@ -28573,6 +28573,12 @@ container holding the app. Specify either width or maxWidth, and either height o
     }
   };
 
+  // src/engines/flow-controls.mjs
+  var flowModels = {
+    image: ["Nano Banana 3", "Nano Banana 2", "Nano Banana Pro", "Nano Banana", "Imagen 4"],
+    video: ["Omni 1.2 Flash", "Omni 1.2", "Veo 3.1", "Veo 3.1 Fast", "Veo 3.1 Quality", "Veo 3.1 - Fast", "Veo 3.1 - Quality", "Veo 3.1 Lite"]
+  };
+
   // src/ui/i18n.ts
   var userPref = "auto";
   var hostLocale = "";
@@ -29072,10 +29078,15 @@ container holding the app. Specify either width or maxWidth, and either height o
   function flowStudioPanel(host) {
     let mode = "image";
     const drafts = { image: "", video: "" };
+    const models = {};
+    const chosen = {};
+    function modelArgs() {
+      return connection.direct && chosen[mode] ? { model: chosen[mode] } : {};
+    }
     let draftOwner;
     let accounts;
     let windows = false;
-    let downloads = { custom: false };
+    let downloads;
     let connection = { connected: false };
     const selection = { image: "", video: "" };
     function selectedItem() {
@@ -29089,8 +29100,15 @@ container holding the app. Specify either width or maxWidth, and either height o
     }
     function updateConnection(result, switching = false) {
       if (result.desktop) windows = result.desktop === "windows";
-      if (windows && result.downloads) downloads = result.downloads;
-      if (result.linkId !== connection.linkId) selection.image = selection.video = "";
+      if (result.downloads) downloads = result.downloads;
+      else if (windows && !downloads) downloads = { custom: false };
+      if (result.linkId !== connection.linkId || result.account?.email !== connection.account?.email) {
+        selection.image = selection.video = "";
+        delete models.image;
+        delete models.video;
+        delete chosen.image;
+        delete chosen.video;
+      }
       if (result.connected && result.direct) {
         const owner = !result.accountRequired ? result.account?.email : void 0;
         if (owner && draftOwner && owner !== draftOwner || switching && (!owner || owner !== draftOwner)) {
@@ -29127,7 +29145,22 @@ container holding the app. Specify either width or maxWidth, and either height o
       if (stop && taskId) void host.call({ action: "macStop", taskId }).catch(() => {
       });
     }
+    let handoff2;
     function close() {
+      const projectId = draftProject;
+      if (tracking && connection.canBackground && projectId && projectId === host.project()) {
+        const { linkId, mode: mode2, expires } = tracking.result;
+        const inflight = checking;
+        handoff2 = (async () => {
+          try {
+            if (inflight) await inflight;
+            const result = await host.call({ action: "macBackground", projectId, linkId, mode: mode2, expires });
+            if (!result?.running) throw new Error();
+          } catch {
+            host.notify?.(t("\u540E\u53F0\u68C0\u67E5\u672A\u542F\u52A8\u3002\u8BF7\u56DE\u5230\u539F\u5DE5\u7A0B\u70B9\u300C\u7EE7\u7EED\u68C0\u67E5\u300D\u3002", "Background checks paused. Resume in the original project."));
+          }
+        })();
+      }
       ++version2;
       accounts = void 0;
       pauseTracking();
@@ -29417,6 +29450,7 @@ container holding the app. Specify either width or maxWidth, and either height o
         return;
       }
       connection.expires = result.expires;
+      connection.canBackground = !!draftProject && result.canBackground === true;
       clearReview();
       if (Date.now() >= result.expires) {
         recover();
@@ -29637,9 +29671,10 @@ container holding the app. Specify either width or maxWidth, and either height o
       failure2 = "";
       forgetQuote();
       const projectId = host.project();
-      const args = action === "quote" ? { action, linkId: connection.linkId, projectId, mode, prompt: drafts[mode].trim(), downloadOriginal: mode === "video" && autoDownload } : action === "disconnect" ? { action, linkId: connection.linkId } : action === "status" ? { action, projectId } : { action };
+      const args = action === "quote" ? { action, ...modelArgs(), linkId: connection.linkId, projectId, mode, prompt: drafts[mode].trim(), downloadOriginal: mode === "video" && autoDownload } : action === "disconnect" ? { action, linkId: connection.linkId } : action === "status" ? { action, projectId } : { action };
       if (host.visible()) host.redraw();
       try {
+        if (handoff2) await handoff2;
         if (checking) await checking.catch(() => {
         });
         if (nonce !== version2 || projectId !== host.project()) return;
@@ -29657,6 +29692,11 @@ container holding the app. Specify either width or maxWidth, and either height o
         if (action === "status") recovering = !!res.recovery;
         if (action === "status" && res.recovery) {
           mode = res.recovery.mode;
+          if (res.resumed && res.canTrack && !res.recovery.otherProject && !res.recovery.uncertain && !importError && host.visible()) {
+            pending = "";
+            startTracking({ tracking: true, linkId: res.linkId, mode, expires: res.expires, stage: "waiting", canBackground: res.canBackground }, true);
+            return;
+          }
           if (importError && sameReceipt) {
             connection.canTrack = false;
             failure2 = importError;
@@ -29708,17 +29748,45 @@ container holding the app. Specify either width or maxWidth, and either height o
         }
       }
     }
+    async function readModels() {
+      if (!connection.direct || !connection.connected || pending || setup || tracking || accounts || connection.accountRequired) return;
+      const nonce = ++version2, projectId = host.project(), linkId = connection.linkId;
+      forgetQuote();
+      pending = "macModels";
+      failure2 = "";
+      host.redraw();
+      try {
+        const result = await host.call({ action: "macModels", linkId, projectId, mode });
+        if (version2 !== nonce || projectId !== host.project()) return;
+        if (linkId !== result.linkId || result.mode !== mode || connection.account?.email !== result.account?.email || !Array.isArray(result.models) || !result.models.length || !result.models.every((m2) => flowModels[mode].includes(m2)))
+          throw new Error(t("\u8BF7\u91CD\u65B0\u68C0\u67E5\u9879\u76EE\u548C\u8D26\u53F7\u3002", "Check your project and account again."));
+        models[mode] = result.models;
+        if (!result.models.includes(chosen[mode])) chosen[mode] = result.models[0];
+      } catch (error62) {
+        if (version2 === nonce) {
+          delete models[mode];
+          delete chosen[mode];
+          failure2 = error62.message || t("\u672A\u80FD\u8BFB\u53D6\u53EF\u9009\u6A21\u578B\u3002", "Could not read available models.");
+        }
+      } finally {
+        if (version2 === nonce) {
+          pending = "";
+          if (host.visible()) host.redraw();
+        }
+      }
+    }
     function downloadFolder(disabled) {
-      if (!windows || setup || tracking || accounts) return "";
-      const folder = downloads.invalid ? t("\u8BF7\u91CD\u65B0\u9009\u62E9", "Choose again") : downloads.custom ? downloads.name : t("Windows \u7684\u300C\u4E0B\u8F7D\u300D\u6587\u4EF6\u5939", "Windows Downloads");
+      if (!downloads || setup || tracking || accounts) return "";
+      const prefix = windows ? "windows" : "mac";
+      const folder = downloads.invalid ? t("\u8BF7\u91CD\u65B0\u9009\u62E9", "Choose again") : downloads.custom ? downloads.name : !windows ? t("Mac \u7684\u300C\u4E0B\u8F7D\u300D\u6587\u4EF6\u5939", "Mac Downloads") : t("Windows \u7684\u300C\u4E0B\u8F7D\u300D\u6587\u4EF6\u5939", "Windows Downloads");
       return `<div class="cf-flow-row" data-download-folder>
       <span>${t("Chrome \u4E0B\u8F7D\u4F4D\u7F6E", "Chrome downloads")} \xB7 <bdi>${host.escape(folder || "")}</bdi></span>
-      <button type="button" class="cf-chip" data-download-action="windowsPickDownloads" ${disabled}>${pending === "windowsPickDownloads" ? t("\u9009\u62E9\u4E2D\u2026", "Choosing\u2026") : t("\u9009\u62E9\u6587\u4EF6\u5939", "Choose folder")}</button>
-      ${downloads.custom ? `<button type="button" class="cf-chip" data-download-action="windowsResetDownloads" ${disabled}>${t("\u6062\u590D\u9ED8\u8BA4", "Reset to default")}</button>` : ""}
+      <button type="button" class="cf-chip" data-download-action="${prefix}PickDownloads" ${disabled}>${pending === prefix + "PickDownloads" ? t("\u9009\u62E9\u4E2D\u2026", "Choosing\u2026") : t("\u9009\u62E9\u6587\u4EF6\u5939", "Choose folder")}</button>
+      ${downloads.custom ? `<button type="button" class="cf-chip" data-download-action="${prefix}ResetDownloads" ${disabled}>${t("\u6062\u590D\u9ED8\u8BA4", "Reset to default")}</button>` : ""}
     </div>`;
     }
     async function chooseDownloads(action) {
-      if (!windows || pending || setup || accounts || tracking) return;
+      if (!downloads || pending || setup || accounts || tracking) return;
       const nonce = ++version2;
       pending = action;
       failure2 = "";
@@ -29794,7 +29862,7 @@ container holding the app. Specify either width or maxWidth, and either height o
         <strong>${mode === "image" ? t("\u7B49\u5F85 Flow \u56FE\u7247", "Waiting for your image") : t("\u7B49\u5F85 Flow \u89C6\u9891", "Waiting for your video")}${title ? " \xB7 " + esc3(title) : ""}</strong>
         <p class="cf-flow-ready" role="status" data-track-state>${esc3(trackingStage(tracking))}</p>
         <p class="mono" data-track-clock>${esc3(trackingClock(tracking))}</p>
-        <p>${t("\u5B8C\u6210\u540E\u5C06\u5C1D\u8BD5\u81EA\u52A8\u53D6\u56DE\u3002\u8BF7\u4FDD\u7559 Chrome \u9879\u76EE\u6807\u7B7E\u9875\u3002\u5173\u95ED\u9762\u677F\u4F1A\u6682\u505C\u68C0\u67E5\uFF0C\u63D0\u4EA4\u540E 30 \u5206\u949F\u5185\u53EF\u7EE7\u7EED\u3002", "Craft Flow will try to import your result. Keep the project tab open in Chrome. Closing this panel pauses checks. Resume within 30 minutes of submission.")}</p>
+        <p>${connection.canBackground ? t("\u5173\u95ED\u9762\u677F\u540E\uFF0C\u63D2\u4EF6\u4F1A\u5728\u63D0\u4EA4\u540E 30 \u5206\u949F\u5185\u7EE7\u7EED\u68C0\u67E5\u5E76\u5C1D\u8BD5\u53D6\u56DE\u539F\u4EF6\u3002\u8BF7\u4FDD\u6301 Antigravity \u548C Chrome \u9879\u76EE\u9875\u6253\u5F00\u3002", "Closing this panel keeps checks and automatic import running for up to 30 minutes after submission. Keep Antigravity and the Chrome project open.") : t("\u5B8C\u6210\u540E\u5C06\u5C1D\u8BD5\u81EA\u52A8\u53D6\u56DE\u3002\u8BF7\u4FDD\u7559 Chrome \u9879\u76EE\u6807\u7B7E\u9875\u3002\u5173\u95ED\u9762\u677F\u4F1A\u6682\u505C\u68C0\u67E5\uFF0C\u63D0\u4EA4\u540E 30 \u5206\u949F\u5185\u53EF\u7EE7\u7EED\u3002", "Craft Flow will try to import your result. Keep the project tab open in Chrome. Closing this panel pauses checks. Resume within 30 minutes of submission.")}</p>
         <p>${t("\u8BF7\u53D6\u56DE\u4F5C\u54C1\u540E\u518D\u5207\u6362\u8D26\u53F7\uFF0C\u4EE5\u514D\u53D6\u9519\u9879\u76EE\u3002", "Import the result before switching accounts to keep it in the right project.")}</p>
         <button type="button" class="cf-chip" data-pause-tracking>${t("\u6682\u505C\u68C0\u67E5", "Pause checks")}</button>
       </div></div>`;
@@ -29835,6 +29903,12 @@ container holding the app. Specify either width or maxWidth, and either height o
         <div class="cf-seg">${["image", "video"].map((kind) => `<button type="button" class="cf-seg-btn ${kind === mode ? "is-active" : ""}" data-studio-mode="${kind}" ${disabled}>${kind === "image" ? t("\u751F\u56FE", "Image") : t("\u751F\u89C6\u9891", "Video")}</button>`).join("")}</div>
         ${connected && !direct ? `<button class="cf-btn cf-btn-ghost" data-studio="latest" ${disabled}>${mode === "image" ? t("\u53D6\u56DE\u9996\u5F20\u56FE\u7247", "Import first image") : original ? t("\u4E0B\u8F7D\u539F\u7247\u5E76\u5BFC\u5165", "Import original") : t("\u53D6\u56DE\u9996\u6761\u89C6\u9891", "Import first video")}</button>` : ""}
       </div>
+      ${direct && !connection.accountRequired ? `<div class="cf-flow-row">
+        ${models[mode] ? `<select class="cf-select" data-flow-model aria-label="${t("\u6A21\u578B", "Model")}" ${disabled}>
+          ${models[mode].map((m2) => `<option value="${esc3(m2)}" ${m2 === chosen[mode] ? "selected" : ""}>${esc3(m2)}</option>`).join("")}
+        </select>` : ""}
+        <button class="cf-chip" type="button" data-read-models ${disabled}>${pending === "macModels" ? t("\u8BFB\u53D6\u4E2D\u2026", "Checking\u2026") : models[mode] ? t("\u5237\u65B0\u6A21\u578B", "Refresh models") : t("\u67E5\u770B\u53EF\u7528\u6A21\u578B", "Check available models")}</button>
+      </div>` : ""}
       ${direct && media && !connection.accountRequired ? `<div class="cf-flow-row cf-mac-media">
         ${items.length > 1 ? `<select class="cf-select" data-flow-media aria-label="${mode === "image" ? t("\u9009\u62E9\u9879\u76EE\u56FE\u7247", "Choose project image") : t("\u9009\u62E9\u9879\u76EE\u89C6\u9891", "Choose project video")}" ${disabled}>
           ${items.map((item) => `<option value="${item.index}" ${item.title === media ? "selected" : ""}>${esc3(item.title)}</option>`).join("")}
@@ -29850,11 +29924,11 @@ container holding the app. Specify either width or maxWidth, and either height o
       ${failure2 ? `<p role="alert" aria-live="polite">${esc3(failure2)}</p>` : ""}
       ${assisted ? browser.controls() : ""}
       ${connected ? `<div class="cf-flow-price">
-        ${quote ? `<strong>${quote.credits} ${t("\u79EF\u5206", "credits")}</strong> <span>${esc3(quote.details)}</span>` : direct ? `<span>${mode === "image" ? "Nano Banana 3" : "Omni 1.2 Flash"} \xB7 ${t("\u67E5\u4EF7\u4F1A\u9009\u5B9A\u8BE5\u6A21\u578B\u548C\u5355\u4EFD\u8F93\u51FA\u3002\u786E\u8BA4\u540E\u624D\u63D0\u4EA4\u3002", "Checking selects this model and one output. Confirm before submitting.")}</span>` : `<span>${t("\u67E5\u8BE2\u4F1A\u5C06\u9879\u76EE\u5207\u6362\u5230\u6240\u9009\u6A21\u5F0F\u3001\u6570\u91CF 1\u3002\u786E\u8BA4\u540E\u624D\u4F1A\u63D0\u4EA4\u3002", "Checking sets the project mode and output count to one. Confirm before submitting.")}</span>`}
+        ${quote ? `<strong>${quote.credits} ${t("\u79EF\u5206", "credits")}</strong> <span>${esc3(quote.details)}</span>` : direct ? `<span>${esc3(chosen[mode] || flowModels[mode][0])} \xB7 ${t("\u67E5\u4EF7\u4F1A\u9009\u5B9A\u8BE5\u6A21\u578B\u548C\u5355\u4EFD\u8F93\u51FA\u3002\u786E\u8BA4\u540E\u624D\u63D0\u4EA4\u3002", "Checking selects this model and one output. Confirm before submitting.")}</span>` : `<span>${t("\u67E5\u8BE2\u4F1A\u5C06\u9879\u76EE\u5207\u6362\u5230\u6240\u9009\u6A21\u5F0F\u3001\u6570\u91CF 1\u3002\u786E\u8BA4\u540E\u624D\u4F1A\u63D0\u4EA4\u3002", "Checking sets the project mode and output count to one. Confirm before submitting.")}</span>`}
         <button type="button" id="flow-confirm" class="cf-btn cf-btn-primary" ${pending || setup || connection.accountRequired || !drafts[mode].trim() ? "disabled" : ""}>
           ${quote ? t("\u786E\u8BA4\u751F\u6210", "Confirm generation") : pending === "quote" ? t("\u6B63\u5728\u67E5\u8BE2\u2026", "Checking\u2026") : t("\u67E5\u770B\u6240\u9700\u79EF\u5206", "Check credits")}
         </button>
-        ${direct ? `<p>${quote ? t("\u4F7F\u7528\u5F53\u524D Chrome \u4E2D\u7684 Flow \u8D26\u53F7\u3002\u786E\u8BA4\u540E\u63D0\u4EA4 1 \u4EFD\uFF0C\u62A5\u4EF7\u4FDD\u7559 2 \u5206\u949F\u3002", "Uses the Flow account in Chrome. Confirm one output within 2 minutes.") : windows ? t("\u8BF7\u9009\u62E9 Chrome \u5B9E\u9645\u4F7F\u7528\u7684\u4E0B\u8F7D\u6587\u4EF6\u5939\u3002\u53D6\u56DE\u540E\uFF0C\u56FE\u7247\u52A0\u5165\u56FE\u5C42\uFF0C\u89C6\u9891\u52A0\u5165\u65F6\u95F4\u7EBF\u3002", "Choose the folder where Chrome saves downloads. Images go to layers and videos to the timeline.") : t("\u53D6\u56DE\u540E\uFF0C\u56FE\u7247\u52A0\u5165\u56FE\u5C42\uFF0C\u89C6\u9891\u52A0\u5165\u65F6\u95F4\u7EBF\u3002\u8BF7\u5C06 Chrome \u4E0B\u8F7D\u4F4D\u7F6E\u8BBE\u4E3A\u300C\u4E0B\u8F7D\u300D\u3002", "Originals go to your layers or timeline. Use the Downloads folder in Chrome.")}</p>` : ""}
+        ${direct ? `<p>${quote ? t("\u4F7F\u7528\u5F53\u524D Chrome \u4E2D\u7684 Flow \u8D26\u53F7\u3002\u786E\u8BA4\u540E\u63D0\u4EA4 1 \u4EFD\uFF0C\u62A5\u4EF7\u4FDD\u7559 2 \u5206\u949F\u3002", "Uses the Flow account in Chrome. Confirm one output within 2 minutes.") : downloads ? t("\u8BF7\u9009\u62E9 Chrome \u5B9E\u9645\u4F7F\u7528\u7684\u4E0B\u8F7D\u6587\u4EF6\u5939\u3002\u53D6\u56DE\u540E\uFF0C\u56FE\u7247\u52A0\u5165\u56FE\u5C42\uFF0C\u89C6\u9891\u52A0\u5165\u65F6\u95F4\u7EBF\u3002", "Choose the folder where Chrome saves downloads. Images go to layers and videos to the timeline.") : t("\u53D6\u56DE\u540E\uFF0C\u56FE\u7247\u52A0\u5165\u56FE\u5C42\uFF0C\u89C6\u9891\u52A0\u5165\u65F6\u95F4\u7EBF\u3002\u8BF7\u5C06 Chrome \u4E0B\u8F7D\u4F4D\u7F6E\u8BBE\u4E3A\u300C\u4E0B\u8F7D\u300D\u3002", "Originals go to your layers or timeline. Use the Downloads folder in Chrome.")}</p>` : ""}
       </div>` : ""}
       ${direct ? downloadFolder(disabled) : ""}
       ${assisted && !browser.active() ? `<div class="cf-flow-row">
@@ -29898,7 +29972,7 @@ container holding the app. Specify either width or maxWidth, and either height o
         };
         if (resume) resume.onclick = () => {
           if (!current2() || confirmEnd || review?.blocked || !connection.canTrack || connection.attempted || !connection.linkId || !connection.expires || !connection.recovery || connection.recovery.uncertain || connection.recovery.otherProject || host.project() !== draftProject) return;
-          startTracking({ tracking: true, linkId: connection.linkId, mode, expires: connection.expires, stage: "waiting" }, true);
+          startTracking({ tracking: true, linkId: connection.linkId, mode, expires: connection.expires, stage: "waiting", canBackground: connection.canBackground }, true);
         };
         if (check2) check2.onclick = () => {
           if (current2()) void manualRequest("macReview");
@@ -30039,6 +30113,18 @@ container holding the app. Specify either width or maxWidth, and either height o
           }
         };
       });
+      const listModels = document.querySelector("[data-read-models]");
+      if (listModels) listModels.onclick = () => {
+        if (current() && !listModels.disabled) void readModels();
+      };
+      const model = document.querySelector("[data-flow-model]");
+      if (model) model.onchange = () => {
+        if (!current() || model.disabled || !models[mode]?.includes(model.value)) return;
+        chosen[mode] = model.value;
+        forgetQuote();
+        failure2 = "";
+        host.redraw();
+      };
       const selector = document.querySelector("[data-flow-media]");
       if (selector) selector.onchange = () => {
         if (!current() || selector.disabled) return;
@@ -30100,7 +30186,7 @@ container holding the app. Specify either width or maxWidth, and either height o
         const { quoteId, credits, projectId } = quote;
         forgetQuote();
         confirm.disabled = true;
-        void host.complete({ action: "generate", linkId: connection.linkId, mode, prompt: drafts[mode].trim(), quoteId, credits, projectId, downloadOriginal: mode === "video" && autoDownload });
+        void host.complete({ action: "generate", ...modelArgs(), linkId: connection.linkId, mode, prompt: drafts[mode].trim(), quoteId, credits, projectId, downloadOriginal: mode === "video" && autoDownload });
       };
     }
     function headerLabel() {
@@ -31263,7 +31349,16 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
         instrumental: true
       };
     }
-    return state2.audDraft;
+    const draft = state2.audDraft;
+    if (draft.flowPending && draft.backgroundUntil) {
+      const saved = state2.project?.audioTracks?.find((track) => track.musicJobId === draft.flowPending);
+      if (saved) {
+        disconnectMusic(draft);
+        draft.flowPending = draft.flowPrompt = draft.flowPromptProfile = draft.backgroundUntil = void 0;
+        draft.flowNote = state2.project.timeline?.bgmPath === saved.path ? t("\u914D\u4E50\u5DF2\u4FDD\u5B58\u5E76\u52A0\u5165\u65F6\u95F4\u7EBF\u3002", "Track saved and added to the timeline.") : t("\u65B0\u914D\u4E50\u5DF2\u4FDD\u5B58\u5230\u5DE5\u7A0B\u97F3\u8F68\uFF0C\u4FDD\u7559\u4E86\u539F\u914D\u4E50\u3002", "Track saved. Existing timeline music was kept.");
+      }
+    }
+    return draft;
   }
   function editable(track) {
     return track?.kind === "music" && track.model === "lyria-4" && track.canEdit === true;
@@ -31275,7 +31370,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
     return `
     <div class="cf-aud-actions">
       <button type="button" class="cf-btn ${page || flowPending ? "" : "cf-btn-primary"}" id="btn-music-connect">${t("\u8FDE\u63A5\u5F53\u524D\u97F3\u4E50\u5BF9\u8BDD", "Connect current music chat")}</button>
-      <span class="cf-card-sub">${t("\u5148\u5728 Chrome \u9009\u4E2D\u5DF2\u767B\u5F55\u7684 Flow Music \u5BF9\u8BDD\u3002", "Select your signed-in Flow Music chat in Chrome first.")}</span>
+      ${page || flowPending ? "" : `<span class="cf-card-sub">${t("Chrome \u5DF2\u663E\u793A\u97F3\u4E50\u5BF9\u8BDD\u65F6\uFF0C\u76F4\u63A5\u8FDE\u63A5\u5373\u53EF\u3002\u82E5\u505C\u5728\u9996\u9875\uFF0C\u70B9\u300C\u6253\u5F00 Flow Music\u300D\u8FDB\u5165\u5DE5\u4F5C\u5BA4\uFF0C\u6309\u5B98\u7F51\u63D0\u793A\u767B\u5F55\u3002", "If your chat is already open in Chrome, connect here. From the homepage, choose Open Flow Music to enter the studio. Sign in only if prompted.")}</span>`}
     </div>
     ${page ? `<div>
       <p class="cf-card-title">@${esc3(page.profile)} \xB7 ${esc3(page.model || t("\u672A\u8BC6\u522B\u6A21\u578B", "Model unknown"))}${page.plan ? " \xB7 " + esc3(page.plan) : ""}</p>
@@ -31285,7 +31380,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
     ${draft.flowNote ? `<p class="cf-card-sub" role="status">${esc3(draft.flowNote)}</p>` : ""}
     ${flowApproval || flowPending ? `<p class="cf-card-sub">${t("\u53EA\u4E0B\u8F7D\u552F\u4E00\u5339\u914D\u7684 MP3\uFF0C\u6700\u591A 60 \u79D2\u5185\u53EA\u8BC6\u522B\u672C\u6B21\u4E0B\u8F7D\u3002\u65F6\u95F4\u7EBF\u6CA1\u6709\u914D\u4E50\u65F6\u81EA\u52A8\u52A0\u5165\uFF0C\u5DF2\u6709\u914D\u4E50\u65F6\u4EC5\u4FDD\u5B58\u5230\u5DE5\u7A0B\u97F3\u8F68\u3002", "Only a unique MP3 match is downloaded. Craft Flow watches for that download alone for up to 60 seconds. If the timeline already has music, the new track stays in Project tracks. Otherwise it goes straight to the timeline.")}</p>` : ""}
     ${flowPending ? `
-      <p class="cf-card-sub">${draft.flowCheck ? t("\u6B63\u5728\u7B49\u5F85\u81EA\u52A8\u53D6\u56DE\u3002\u8BF7\u4FDD\u6301\u672C\u9762\u677F\u6253\u5F00\uFF0C\u5E76\u5728 Chrome \u9009\u4E2D\u539F\u5BF9\u8BDD\u3002\u624B\u52A8\u68C0\u67E5\u4F1A\u505C\u6B62\u81EA\u52A8\u67E5\u6536\u3002", "Waiting to retrieve your music automatically. Keep this panel open and the original Chrome chat selected. Checking manually stops automatic checks.") : t("\u8BF7\u9009\u4E2D\u539F\u5BF9\u8BDD\uFF0C\u70B9\u51FB\u300C\u68C0\u67E5\u4F5C\u54C1\u300D\u53D6\u56DE\u914D\u4E50\uFF0C\u4E5F\u53EF\u624B\u52A8\u5BFC\u5165\u3002", "Select the original chat and check for your track, or import it manually.")}</p>
+      <p class="cf-card-sub">${draft.backgroundUntil && Date.now() < draft.backgroundUntil ? t("\u53EF\u5207\u6362\u9762\u677F\u3002\u63D2\u4EF6\u5C06\u5728 30 \u5206\u949F\u5185\u5C1D\u8BD5\u67E5\u6536\uFF0C\u4FDD\u7559 Chrome \u539F\u5BF9\u8BDD\u3002\u624B\u52A8\u68C0\u67E5\u5C06\u63A5\u7BA1\u672C\u6B21\u67E5\u6536\u3002", "You can switch panels. Keep the original Chrome chat selected for checks over the next 30 minutes. A manual check takes over.") : draft.flowCheck ? t("\u6B63\u5728\u7B49\u5F85\u81EA\u52A8\u53D6\u56DE\u3002\u8BF7\u4FDD\u6301\u672C\u9762\u677F\u6253\u5F00\uFF0C\u5E76\u5728 Chrome \u9009\u4E2D\u539F\u5BF9\u8BDD\u3002\u624B\u52A8\u68C0\u67E5\u4F1A\u505C\u6B62\u81EA\u52A8\u67E5\u6536\u3002", "Waiting to retrieve your music automatically. Keep this panel open and the original Chrome chat selected. Checking manually stops automatic checks.") : t("\u8BF7\u9009\u4E2D\u539F\u5BF9\u8BDD\uFF0C\u70B9\u51FB\u300C\u68C0\u67E5\u4F5C\u54C1\u300D\u53D6\u56DE\u914D\u4E50\uFF0C\u4E5F\u53EF\u624B\u52A8\u5BFC\u5165\u3002", "Select the original chat and check for your track, or import it manually.")}</p>
       <div class="cf-aud-actions">
         <button type="button" class="cf-btn cf-btn-primary" id="btn-music-collect">${t("\u68C0\u67E5\u4F5C\u54C1", "Check track")}</button>
         <button type="button" class="cf-chip" id="btn-music-forget">${t("\u7ED3\u675F\u672C\u673A\u8DDF\u8E2A", "Stop tracking locally")}</button>
@@ -31592,6 +31687,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
         }
         args.approvalId = approval.id;
         args.acceptUnpriced = true;
+        if (state2.runtimeHealth.backgroundMusic === true) args.background = true;
       }
     }
     if (!auto) stopMusicChecks(draft);
@@ -31626,6 +31722,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
       const invalid = t("\u65E0\u6CD5\u6838\u5BF9\u97F3\u4E50\u4EFB\u52A1\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002", "Could not verify this music request. Reconnect to check.");
       if (result?.pending && (result.pending !== true || typeof result.pendingId !== "string" || !result.pendingId))
         throw new Error(invalid);
+      draft.backgroundUntil = Number.isSafeInteger(result?.backgroundUntil) ? result.backgroundUntil : void 0;
       if (action === "inspect" || action === "draft") {
         if (!result?.connectionId || !result.profile || action === "draft" && (page?.profile !== result.profile || page?.model !== result.model || prompt !== draft.flowPrompt?.trim())) throw new Error(invalid);
         const { connectionId, profile, model, credits, plan, grantPending } = result;
@@ -31652,7 +31749,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
         if (pendingId && result.pendingId !== pendingId) throw new Error(invalid);
         draft.flowPending = result.pendingId;
         const retryable = result.retryable === true && !result.downloadAttempted;
-        if (check2 && (action === "confirmSend" || retryable)) scheduleMusicCheck(host, draft, check2);
+        if (!draft.backgroundUntil && check2 && (action === "confirmSend" || retryable)) scheduleMusicCheck(host, draft, check2);
         else stopMusicChecks(draft);
         draft.flowNote = action === "confirmSend" ? t("\u5DF2\u53D1\u9001\u4E00\u6B21\uFF0C\u8BF7\u52FF\u91CD\u590D\u53D1\u9001\u3002", "Sent once. Do not send again.") : draft.flowCheck ? t("\u5C1A\u672A\u5339\u914D\u5230\u4F5C\u54C1\uFF0C\u8BF7\u52FF\u91CD\u590D\u53D1\u9001\u3002", "No matching track yet. Do not resend.") : t(
           result.message || "\u672A\u80FD\u53D6\u56DE\u914D\u4E50\u3002\u8BF7\u5148\u6838\u5BF9\u539F\u5BF9\u8BDD\u548C\u4E0B\u8F7D\uFF0C\u907F\u514D\u91CD\u590D\u64CD\u4F5C\u3002",
@@ -31737,8 +31834,8 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
         next?.setSelectionRange?.(input2.selectionStart, input2.selectionEnd);
       }
     });
-    el("btn-aud-open")?.addEventListener("click", async () => {
-      if (!current()) return;
+    el("btn-aud-open")?.addEventListener("click", async (event) => {
+      if (!current() || draft.source !== "flow" || event.detail > 1) return;
       if (draft.flowConnection || draft.flowCheck) {
         disconnectMusic(draft);
         render2();
@@ -33728,7 +33825,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
 
   // src/ui/app.ts
   var mockBridge = window.__CRAFT_FLOW_MOCK__ || null;
-  var mcpApp = mockBridge ? null : new l({ name: "Craft Flow", version: "0.4.4" }, {});
+  var mcpApp = mockBridge ? null : new l({ name: "Craft Flow", version: "0.4.5" }, {});
   var state = {
     ready: false,
     canMessage: false,
@@ -36363,6 +36460,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
     escape: esc2,
     visible: () => state.modal?.kind === "flowStudio",
     redraw: redrawFlowStudio,
+    notify: (message) => showToast(message, "info"),
     clearFlowPrompts: () => {
       state.flowDrafts.image = state.flowDrafts.video = "";
       document.querySelectorAll("textarea[data-flow-compose]").forEach((input2) => {
@@ -36418,6 +36516,9 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
         clearBusy();
       }
     }
+  });
+  window.addEventListener("pagehide", () => {
+    if (state.modal?.kind === "flowStudio") studio.close();
   });
   var flowPreview = "";
   async function importFlowDownload(file2) {

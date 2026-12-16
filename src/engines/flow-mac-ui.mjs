@@ -1,3 +1,4 @@
+import {controls,flowModels} from "./flow-controls.mjs";
 import {flowPriceLabel} from "./flow-price.mjs";
 
 export const macScript = String.raw`// JavaScript for Automation. Sent as a constant to macOS osascript. The request
@@ -242,15 +243,15 @@ function execute(q) {
     press(buttons[0]);
     return {created:true};
   }
-  const chatPrompt=/^Describe your goal, @ to add media, \/ for direct prompting$/;
-  const directPrompt=/^Describe the (image|video)$/;
-  const agentMenu=/^Agent settings, (Standard|Deep thinking)$/;
+  const chatPrompt=${controls.chat}, directPrompt=${controls.direct}, agentMenu=${controls.chatSettings};
+  const removeCommand=${controls.remove}, clearPrompt=${controls.clear}, commandList=${controls.commands};
+  const option=q.mode==="video"?${controls.video}:${controls.image};
   let boundTitle=ref && ref.title, layout=ref && ref.layout;
   function snapshot(){
     guard();
     const nodes=[],items=[],radio=[],text=[],pending=[],panels=[];
     let count=0;
-    function visit(e,d,tile){
+    function visit(e,d,tile,parent){
       if(++count>1800||d>54)stop("PAGE");
       const role=val(e,"AXRole");
       if(!role||role==="AXWebArea"||role==="AXTextField")return;
@@ -270,7 +271,7 @@ function execute(q) {
         return;
       }
       const name=label(e);
-      const node={role:role,name:name,e:e};
+      const node={role:role,name:name,e:e,parent:parent};
       if(role==="AXGroup" && /^(Account settings|账号设置|帳戶設定|帳號設定)$/i.test(name)){
         panels.push(e);
         return;
@@ -284,9 +285,9 @@ function execute(q) {
         if(mode && !items.some(i=>key(i.element)===key(tile.e)))items.push({title:tile.name,mode:mode,element:tile.e});
       }
       if(role==="AXRadioButton" && val(e,"AXValue")===1)radio.push(name);
-      if(role!=="AXGroup")nodes.push(node);
+      if(role!=="AXGroup" || commandList.test(name) || option.test(name))nodes.push(node);
       if(["AXTextArea","AXImage","AXButton","AXPopUpButton","AXRadioButton","AXCheckBox","AXMenuItem"].includes(role))return;
-      for(const child of list(e,"AXChildren"))visit(child,d+1,tile);
+      for(const child of list(e,"AXChildren"))visit(child,d+1,tile,node);
     }
     for(const child of list(doc,"AXChildren"))visit(child,0,null);
     const find=(role,re)=>nodes.filter(n=>n.role===role && re.test(n.name));
@@ -295,17 +296,17 @@ function execute(q) {
        !find("AXButton",/^(Start generation|开始生成)$/i).length)return {welcome:true};
     const headings=find("AXHeading",/.*/);
     const primary=headings.filter(n=>Number(val(n.e,"AXValue"))===1);
-    const chats=find("AXLink",/^Chats$/);
+    const chats=find("AXLink",${controls.chats});
     const chat=find("AXTextArea",chatPrompt), direct=find("AXTextArea",directPrompt);
     const modern=!!(chats.length || chat.length || direct.length);
     let title,kind="classic";
     if(modern){
       const caption=/^Google Flow - (.{1,160})$/.exec(val(doc,"AXTitle")||"");
-      if(!caption || primary.length || chats.length!==1 || find("AXLink",/^All media$/).length!==1 ||
-         headings.filter(n=>n.name==="All media" && Number(val(n.e,"AXValue"))===2).length!==1 ||
+      if(!caption || primary.length || chats.length!==1 || find("AXLink",${controls.media}).length!==1 ||
+         headings.filter(n=>${controls.media}.test(n.name) && Number(val(n.e,"AXValue"))===2).length!==1 ||
          chat.length+direct.length!==1 || find("AXTextArea",prompt).length)stop("PAGE");
       title=caption[1].trim();
-      kind=chat.length?"chat":directPrompt.exec(direct[0].name)[1];
+      kind=chat.length?"chat":(/video$|视频$/.test(direct[0].name)?"video":"image");
     }else{
       const heading=unique(primary.length ? primary : headings,"PAGE");
       const level=Number(val(heading.e,"AXValue"));
@@ -329,23 +330,23 @@ function execute(q) {
   function actionButton(s,re){return unique(buttons(s,re),"CONTROL").e;}
   function safeMode(s){
     if(s.kind==="classic")return val(s.get("AXCheckBox",/^Flow (?:Agent|智能体)$/i),"AXValue")===0;
-    return s.kind===q.mode && !buttons(s,agentMenu).length && buttons(s,/^Remove command$/).length===1;
+    return s.kind===q.mode && !buttons(s,agentMenu).length && buttons(s,removeCommand).length===1;
   }
-  function editor(s,empty) {
+  function editor(s,empty,allowSwitch) {
     const input=s.get("AXTextArea",s.kind==="classic"?prompt:s.kind==="chat"?chatPrompt:directPrompt);
     const submit=s.get("AXButton",start);
     if(s.kind==="chat"){
       actionButton(s,agentMenu);
-      if(buttons(s,trigger).length || buttons(s,/^Remove command$/).length)stop("CONTROL");
+      if(buttons(s,trigger).length || buttons(s,removeCommand).length)stop("CONTROL");
     }else{
       actionButton(s,trigger);
-      if(s.kind!=="classic" && (buttons(s,agentMenu).length || buttons(s,/^Remove command$/).length!==1))stop("CONTROL");
+      if(s.kind!=="classic" && (buttons(s,agentMenu).length || buttons(s,removeCommand).length!==1))stop("CONTROL");
     }
     if(empty){
       const value=val(input,"AXValue");
       if(val(submit,"AXEnabled")!==false || clean(value) ||
-         buttons(s,/^Clear prompt$/).length)stop("DRAFT");
-      if(s.kind!=="classic" && s.kind!==q.mode){
+         buttons(s,clearPrompt).length)stop("DRAFT");
+      if(!allowSwitch && s.kind!=="classic" && s.kind!==q.mode){
         if(q.op!=="quote")stop("CHANGED");
         stop(q.mode==="video"?"DIRECT_VIDEO":"DIRECT_IMAGE");
       }
@@ -481,7 +482,7 @@ function execute(q) {
   // behind the host. Re-read the controls and baseline before any action.
   if(["quote","submit","download"].includes(q.op) && !first.pending.length &&
       !val(win,"AXMinimized") && !first.find("AXMenuItem",/.*/).length && !first.find("AXRadioButton",one).length){
-    if(q.op!=="download")editor(first,true);
+    if(q.op!=="download" && !(q.op==="quote" && first.kind==="chat"))editor(first,true,q.op==="quote");
     if(raiseProject().raised){
       delay(.65);
       const updated=snapshot();
@@ -521,10 +522,63 @@ function execute(q) {
     verified=verifyAccount(first);
     first=verified.snapshot;
   }
+  // Quote only: use the command list on an empty editor. Never send a slash
+  // as a message or overwrite text entered during the transition.
+  function selectDirect(s){
+    const manual=q.mode==="video"?"DIRECT_VIDEO":"DIRECT_IMAGE";
+    const clear=v=>{
+      if(v.pending.length || v.panels.length || v.find("AXMenuItem",/.*/).length ||
+         v.find("AXRadioButton",one).length || buttons(v,clearPrompt).length)stop("DRAFT");
+    };
+    clear(s);
+    if(s.kind!=="chat"){
+      editor(s,true,true);
+      press(actionButton(s,removeCommand));
+      s=waitForControl(v=>v.kind==="chat",.25);
+      if(s.kind!=="chat")stop(manual);
+      clear(s);
+    }
+    const field=editor(s,false);
+    if(val(field.submit,"AXEnabled")!==false || clean(val(field.input,"AXValue")))stop("DRAFT");
+    const input=field.input;
+    if(val(input,"AXEnabled")!==true || val(input,"AXValue")!=="" ||
+       typeof $.AXUIElementIsAttributeSettable!=="function")stop(manual);
+    const writable=Ref();
+    if($.AXUIElementIsAttributeSettable(input,$("AXValue"),writable)!==0 || !writable[0])stop(manual);
+    guard();
+    if(val(input,"AXValue")!=="" || val(field.submit,"AXEnabled")!==false)stop("DRAFT");
+    if($.AXUIElementSetAttributeValue(input,$("AXValue"),$("/"))!==0)stop(manual);
+    const owned=v=>v.kind==="chat" && key(editor(v,false).input)===key(input) && val(input,"AXValue")==="/";
+    const choices=v=>v.find("AXListBoxOption",option).concat(v.find("AXRow",option),v.find("AXGroup",option),v.find("AXButton",option));
+    try{
+      const picker=waitForControl(v=>choices(v).length,.25);
+      clear(picker);
+      if(!owned(picker))stop(manual);
+      const menus=picker.find("AXList",commandList).concat(picker.find("AXGroup",commandList));
+      const options=choices(picker);
+      if(menus.length!==1 || options.length!==1 || options[0].parent!==menus[0])stop(manual);
+      press(options[0].e);
+      const next=waitForControl(v=>v.kind!=="chat",.26);
+      if(next.kind!==q.mode)stop(manual);
+      clear(next);
+      return next;
+    }catch(err){
+      const current=snapshot();
+      if(owned(current)){
+        guard();
+        if(val(input,"AXValue")==="/")$.AXUIElementSetAttributeValue(input,$("AXValue"),$(""));
+      }
+      if(err.code==="CONTROL")stop(manual);
+      throw err;
+    }
+  }
+  if(q.op==="quote" && layout==="chats" && first.kind!==q.mode)first=selectDirect(first);
   if(first.pending.length)stop("BUSY");
   editor(first,true);
   if(first.find("AXMenuItem",/.*/).length || first.find("AXRadioButton",one).length)stop("MENU");
-  const model=q.mode==="video" ? "Omni 1.2 Flash":"Nano Banana 3";
+  const allowed=${JSON.stringify(flowModels)}[q.mode];
+  const model=q.model || allowed[0];
+  if(!allowed.includes(model))stop("MODEL");
   const direct=layout==="chats";
   if(q.op==="submit" && (direct ? !q.expected || q.expected.direct!==q.mode : q.expected && q.expected.direct))stop("CHANGED");
   const modeSelected=s=>direct ? safeMode(s) : selected(s,mode);
@@ -562,6 +616,18 @@ function execute(q) {
     // family explicitly, including during the final pre-submit check.
     press(actionButton(s,/^(Select model family|选择模型系列|选择模型)$/i));
     const models=v=>v.find("AXMenuItem",/./).filter(x=>x.name.replace(/^🍌\s*/,"")===model);
+    if(q.listModels && q.op==="quote"){
+      const choices=waitForControl(v=>v.find("AXMenuItem",/./).length,.4);
+      const options=choices.find("AXMenuItem",/./);
+      const available=allowed.filter(m=>{
+        const matches=options.filter(x=>x.name.replace(/^🍌\s*/,"")===m);
+        return matches.length===1 && val(matches[0].e,"AXEnabled")===true;
+      });
+      press(actionButton(choices,/^(Select model family|选择模型系列|选择模型)$/i));
+      if(waitForControl(v=>!v.find("AXMenuItem",/.*/).length,.4).find("AXMenuItem",/.*/).length)stop("MENU");
+      if(!available.length)stop("MODEL");
+      return {models:available,account:verified && verified.account};
+    }
     const family=unique(models(waitForControl(v=>models(v).length,.4)),"MODEL");
     press(family.e);s=waitForControl(v=>!v.find("AXMenuItem",/.*/).length && modeSelected(v),.6);
     if(!modeSelected(s) || s.find("AXMenuItem",/.*/).length)stop("COST");
