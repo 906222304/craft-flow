@@ -8,6 +8,7 @@
 #include <initguid.h>
 #include <uiautomation.h>
 #include <shlobj.h>
+#include <shobjidl.h>
 #include <knownfolders.h>
 #include <algorithm>
 #include <cstdint>
@@ -33,7 +34,7 @@ void check(HRESULT hr, const char *code = "PAGE") {
 
 // Keep apartment lifetime outside all interface references.
 struct Apartment {
-  Apartment() { check(CoInitializeEx(nullptr, COINIT_MULTITHREADED)); }
+  explicit Apartment(DWORD model = COINIT_MULTITHREADED) { check(CoInitializeEx(nullptr, model)); }
   ~Apartment() { CoUninitialize(); }
 };
 template<class T> struct Com {
@@ -112,6 +113,29 @@ wstring folder(REFKNOWNFOLDERID id) {
   const wstring path = SUCCEEDED(hr) && raw ? raw : L"";
   CoTaskMemFree(raw);
   return path;
+}
+// Standalone STA dialog. No path is accepted from the app or the web page.
+string chooseDownloads() {
+  Com<IFileOpenDialog> dialog;
+  check(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_IFileOpenDialog, dialog.out()));
+  DWORD options = 0;
+  check(dialog->GetOptions(&options));
+  check(dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST |
+                           FOS_NOCHANGEDIR | FOS_DONTADDTORECENT));
+  check(dialog->SetTitle(L"Craft Flow - Choose Chrome download folder / 选择 Chrome 下载文件夹"));
+  const HRESULT shown = dialog->Show(nullptr);
+  if (shown == HRESULT_FROM_WIN32(ERROR_CANCELLED)) return "{\"cancelled\":true}";
+  check(shown);
+  Com<IShellItem> item;
+  check(dialog->GetResult(&item.p));
+  PWSTR raw = nullptr;
+  check(item->GetDisplayName(SIGDN_FILESYSPATH, &raw));
+  const wstring path = raw ? raw : L"";
+  CoTaskMemFree(raw);
+  require(path.size() > 3 && path[1] == L':' && path[2] == L'\\');
+  const auto drive = GetDriveTypeW(path.substr(0,3).c_str());
+  require(drive == DRIVE_FIXED || drive == DRIVE_REMOVABLE);
+  return "{\"directory\":" + quote(path) + "}";
 }
 vector<wstring> installations() {
   vector<wstring> paths;
@@ -293,6 +317,20 @@ struct Document {
     return window.hwnd == other.window.hwnd && window.pid == other.window.pid && id == other.id && url == other.url;
   }
 };
+// Chrome MultiContentsView can have several hidden Document placeholders.
+// Only an explicit false is safe to skip. Missing UIA data is ambiguous.
+enum class DocumentKind { placeholder, web, unknown, multiple };
+constexpr DocumentKind documentKind(int control, bool alreadyFound) {
+  if (control == 0) return DocumentKind::placeholder;
+  if (control != 1) return DocumentKind::unknown;
+  return alreadyFound ? DocumentKind::multiple : DocumentKind::web;
+}
+static_assert(documentKind(0, false) == DocumentKind::placeholder);
+static_assert(documentKind(0, true) == DocumentKind::placeholder);
+static_assert(documentKind(1, false) == DocumentKind::web);
+static_assert(documentKind(1, true) == DocumentKind::multiple);
+static_assert(documentKind(-1, false) == DocumentKind::unknown);
+
 struct Automation {
   Com<IUIAutomation> api;
   Com<IUIAutomationCondition> all;
@@ -306,6 +344,7 @@ struct Automation {
       check((*request)->put_TreeScope(TreeScope_Element));
       check((*request)->AddProperty(UIA_ControlTypePropertyId));
     }
+    check(shell->AddProperty(UIA_IsControlElementPropertyId));
     // Do not cache Value or Text patterns across the tree. Read only
     // the specifically named non-password creation field, after validation.
     web->AddProperty(UIA_RuntimeIdPropertyId); // Some providers already cache this by default.
@@ -331,16 +370,20 @@ struct Automation {
       visit(child, type);
     }
   }
-  // Find exactly one top-level selected Doc. Outside it only control types
-  // are inspected. Do not descend into Chrome's tab/toolbar or form UI.
+  // Outside the document only inspect control type and IsControlElement.
+  // Do not descend into Chrome's tab/toolbar or form UI.
   void documents(Element *root, int depth, int &budget, Com<Element> &selected) const {
     require(depth < 28);
     children(root, false, budget, [&](const Com<Element> &e, int type) {
       switch (type) {
-        case UIA_DocumentControlTypeId:
-          require(!selected, "MULTIPLE");
+        case UIA_DocumentControlTypeId: {
+          const auto kind = documentKind(cachedNumber(e.p, UIA_IsControlElementPropertyId), selected.p != nullptr);
+          if (kind == DocumentKind::placeholder) break;
+          require(kind != DocumentKind::unknown, "PAGE");
+          require(kind != DocumentKind::multiple, "MULTIPLE");
           selected = e;
           break;
+        }
         case UIA_GroupControlTypeId: case UIA_CustomControlTypeId:
         case UIA_PaneControlTypeId: case UIA_WindowControlTypeId:
           documents(e.p, depth + 1, budget, selected);
@@ -403,6 +446,17 @@ bool promptValue(Element *e, wstring &result) {
   result = text.str();
   return true;
 }
+// A button's SelectionItem state alone says nothing about aria-pressed.
+constexpr int selection(bool button, int toggled, int picked) {
+  if (button && toggled < 0) return -1;
+  if (toggled >= 0 && picked >= 0 && toggled != picked) return -1;
+  const int value = toggled >= 0 ? toggled : picked;
+  return value == 0 || value == 1 ? value : -1;
+}
+static_assert(selection(true, 0, -1) == 0 && selection(true, 1, -1) == 1);
+static_assert(selection(true, -1, 0) == -1 && selection(true, 2, -1) == -1);
+static_assert(selection(true, 0, 1) == -1 && selection(false, -1, 1) == 1);
+
 struct Node {
   Com<Element> el;
   string id, parent;
@@ -419,15 +473,15 @@ struct Node {
     string out = "{\"id\":\"" + id + "\",\"parent\":\"" + parent + "\",\"role\":\"" +
       controlName(type) + "\",\"aria\":" + quote(aria) + ",\"name\":" + quote(name) + ",\"enabled\":" + boolean(enabled);
     const int heading = cachedNumber(el.p, UIA_HeadingLevelPropertyId);
-    if ((heading >= 80051 && heading <= 80059) || aria == L"heading") out += ",\"heading\":true";
-    if (type == UIA_CheckBoxControlTypeId || type == UIA_RadioButtonControlTypeId ||
-        aria == L"checkbox" || aria == L"radio") {
-      const int toggled = cachedNumber(el.p, UIA_ToggleToggleStatePropertyId);
-      const int picked = cachedNumber(el.p, UIA_SelectionItemIsSelectedPropertyId);
-      if (toggled < 0 || picked < 0 || toggled == picked) {
-        const int selected = toggled >= 0 ? toggled : picked;
-        if (selected == 0 || selected == 1) out += string(",\"selected\":") + boolean(selected == 1);
-      }
+    if (heading >= 80051 && heading <= 80059)
+      out += ",\"heading\":true,\"headingLevel\":" + to_string(heading - 80050);
+    else if (aria == L"heading") out += ",\"heading\":true";
+    const bool choice = type == UIA_CheckBoxControlTypeId || type == UIA_RadioButtonControlTypeId ||
+      aria == L"checkbox" || aria == L"radio";
+    if (choice || type == UIA_ButtonControlTypeId || aria == L"button") {
+      const int selected = selection(!choice, cachedNumber(el.p, UIA_ToggleToggleStatePropertyId),
+        cachedNumber(el.p, UIA_SelectionItemIsSelectedPropertyId));
+      if (selected >= 0) out += string(",\"selected\":") + boolean(selected == 1);
     }
     wstring value;
     if (prompt() && promptValue(el.p, value)) out += ",\"value\":" + quote(value);
@@ -720,9 +774,14 @@ void reply(const string &json) {
 
 int main(int argc, char **argv) {
   const bool probe = argc == 2 && !strcmp(argv[1],"--self-test");
-  if (!probe && (argc != 2 || strcmp(argv[1],"--stdio"))) return 2;
+  const bool pick = argc == 2 && !strcmp(argv[1],"--pick-downloads");
+  if (!probe && !pick && (argc != 2 || strcmp(argv[1],"--stdio"))) return 2;
   try {
-    Apartment apartment;
+    Apartment apartment(pick ? COINIT_APARTMENTTHREADED : COINIT_MULTITHREADED);
+    if (pick) {
+      reply(chooseDownloads());
+      return 0;
+    }
     if (probe) {
       Automation automation;
       reply("{\"ok\":true}");

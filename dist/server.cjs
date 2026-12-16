@@ -13731,9 +13731,9 @@ var require_lib = __commonJS({
 });
 
 // src/server.mjs
-var import_node_fs23 = __toESM(require("node:fs"), 1);
+var import_node_fs24 = __toESM(require("node:fs"), 1);
 var import_node_os15 = __toESM(require("node:os"), 1);
-var import_node_path24 = __toESM(require("node:path"), 1);
+var import_node_path25 = __toESM(require("node:path"), 1);
 var import_node_crypto17 = __toESM(require("node:crypto"), 1);
 var import_node_child_process13 = require("node:child_process");
 
@@ -33600,6 +33600,7 @@ function execute(q) {
     }
     for(const c of list(doc,"AXChildren"))check(c,0);
     if(welcome)return {waiting:true,welcome:true};
+    if(q.op==="follow" && !blocked && projects && !buttons.length)return {waiting:true,needsProjects:true};
     if(blocked || !projects || buttons.length!==1)return {waiting:true};
     const homeDoc=key(doc)+"/"+url.split("?")[0];
     if(q.op==="follow")return {homeDoc:homeDoc};
@@ -33654,7 +33655,10 @@ function execute(q) {
     const get=(role,re)=>unique(find(role,re),"CONTROL").e;
     if(q.op==="follow" && find("AXButton",/^(Get started|开始使用|開始使用)$/i).length &&
        !find("AXButton",/^(Start generation|开始生成)$/i).length)return {welcome:true};
-    const title=unique(find("AXHeading",/^.{1,160}$/),"PAGE").name;
+    const headings=find("AXHeading",/.*/);
+    const primary=headings.filter(n=>Number(val(n.e,"AXValue"))===1);
+    const title=unique(primary.length ? primary : headings,"PAGE").name;
+    if(!/^.{1,160}$/.test(title))stop("PAGE");
     if(ref && (q.op!=="account" || ref.title!==undefined) && title!==ref.title)stop("CHANGED");
     return {get:get,find:find,title:title,items:items,radio:radio,text:text,pending:pending,panels:panels};
   }
@@ -34125,6 +34129,7 @@ function macOnboarding({ run, open: open2, now, sleep: sleep2 }) {
       taskId: job.id,
       stage: job.created ? "creating" : "waiting",
       ...result.welcome ? { welcome: true } : {},
+      ...!job.url && !job.created && result.needsProjects ? { needsProjects: true } : {},
       ...now() - job.since >= 2e4 ? { delayed: true } : {}
     };
   }
@@ -35283,20 +35288,42 @@ function createMacFlow({ run = runMac, open: open2 = openMac, watch = watchFlowO
   return { support, active, request };
 }
 
-// src/engines/flow-windows.mjs
-var import_node_path19 = __toESM(require("node:path"), 1);
-var import_promises2 = require("node:timers/promises");
+// src/engines/flow-windows-downloads.mjs
+var import_node_fs19 = require("node:fs");
+var import_node_path19 = require("node:path");
 
 // src/engines/flow-windows-client.mjs
 var import_node_child_process10 = require("node:child_process");
 var import_node_path18 = __toESM(require("node:path"), 1);
-function windowsClient({ helper = import_node_path18.default.join(typeof __dirname === "string" ? __dirname : import_node_path18.default.dirname(import_node_path18.default.resolve(process.argv[1] || "dist/server.cjs")), "windows", "flow-ui.exe"), start = import_node_child_process10.spawn, timeout = 35e3 } = {}) {
+var import_node_util6 = require("node:util");
+function helperPath() {
+  return import_node_path18.default.join(typeof __dirname === "string" ? __dirname : import_node_path18.default.dirname(import_node_path18.default.resolve(process.argv[1] || "dist/server.cjs")), "windows", "flow-ui.exe");
+}
+function helperEnv() {
+  const env = {};
+  for (const name of ["SystemRoot", "SystemDrive", "LOCALAPPDATA", "APPDATA", "USERPROFILE", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "TEMP", "TMP", "PUBLIC", "ProgramData", "ALLUSERSPROFILE", "HOMEDRIVE", "HOMEPATH", "USERNAME", "USERDOMAIN", "WINDIR", "COMSPEC", "PATH"]) {
+    if (process.env[name]) env[name] = process.env[name];
+  }
+  return env;
+}
+async function pickWindowsDownloads(signal) {
+  const { stdout } = await (0, import_node_util6.promisify)(import_node_child_process10.execFile)(helperPath(), ["--pick-downloads"], {
+    windowsHide: true,
+    env: helperEnv(),
+    signal,
+    timeout: 12e4,
+    maxBuffer: 128 * 1024,
+    encoding: "utf8"
+  });
+  const result = JSON.parse(stdout);
+  if (result?.cancelled === true) return null;
+  if (typeof result?.directory !== "string") throw new Error("Folder selection failed");
+  return result.directory;
+}
+function windowsClient({ helper = helperPath(), start = import_node_child_process10.spawn, timeout = 35e3 } = {}) {
   return async function withClient(operation, signal) {
     signal?.throwIfAborted();
-    const env = {};
-    for (const name of ["SystemRoot", "SystemDrive", "LOCALAPPDATA", "APPDATA", "USERPROFILE", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "TEMP", "TMP", "PUBLIC", "ProgramData", "ALLUSERSPROFILE", "HOMEDRIVE", "HOMEPATH", "USERNAME", "USERDOMAIN", "WINDIR", "COMSPEC", "PATH"]) {
-      if (process.env[name]) env[name] = process.env[name];
-    }
+    const env = helperEnv();
     const child = start(helper, ["--stdio"], { windowsHide: true, stdio: ["pipe", "pipe", "ignore"], env });
     let buffer = "", pending, ended = false;
     function finish() {
@@ -35350,6 +35377,75 @@ function windowsClient({ helper = import_node_path18.default.join(typeof __dirna
     }
   };
 }
+
+// src/engines/flow-windows-downloads.mjs
+var folderError = () => new Error("\u65E0\u6CD5\u4F7F\u7528\u8BE5\u4E0B\u8F7D\u6587\u4EF6\u5939\u3002\u8BF7\u91CD\u65B0\u9009\u62E9 Chrome \u4E0B\u8F7D\u5230\u7684\u672C\u5730\u6587\u4EF6\u5939\uFF0C\u6216\u6062\u590D\u9ED8\u8BA4\u4F4D\u7F6E\u3002");
+var validDownloads = (value) => typeof value === "string" && /^[A-Z]:\\[^\\]/i.test(value) && !/[\x00-\x1f:*?"<>|/]/.test(value.slice(2)) && import_node_path19.win32.normalize(value) === value && !value.endsWith("\\") && value.length <= 32767;
+function localFolder(dir) {
+  return (0, import_node_fs19.lstatSync)(dir).isDirectory() && import_node_fs19.realpathSync.native(dir).toLowerCase() === dir.toLowerCase();
+}
+function windowsDownloads(dataDir, write, { pick: pick2 = pickWindowsDownloads, check = localFolder } = {}) {
+  const file = (0, import_node_path19.join)(dataDir, "flow-windows-downloads.json");
+  let choosing = false;
+  function read() {
+    let info;
+    try {
+      info = (0, import_node_fs19.lstatSync)(file);
+    } catch (e) {
+      if (e.code === "ENOENT") return null;
+      throw folderError();
+    }
+    if (!info.isFile() || info.size > 128 * 1024) throw folderError();
+    const { directory } = JSON.parse((0, import_node_fs19.readFileSync)(file, "utf8"));
+    if (!validDownloads(directory)) throw folderError();
+    return directory;
+  }
+  function label() {
+    try {
+      const dir = read();
+      return dir ? { custom: true, name: import_node_path19.win32.basename(dir) } : { custom: false };
+    } catch {
+      return { custom: true, invalid: true };
+    }
+  }
+  function resolve() {
+    try {
+      const dir = read();
+      if (dir && !check(dir)) throw folderError();
+      return dir;
+    } catch {
+      throw folderError();
+    }
+  }
+  async function change(action, signal) {
+    if (choosing) throw new Error("\u8BF7\u5148\u5B8C\u6210\u5F53\u524D\u6587\u4EF6\u5939\u9009\u62E9\u3002");
+    choosing = true;
+    try {
+      signal?.throwIfAborted();
+      if (action === "windowsResetDownloads") {
+        (0, import_node_fs19.rmSync)(file, { force: true });
+      } else if (action === "windowsPickDownloads") {
+        const directory = await pick2(signal);
+        signal?.throwIfAborted();
+        if (directory !== null) {
+          if (!validDownloads(directory) || !check(directory)) throw folderError();
+          write(file, { directory }, 384);
+        }
+      } else throw folderError();
+      return label();
+    } catch {
+      signal?.throwIfAborted();
+      throw folderError();
+    } finally {
+      choosing = false;
+    }
+  }
+  return { resolve, label, change };
+}
+
+// src/engines/flow-windows.mjs
+var import_node_path20 = __toESM(require("node:path"), 1);
+var import_promises2 = require("node:timers/promises");
 
 // src/engines/flow-windows-page.mjs
 var labels = {
@@ -35500,11 +35596,12 @@ var bound = ({ pid, window, doc, url }) => ({ pid, window, doc, url });
 var same2 = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 var visibleWindow = (w) => validTarget(w) && typeof w.doc === "string" && !!w.doc && (isHome(w.url) || canonicalProject(w.url));
 var projectPage = (w) => !!canonicalProject(w.url);
+var agentOff = (page) => page.get(["CheckBox", "Button"], labels.agent).selected === false;
 var validateUrl = (url) => {
   if (url !== home2 && !canonicalProject(url)) fail2("CHANGED");
   return url;
 };
-function createWindowsFlowDriver({ withClient = windowsClient(), sleep: sleep2 = import_promises2.setTimeout, now = Date.now } = {}) {
+function createWindowsFlowDriver({ withClient = windowsClient(), sleep: sleep2 = import_promises2.setTimeout, now = Date.now, folders, watchOriginal: watchOriginal2 = watchFlowOriginal } = {}) {
   async function run(q, signal) {
     signal?.throwIfAborted();
     try {
@@ -35575,7 +35672,11 @@ function createWindowsFlowDriver({ withClient = windowsClient(), sleep: sleep2 =
         async function snapshot() {
           const page2 = windowsPage((await call("snapshot", ...address)).nodes, fail2);
           if (projectPage(w) && !(q.op === "follow" && page2.welcome)) {
-            const heading = page2.get("Heading", /^.{1,160}$/u, "PAGE").name;
+            const headings = page2.find("Heading");
+            const primary = headings.filter((node3) => node3.headingLevel === 1);
+            const node2 = unique(primary.length ? primary : headings, fail2, "PAGE");
+            if (node2.headingLevel !== void 0 && node2.headingLevel !== 1 || !/^.{1,160}$/u.test(node2.name)) fail2("PAGE");
+            const heading = node2.name;
             if (title !== void 0 && title !== heading) fail2("CHANGED");
             title = heading;
           }
@@ -35600,7 +35701,11 @@ function createWindowsFlowDriver({ withClient = windowsClient(), sleep: sleep2 =
           const page2 = await snapshot();
           if (page2.welcome && q.op === "follow") return { waiting: true, welcome: true };
           const buttons = page2.find("Button", labels.newProject);
-          const ready2 = !page2.welcome && !page2.menu && !page2.find("Dialog").length && page2.find(["RadioButton", "TabItem", "Button"], /^(Projects|项目|專案)$/i).length === 1 && buttons.length === 1 && buttons[0].enabled === true;
+          const projects2 = page2.find(["RadioButton", "TabItem", "Button"], /^(Projects|项目|專案)$/i);
+          const clear = !page2.welcome && !page2.menu && !page2.find("Dialog").length && projects2.length === 1;
+          if (q.op === "follow" && clear && !buttons.length && projects2[0].selected !== true)
+            return { waiting: true, needsProjects: true };
+          const ready2 = clear && projects2[0].selected !== false && buttons.length === 1 && buttons[0].enabled === true;
           const homeDoc = w.doc + "/" + w.url;
           if (q.op === "follow") return ready2 ? { homeDoc } : { waiting: true };
           if (!ready2 || q.homeDoc !== homeDoc) fail2("CHANGED");
@@ -35612,7 +35717,7 @@ function createWindowsFlowDriver({ withClient = windowsClient(), sleep: sleep2 =
           const input2 = s.get("Edit", labels.prompt);
           const submit = s.get("Button", labels.start);
           const settings = s.get(["Button", "ComboBox"], labels.trigger);
-          if (empty && (typeof input2.value !== "string" || clean(input2.value) || submit.enabled !== false || s.get("CheckBox", labels.agent).selected !== false)) fail2("DRAFT");
+          if (empty && (typeof input2.value !== "string" || clean(input2.value) || submit.enabled !== false || !agentOff(s))) fail2("DRAFT");
           return { input: input2, submit, settings };
         }
         function clearMenus(s) {
@@ -35716,7 +35821,7 @@ function createWindowsFlowDriver({ withClient = windowsClient(), sleep: sleep2 =
         const after = await snapshot();
         clearMenus(after);
         const ready = editor(after, false);
-        if (ready.input.id !== input.id || clean(ready.input.value) !== q.prompt || ready.submit.enabled !== true || after.pending.length || after.get("CheckBox", labels.agent).selected !== false || !same2(after.media, q.before) || !(q.expires > now())) fail2("INPUT");
+        if (ready.input.id !== input.id || clean(ready.input.value) !== q.prompt || ready.submit.enabled !== true || after.pending.length || !agentOff(after) || !same2(after.media, q.before) || !(q.expires > now())) fail2("INPUT");
         signal?.throwIfAborted();
         try {
           await action(ready.submit);
@@ -35737,18 +35842,18 @@ function createWindowsFlowDriver({ withClient = windowsClient(), sleep: sleep2 =
     await run({ op: "window", url: validateUrl(url) });
   }
   async function watch(title, file, options) {
-    const { downloads } = await withClient((client) => client.call("support"), options.signal);
-    if (typeof downloads !== "string" || !/^[A-Z]:[\\/]/i.test(downloads) || !import_node_path19.default.win32.isAbsolute(downloads) || import_node_path19.default.win32.parse(downloads).root === downloads) fail2("ORIGINAL");
-    return watchFlowOriginal(title, file, { ...options, directory: downloads });
+    const downloads = folders?.resolve() ?? (await withClient((client) => client.call("support"), options.signal)).downloads;
+    if (typeof downloads !== "string" || !/^[A-Z]:[\\/]/i.test(downloads) || !import_node_path20.default.win32.isAbsolute(downloads) || import_node_path20.default.win32.parse(downloads).root === downloads) fail2("ORIGINAL");
+    return watchOriginal2(title, file, { ...options, directory: downloads });
   }
   return { run, open: open2, watch };
 }
 
 // src/engines/google-account.mjs
 var import_node_crypto12 = __toESM(require("node:crypto"), 1);
-var import_node_fs19 = __toESM(require("node:fs"), 1);
+var import_node_fs20 = __toESM(require("node:fs"), 1);
 var import_node_http2 = __toESM(require("node:http"), 1);
-var import_node_path20 = __toESM(require("node:path"), 1);
+var import_node_path21 = __toESM(require("node:path"), 1);
 
 // node_modules/jose/dist/webapi/lib/buffer_utils.js
 var encoder = new TextEncoder();
@@ -36391,10 +36496,10 @@ var USERINFO = "https://openidconnect.googleapis.com/v1/userinfo";
 var random = () => import_node_crypto12.default.randomBytes(32).toString("base64url");
 var accountError = (code) => Object.assign(new Error(code), { code });
 function readClient(dataDir) {
-  const file = import_node_path20.default.join(dataDir, "google-client.json");
+  const file = import_node_path21.default.join(dataDir, "google-client.json");
   let installed;
   try {
-    installed = JSON.parse(import_node_fs19.default.readFileSync(file, "utf8"))?.installed;
+    installed = JSON.parse(import_node_fs20.default.readFileSync(file, "utf8"))?.installed;
   } catch (e) {
     if (e.code === "ENOENT") return null;
     throw accountError("GOOGLE_CLIENT_INVALID");
@@ -36486,7 +36591,7 @@ function profile(claims, subject) {
   };
 }
 function createGoogleAccount(dataDir, { open: open2 = openBrowser, request = proxyFetch, timeoutMs = 18e4 } = {}) {
-  const file = import_node_path20.default.join(dataDir, "google-session.json");
+  const file = import_node_path21.default.join(dataDir, "google-session.json");
   let pending = null;
   let cache2 = null;
   async function google(url, options, signal) {
@@ -36524,7 +36629,7 @@ function createGoogleAccount(dataDir, { open: open2 = openBrowser, request = pro
   }
   function readSession() {
     try {
-      const saved = JSON.parse(import_node_fs19.default.readFileSync(file, "utf8"));
+      const saved = JSON.parse(import_node_fs20.default.readFileSync(file, "utf8"));
       if (saved?.id && saved.sub && saved.refreshToken && saved.clientId) return saved;
     } catch (e) {
       if (e.code === "ENOENT") return null;
@@ -36537,15 +36642,15 @@ function createGoogleAccount(dataDir, { open: open2 = openBrowser, request = pro
     try {
       if (readSession()?.id !== old?.id) throw accountError("GOOGLE_ACCOUNT_CHANGED");
       if (next) {
-        import_node_fs19.default.writeFileSync(tmp, JSON.stringify(next), { flag: "wx", mode: 384 });
-        import_node_fs19.default.renameSync(tmp, file);
+        import_node_fs20.default.writeFileSync(tmp, JSON.stringify(next), { flag: "wx", mode: 384 });
+        import_node_fs20.default.renameSync(tmp, file);
       } else {
-        import_node_fs19.default.rmSync(file, { force: true });
+        import_node_fs20.default.rmSync(file, { force: true });
       }
       cache2 = null;
     } finally {
       try {
-        import_node_fs19.default.rmSync(tmp, { force: true });
+        import_node_fs20.default.rmSync(tmp, { force: true });
       } finally {
         release();
       }
@@ -36646,9 +36751,9 @@ function createGoogleAccount(dataDir, { open: open2 = openBrowser, request = pro
 }
 
 // src/engines/flow-music.mjs
-var import_node_fs20 = __toESM(require("node:fs"), 1);
+var import_node_fs21 = __toESM(require("node:fs"), 1);
 var import_node_os12 = __toESM(require("node:os"), 1);
-var import_node_path21 = __toESM(require("node:path"), 1);
+var import_node_path22 = __toESM(require("node:path"), 1);
 var import_node_crypto14 = require("node:crypto");
 
 // src/engines/flow-music-mac.mjs
@@ -37341,19 +37446,19 @@ function createFlowMusic({
     return { connectionId, profile: profile2, model, credits, plan, grantPending, ...pending };
   }
   function read(file) {
-    const st = import_node_fs20.default.lstatSync(file, { throwIfNoEntry: false });
+    const st = import_node_fs21.default.lstatSync(file, { throwIfNoEntry: false });
     if (!st) return null;
     try {
       if (!st.isFile() || st.nlink !== 1 || st.size > 2048 || process.platform !== "win32" && st.mode & 63 || process.getuid && st.uid !== process.getuid()) throw new Error();
-      const fd = import_node_fs20.default.openSync(file, import_node_fs20.default.constants.O_RDONLY | import_node_fs20.default.constants.O_NOFOLLOW | import_node_fs20.default.constants.O_NONBLOCK);
+      const fd = import_node_fs21.default.openSync(file, import_node_fs21.default.constants.O_RDONLY | import_node_fs21.default.constants.O_NOFOLLOW | import_node_fs21.default.constants.O_NONBLOCK);
       try {
-        const check = import_node_fs20.default.fstatSync(fd);
+        const check = import_node_fs21.default.fstatSync(fd);
         if (st.ino !== check.ino || st.dev !== check.dev || st.size !== check.size) throw new Error();
-        const job = JSON.parse(import_node_fs20.default.readFileSync(fd, "utf8"));
+        const job = JSON.parse(import_node_fs21.default.readFileSync(fd, "utf8"));
         if (!hash.test(job.session) || !hash.test(job.promptHash) || !/^[a-f0-9-]{36}$/.test(job.id) || !Number.isSafeInteger(job.createdAt)) throw new Error();
         return job;
       } finally {
-        import_node_fs20.default.closeSync(fd);
+        import_node_fs21.default.closeSync(fd);
       }
     } catch {
       throw new Error("\u65E0\u6CD5\u6838\u5B9E\u672C\u5730\u97F3\u4E50\u4EFB\u52A1\uFF0C\u8BF7\u67E5\u770B\u539F\u5BF9\u8BDD\uFF0C\u907F\u514D\u91CD\u590D\u751F\u6210\u3002");
@@ -37367,7 +37472,7 @@ function createFlowMusic({
     verifyProject(projectId);
     const release = acquirePackLock(directory, "flow-music");
     try {
-      const file = import_node_path21.default.join(directory, "flow-music-" + digest3(projectId) + ".json");
+      const file = import_node_path22.default.join(directory, "flow-music-" + digest3(projectId) + ".json");
       const job = read(file);
       const pending = job ? { pending: true, pendingId: job.id } : {};
       if (action === "inspect") {
@@ -37378,7 +37483,7 @@ function createFlowMusic({
       if (action === "forget" || action === "collect") {
         if (!job || job.id !== args.pendingId) throw new Error("\u672A\u627E\u5230\u5BF9\u5E94\u7684\u672C\u673A\u97F3\u4E50\u4EFB\u52A1\u3002\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002");
         if (action === "forget") {
-          import_node_fs20.default.unlinkSync(file);
+          import_node_fs21.default.unlinkSync(file);
           connection = approval = null;
           return { pending: false, forgotten: true };
         }
@@ -37386,8 +37491,8 @@ function createFlowMusic({
         if (identity3(page) !== job.session) throw new Error("\u8BF7\u5148\u9009\u4E2D\u539F\u6765\u7684 Flow Music \u8D26\u53F7\u548C\u5BF9\u8BDD\u3002");
         const candidate = await results.find(page, job, signal);
         if (!candidate) return { ...pending, retryable: true, message: "\u5C1A\u672A\u8BC6\u522B\u5230\u552F\u4E00\u5339\u914D\u7684\u6B4C\u66F2\u3002\u53EF\u7A0D\u540E\u518D\u68C0\u67E5\u6216\u4ECE\u5B98\u7F51\u624B\u52A8\u5BFC\u5165\uFF0C\u8BF7\u52FF\u91CD\u590D\u751F\u6210\u3002" };
-        const dir = import_node_fs20.default.mkdtempSync(import_node_path21.default.join(import_node_os12.default.tmpdir(), "craft-music-"));
-        const output = import_node_path21.default.join(dir, "original.mp3");
+        const dir = import_node_fs21.default.mkdtempSync(import_node_path22.default.join(import_node_os12.default.tmpdir(), "craft-music-"));
+        const output = import_node_path22.default.join(dir, "original.mp3");
         let listener;
         try {
           await results.download(page, job, candidate, signal, () => {
@@ -37398,18 +37503,18 @@ function createFlowMusic({
           if (!listener) throw new Error("\u672A\u542F\u52A8\u672C\u6B21 MP3 \u63A5\u6536\uFF0C\u8BF7\u6838\u5BF9\u539F\u4F5C\u54C1\u3002");
           await listener.result;
           signal?.throwIfAborted();
-          const buffer = import_node_fs20.default.readFileSync(output);
+          const buffer = import_node_fs21.default.readFileSync(output);
           const info = inspectMusic(buffer);
           if (info.ext !== ".mp3" || candidate.durationSec && Math.abs(candidate.durationSec - info.durationSec) > 1.2)
             throw new Error("\u4E0B\u8F7D\u7684\u97F3\u8F68\u4E0E\u5B98\u7F51\u4E0D\u7B26\uFF0C\u672A\u5BFC\u5165\u3002");
           verifyProject(projectId);
           if (!release.isStillHeld() || read(file)?.id !== job.id) throw new Error(stale2);
           const saved = save(projectId, { buffer, ...info }, candidate.title, job.id);
-          import_node_fs20.default.unlinkSync(file);
+          import_node_fs21.default.unlinkSync(file);
           return { ...saved, pending: false };
         } finally {
           listener?.cancel();
-          import_node_fs20.default.rmSync(dir, { recursive: true, force: true });
+          import_node_fs21.default.rmSync(dir, { recursive: true, force: true });
         }
       }
       if (job) throw new Error(pendingMessage);
@@ -37432,7 +37537,7 @@ function createFlowMusic({
       if (!a || a.id !== args.approvalId || projectId !== a.projectId || args.acceptUnpriced !== true || a.expiresAt <= now() || a.prompt !== args.prompt?.trim()) throw new Error(stale2);
       signal?.throwIfAborted();
       const record2 = { id: (0, import_node_crypto14.randomUUID)(), session: identity3(a.page), promptHash: digest3(a.prompt), createdAt: now() };
-      import_node_fs20.default.writeFileSync(file, JSON.stringify(record2), { flag: "wx", mode: 384 });
+      import_node_fs21.default.writeFileSync(file, JSON.stringify(record2), { flag: "wx", mode: 384 });
       connection = null;
       try {
         const result = await mac2({
@@ -37445,7 +37550,7 @@ function createFlowMusic({
         if (!result.sent) throw new Error(uncertain);
       } catch (err) {
         if (err?.beforeSend === true) {
-          import_node_fs20.default.unlinkSync(file);
+          import_node_fs21.default.unlinkSync(file);
           throw err;
         }
         throw new Error(uncertain);
@@ -37460,9 +37565,9 @@ function createFlowMusic({
 // src/engines/google-flow.mjs
 var import_node_crypto15 = __toESM(require("node:crypto"), 1);
 var import_node_child_process12 = require("node:child_process");
-var import_node_fs21 = __toESM(require("node:fs"), 1);
+var import_node_fs22 = __toESM(require("node:fs"), 1);
 var import_node_os13 = __toESM(require("node:os"), 1);
-var import_node_path22 = __toESM(require("node:path"), 1);
+var import_node_path23 = __toESM(require("node:path"), 1);
 async function openGoogleFlow(open2 = openBrowser) {
   try {
     await open2("https://flow.google.com/");
@@ -37488,11 +37593,11 @@ function createFlowTransfer({ music }) {
     clearTimeout(item.timer);
     pending.delete(id);
     try {
-      import_node_fs21.default.rmSync(item.file, { force: true });
+      import_node_fs22.default.rmSync(item.file, { force: true });
     } catch {
     }
     try {
-      import_node_fs21.default.rmdirSync(import_node_path22.default.dirname(item.file));
+      import_node_fs22.default.rmdirSync(import_node_path23.default.dirname(item.file));
     } catch {
     }
   }
@@ -37519,8 +37624,8 @@ function createFlowTransfer({ music }) {
       if (pending.size >= 3) throw new Error(`\u8BF7\u7B49\u5F85\u5176\u4ED6${kind}\u5BFC\u5165\u5B8C\u6210\u3002`);
       if (!music && bytes.toString("ascii", 4, 8) !== "ftyp") throw new Error("\u8BF7\u9009\u62E9\u4ECE Google Flow \u4E0B\u8F7D\u7684 MP4 \u6587\u4EF6\u3002");
       transferId = import_node_crypto15.default.randomUUID();
-      const dir = import_node_fs21.default.mkdtempSync(import_node_path22.default.join(import_node_os13.default.tmpdir(), "cf-flow-"));
-      pending.set(transferId, { file: import_node_path22.default.join(dir, music ? "audio.bin" : "clip.mp4"), offset, total, projectId, name: args.name });
+      const dir = import_node_fs22.default.mkdtempSync(import_node_path23.default.join(import_node_os13.default.tmpdir(), "cf-flow-"));
+      pending.set(transferId, { file: import_node_path23.default.join(dir, music ? "audio.bin" : "clip.mp4"), offset, total, projectId, name: args.name });
     }
     const item = pending.get(transferId);
     if (!item || item.processing || item.offset !== offset || total !== item.total || projectId !== item.projectId) {
@@ -37528,7 +37633,7 @@ function createFlowTransfer({ music }) {
     }
     try {
       signal?.throwIfAborted();
-      import_node_fs21.default.writeFileSync(item.file, bytes, { flag: offset === 0 ? "wx" : "a", mode: 384 });
+      import_node_fs22.default.writeFileSync(item.file, bytes, { flag: offset === 0 ? "wx" : "a", mode: 384 });
       item.offset += bytes.length;
       clearTimeout(item.timer);
       if (item.offset < total) {
@@ -37537,7 +37642,7 @@ function createFlowTransfer({ music }) {
         return { transferId, offset: item.offset };
       }
       item.processing = true;
-      if (music) return await commit(import_node_fs21.default.readFileSync(item.file), item.name);
+      if (music) return await commit(import_node_fs22.default.readFileSync(item.file), item.name);
       return await commitFlowMp4(item.file, signal, commit, transferId);
     } catch (error2) {
       discard(transferId);
@@ -37565,10 +37670,10 @@ function run(argv) {
   });
 }`;
 function windowsFlowDecoder(entry = process.argv[1], run = import_node_child_process12.execFileSync) {
-  const root = entry && import_node_path22.default.win32.isAbsolute(entry) ? import_node_path22.default.win32.dirname(entry) : "";
-  const helper = root && import_node_path22.default.win32.join(
+  const root = entry && import_node_path23.default.win32.isAbsolute(entry) ? import_node_path23.default.win32.dirname(entry) : "";
+  const helper = root && import_node_path23.default.win32.join(
     root,
-    import_node_path22.default.win32.basename(entry) === "server.mjs" ? "../dist" : ".",
+    import_node_path23.default.win32.basename(entry) === "server.mjs" ? "../dist" : ".",
     "windows",
     "flow-media.exe"
   );
@@ -37592,7 +37697,7 @@ function windowsFlowDecoder(entry = process.argv[1], run = import_node_child_pro
       return status?.ok === true && status.decoder === "Media Foundation";
     },
     probe(file) {
-      const result = invoke(import_node_path22.default.resolve(file));
+      const result = invoke(import_node_path23.default.resolve(file));
       if (Number.isSafeInteger(result?.width) && result.width > 0 && Number.isSafeInteger(result.height) && result.height > 0 && Number.isFinite(result.durationSec) && result.durationSec > 0 && typeof result.audio === "boolean") {
         const { width, height, durationSec, audio } = result;
         return { width, height, durationSec, audio };
@@ -37604,7 +37709,7 @@ function windowsFlowDecoder(entry = process.argv[1], run = import_node_child_pro
 var windowsVideo = process.platform === "win32" ? windowsFlowDecoder() : null;
 function canImportFlowVideo({ ffmpegPath, ffprobePath } = getRuntimeHealth(), windows2 = windowsVideo) {
   if (ffmpegPath && ffprobePath) return true;
-  return windows2 ? windows2.ready() : process.platform === "darwin" && import_node_fs21.default.existsSync("/usr/bin/osascript");
+  return windows2 ? windows2.ready() : process.platform === "darwin" && import_node_fs22.default.existsSync("/usr/bin/osascript");
 }
 async function probeFlowVideo(file, runtime = getRuntimeHealth(), windows2 = windowsVideo) {
   const { ffmpegPath, ffprobePath } = runtime;
@@ -37617,7 +37722,7 @@ async function probeFlowVideo(file, runtime = getRuntimeHealth(), windows2 = win
     try {
       const info = JSON.parse((0, import_node_child_process12.execFileSync)(
         "/usr/bin/osascript",
-        ["-l", "JavaScript", "-e", nativeProbe, import_node_path22.default.resolve(file)],
+        ["-l", "JavaScript", "-e", nativeProbe, import_node_path23.default.resolve(file)],
         { timeout: 15e3, maxBuffer: 4096, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }
       ));
       if (Number.isSafeInteger(info.width) && info.width > 0 && Number.isSafeInteger(info.height) && info.height > 0 && Number.isFinite(info.durationSec) && info.durationSec > 0) return info;
@@ -37631,7 +37736,7 @@ async function probeFlowVideo(file, runtime = getRuntimeHealth(), windows2 = win
   return { durationSec, audio, width: check.width, height: check.height };
 }
 async function commitFlowMp4(file, signal, commit, transferId = import_node_crypto15.default.randomUUID()) {
-  const bytes = import_node_fs21.default.statSync(file).size;
+  const bytes = import_node_fs22.default.statSync(file).size;
   if (!bytes || bytes > 128 * 1024 * 1024) throw new Error("MP4 \u6700\u5927\u652F\u6301 128 MB\u3002");
   const { durationSec, audio, width, height } = await probeFlowVideo(file);
   signal?.throwIfAborted();
@@ -37649,9 +37754,9 @@ async function commitFlowMp4(file, signal, commit, transferId = import_node_cryp
 
 // src/engines/flow-browser.mjs
 var import_node_crypto16 = require("node:crypto");
-var import_node_fs22 = __toESM(require("node:fs"), 1);
+var import_node_fs23 = __toESM(require("node:fs"), 1);
 var import_node_os14 = __toESM(require("node:os"), 1);
-var import_node_path23 = __toESM(require("node:path"), 1);
+var import_node_path24 = __toESM(require("node:path"), 1);
 var PROJECT = /^https:\/\/flow\.google\.com\/project\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 var expired2 = "\u8BF7\u6C42\u5DF2\u5931\u6548\uFF0C\u8BF7\u505C\u6B62\u64CD\u4F5C\u3002\u82E5\u5DF2\u786E\u8BA4\u751F\u6210\uFF0C\u8BF7\u5148\u6838\u5BF9\u5B98\u7F51\u7ED3\u679C\uFF0C\u4E0D\u8981\u91CD\u8BD5\u3002";
 var digest4 = (text) => (0, import_node_crypto16.createHash)("sha256").update(text, "utf8").digest("hex");
@@ -37712,13 +37817,13 @@ function createFlowBrowser({ now = Date.now, downloadDir } = {}) {
     }
     if (action !== "browserReceive" || job.phase !== "downloaded" || job.mode !== mode) throw new Error(expired2);
     remove(job);
-    const temp = import_node_fs22.default.mkdtempSync(import_node_path23.default.join(import_node_os14.default.tmpdir(), "cf-browser-"));
+    const temp = import_node_fs23.default.mkdtempSync(import_node_path24.default.join(import_node_os14.default.tmpdir(), "cf-browser-"));
     try {
-      const output = import_node_path23.default.join(temp, mode === "video" ? "clip.mp4" : "image");
+      const output = import_node_path24.default.join(temp, mode === "video" ? "clip.mp4" : "image");
       copyNamedFlowDownload(job, output, downloadDir);
       return await save(output, mode);
     } finally {
-      import_node_fs22.default.rmSync(temp, { recursive: true, force: true });
+      import_node_fs23.default.rmSync(temp, { recursive: true, force: true });
     }
   }
   function report(args) {
@@ -37827,15 +37932,15 @@ var MAX_SVG_DISK_BYTES = 128 * 1024 * 1024;
 var MAX_INLINE_UPLOAD_BYTES = 6 * 1024 * 1024;
 function computeUiBuildId() {
   try {
-    const baseDir = typeof __dirname !== "undefined" ? __dirname : import_node_path24.default.resolve(process.cwd(), "dist");
+    const baseDir = typeof __dirname !== "undefined" ? __dirname : import_node_path25.default.resolve(process.cwd(), "dist");
     const candidates = [
       process.env.CRAFT_FLOW_HTML,
-      import_node_path24.default.join(baseDir, "app.html"),
-      import_node_path24.default.join(baseDir, "..", "dist", "app.html")
+      import_node_path25.default.join(baseDir, "app.html"),
+      import_node_path25.default.join(baseDir, "..", "dist", "app.html")
     ].filter(Boolean);
     for (const c of candidates) {
-      if (import_node_fs23.default.existsSync(c)) {
-        return import_node_crypto17.default.createHash("sha256").update(import_node_fs23.default.readFileSync(c)).digest("hex").slice(0, 8);
+      if (import_node_fs24.default.existsSync(c)) {
+        return import_node_crypto17.default.createHash("sha256").update(import_node_fs24.default.readFileSync(c)).digest("hex").slice(0, 8);
       }
     }
   } catch {
@@ -37863,11 +37968,11 @@ function expandHome2(p) {
   if (!p || typeof p !== "string") return "";
   const trimmed = p.trim();
   if (trimmed === "~") return import_node_os15.default.homedir();
-  if (trimmed.startsWith("~/")) return import_node_path24.default.join(import_node_os15.default.homedir(), trimmed.slice(2));
+  if (trimmed.startsWith("~/")) return import_node_path25.default.join(import_node_os15.default.homedir(), trimmed.slice(2));
   return trimmed;
 }
 function parseArgs(argv) {
-  let dataDir = process.env.CRAFT_FLOW_DATA_DIR && process.env.CRAFT_FLOW_DATA_DIR.trim() || import_node_path24.default.join(import_node_os15.default.homedir(), ".gemini", "antigravity", "plugin_data", "craft-flow");
+  let dataDir = process.env.CRAFT_FLOW_DATA_DIR && process.env.CRAFT_FLOW_DATA_DIR.trim() || import_node_path25.default.join(import_node_os15.default.homedir(), ".gemini", "antigravity", "plugin_data", "craft-flow");
   for (let i = 2; i < argv.length; i++) {
     const arg = argv[i];
     if (arg.startsWith("--data-dir=")) {
@@ -37876,10 +37981,10 @@ function parseArgs(argv) {
       dataDir = argv[++i];
     }
   }
-  return { dataDir: import_node_path24.default.resolve(expandHome2(dataDir)) };
+  return { dataDir: import_node_path25.default.resolve(expandHome2(dataDir)) };
 }
 var { dataDir: DATA_DIR } = parseArgs(process.argv);
-var CONFIG_FILE = import_node_path24.default.join(DATA_DIR, "config.json");
+var CONFIG_FILE = import_node_path25.default.join(DATA_DIR, "config.json");
 var googleAccount = createGoogleAccount(DATA_DIR);
 var importFlowVideo = createFlowVideoImport();
 var importFlowMusic = createFlowMusicImport();
@@ -37899,7 +38004,8 @@ var studioMusic = createFlowMusic({
   }
 });
 var flowStudio = createFlowStudio(DATA_DIR);
-var windowsFlow = process.platform === "win32" ? createWindowsFlowDriver() : null;
+var windowsFolders = process.platform === "win32" ? windowsDownloads(DATA_DIR, atomicWriteJson) : null;
+var windowsFlow = windowsFolders ? createWindowsFlowDriver({ folders: windowsFolders }) : null;
 var desktopFlow = createMacFlow({
   ...windowsFlow,
   book: accountBook(DATA_DIR, atomicWriteJson),
@@ -37907,26 +38013,26 @@ var desktopFlow = createMacFlow({
   receipt: macReceipt(DATA_DIR, atomicWriteJson)
 });
 var flowBrowser = createFlowBrowser();
-var INDEX_FILE = import_node_path24.default.join(DATA_DIR, "index.json");
-var INGREDIENTS_FILE = import_node_path24.default.join(DATA_DIR, "ingredients.json");
-var PROJECTS_DIR = import_node_path24.default.join(DATA_DIR, "projects");
-var EXPORTS_DIR = import_node_path24.default.join(DATA_DIR, "exports");
+var INDEX_FILE = import_node_path25.default.join(DATA_DIR, "index.json");
+var INGREDIENTS_FILE = import_node_path25.default.join(DATA_DIR, "ingredients.json");
+var PROJECTS_DIR = import_node_path25.default.join(DATA_DIR, "projects");
+var EXPORTS_DIR = import_node_path25.default.join(DATA_DIR, "exports");
 function ensureDir(dirPath) {
-  import_node_fs23.default.mkdirSync(dirPath, { recursive: true });
+  import_node_fs24.default.mkdirSync(dirPath, { recursive: true });
 }
 function atomicWriteJson(filePath, data, mode, { preCommitCheck = null } = {}) {
-  ensureDir(import_node_path24.default.dirname(filePath));
+  ensureDir(import_node_path25.default.dirname(filePath));
   const tmp = `${filePath}.tmp.${process.pid}.${import_node_crypto17.default.randomBytes(4).toString("hex")}`;
   try {
-    import_node_fs23.default.writeFileSync(tmp, JSON.stringify(data, null, 2) + "\n", {
+    import_node_fs24.default.writeFileSync(tmp, JSON.stringify(data, null, 2) + "\n", {
       encoding: "utf8",
       ...mode ? { mode } : {}
     });
     if (typeof preCommitCheck === "function") preCommitCheck();
-    import_node_fs23.default.renameSync(tmp, filePath);
+    import_node_fs24.default.renameSync(tmp, filePath);
   } catch (err) {
     try {
-      if (import_node_fs23.default.existsSync(tmp)) import_node_fs23.default.unlinkSync(tmp);
+      if (import_node_fs24.default.existsSync(tmp)) import_node_fs24.default.unlinkSync(tmp);
     } catch {
     }
     throw err;
@@ -37948,7 +38054,7 @@ async function acquireLockAsync(baseDir, slug, { maxWaitMs = 2500, stepMs = 15 }
 }
 function loadIndex({ strict = false } = {}) {
   try {
-    const raw = import_node_fs23.default.readFileSync(INDEX_FILE, "utf8");
+    const raw = import_node_fs24.default.readFileSync(INDEX_FILE, "utf8");
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
       return {
@@ -37995,8 +38101,8 @@ function mutateIndex(mutatorFn) {
 }
 function loadIngredients() {
   try {
-    if (import_node_fs23.default.existsSync(INGREDIENTS_FILE)) {
-      const parsed = JSON.parse(import_node_fs23.default.readFileSync(INGREDIENTS_FILE, "utf8"));
+    if (import_node_fs24.default.existsSync(INGREDIENTS_FILE)) {
+      const parsed = JSON.parse(import_node_fs24.default.readFileSync(INGREDIENTS_FILE, "utf8"));
       if (Array.isArray(parsed)) return parsed;
     }
   } catch {
@@ -38005,7 +38111,7 @@ function loadIngredients() {
 }
 function assertStudioStorageReady(targetProjectId = null) {
   assertHardlinkCapableStorage(DATA_DIR);
-  if (import_node_fs23.default.existsSync(PROJECTS_DIR)) {
+  if (import_node_fs24.default.existsSync(PROJECTS_DIR)) {
     assertHardlinkCapableStorage(PROJECTS_DIR);
   }
   let candidateId = typeof targetProjectId === "string" && targetProjectId.trim() ? targetProjectId.trim() : null;
@@ -38015,7 +38121,7 @@ function assertStudioStorageReady(targetProjectId = null) {
   }
   if (candidateId && VALID_PROJECT_ID_RE.test(candidateId)) {
     const pDir = projectDir(candidateId);
-    if (import_node_fs23.default.existsSync(pDir)) {
+    if (import_node_fs24.default.existsSync(pDir)) {
       assertHardlinkCapableStorage(pDir);
     }
   }
@@ -38027,7 +38133,7 @@ function saveIngredients(list) {
 }
 function getActiveIngredients(useIngredients = true) {
   if (!useIngredients) return [];
-  return loadIngredients().filter((i) => i.active && i.path && import_node_fs23.default.existsSync(i.path)).slice(0, 14);
+  return loadIngredients().filter((i) => i.active && i.path && import_node_fs24.default.existsSync(i.path)).slice(0, 14);
 }
 var VALID_PROJECT_ID_RE = /^[a-zA-Z0-9_-]{3,80}$/;
 var ALLOWED_MEDIA_EXTS = /* @__PURE__ */ new Set([
@@ -38054,23 +38160,23 @@ function assertValidProjectId(projectId) {
 }
 function projectDir(projectId) {
   const safe = assertValidProjectId(projectId);
-  const full = import_node_path24.default.join(PROJECTS_DIR, safe);
-  if (import_node_path24.default.dirname(full) !== PROJECTS_DIR) {
+  const full = import_node_path25.default.join(PROJECTS_DIR, safe);
+  if (import_node_path25.default.dirname(full) !== PROJECTS_DIR) {
     throw new Error(`\u975E\u6CD5\u5DE5\u7A0B\u76EE\u5F55\u8DEF\u5F84\uFF1A${safe}`);
   }
   return full;
 }
 function projectFile(projectId) {
-  return import_node_path24.default.join(projectDir(projectId), "project.json");
+  return import_node_path25.default.join(projectDir(projectId), "project.json");
 }
 function collectReferencedAssetPaths() {
   const allowed = /* @__PURE__ */ new Set();
   const add = (p) => {
     if (!p || typeof p !== "string") return;
     try {
-      const abs = import_node_path24.default.resolve(expandHome2(p));
+      const abs = import_node_path25.default.resolve(expandHome2(p));
       allowed.add(abs);
-      if (import_node_fs23.default.existsSync(abs)) allowed.add(import_node_fs23.default.realpathSync(abs));
+      if (import_node_fs24.default.existsSync(abs)) allowed.add(import_node_fs24.default.realpathSync(abs));
     } catch {
     }
   };
@@ -38131,67 +38237,67 @@ function isAllowedAssetPath(absPath, { includeProjects = true } = {}) {
   if (!absPath) return false;
   let exists = false;
   try {
-    import_node_fs23.default.statSync(absPath);
+    import_node_fs24.default.statSync(absPath);
     exists = true;
   } catch (err) {
     if (err?.code === "ENOENT" || err?.code === "ENOTDIR") return false;
     throw new Error(`\u65E0\u6CD5\u8BFB\u53D6\u7D20\u6750\u8DEF\u5F84\u5143\u6570\u636E\uFF08${err?.message || err}\uFF09\uFF0C\u5DF2\u4E2D\u6B62\u64CD\u4F5C\u4EE5\u9632\u7D20\u6750\u4E22\u5931\u3002`);
   }
   if (!exists) return false;
-  const ext = import_node_path24.default.extname(absPath).toLowerCase();
+  const ext = import_node_path25.default.extname(absPath).toLowerCase();
   if (!ALLOWED_MEDIA_EXTS.has(ext)) return false;
   let realPath;
   try {
-    realPath = import_node_fs23.default.realpathSync(absPath);
+    realPath = import_node_fs24.default.realpathSync(absPath);
   } catch (err) {
     if (err?.code === "ENOENT" || err?.code === "ENOTDIR") return false;
     throw new Error(`\u65E0\u6CD5\u89E3\u6790\u7D20\u6750\u771F\u5B9E\u8DEF\u5F84\uFF08${err?.message || err}\uFF09\uFF0C\u5DF2\u4E2D\u6B62\u64CD\u4F5C\u4EE5\u9632\u7D20\u6750\u4E22\u5931\u3002`);
   }
-  const managedRoots = [PROJECTS_DIR, EXPORTS_DIR, import_node_path24.default.join(DATA_DIR, "uploads"), import_node_path24.default.join(DATA_DIR, "ingredients")];
+  const managedRoots = [PROJECTS_DIR, EXPORTS_DIR, import_node_path25.default.join(DATA_DIR, "uploads"), import_node_path25.default.join(DATA_DIR, "ingredients")];
   for (const root of managedRoots) {
     let realRoot;
     try {
-      realRoot = import_node_fs23.default.realpathSync(root);
+      realRoot = import_node_fs24.default.realpathSync(root);
     } catch (err) {
       if (err?.code === "ENOENT" || err?.code === "ENOTDIR") {
-        realRoot = import_node_path24.default.resolve(root);
+        realRoot = import_node_path25.default.resolve(root);
       } else {
         throw new Error(`\u65E0\u6CD5\u6821\u9A8C\u53D7\u7BA1\u7D20\u6750\u76EE\u5F55\u8DEF\u5F84\uFF08${err?.message || err}\uFF09\uFF0C\u5DF2\u4E2D\u6B62\u64CD\u4F5C\u4EE5\u9632\u7D20\u6750\u4E22\u5931\u3002`);
       }
     }
-    if (realPath.startsWith(realRoot + import_node_path24.default.sep)) return true;
+    if (realPath.startsWith(realRoot + import_node_path25.default.sep)) return true;
   }
   const idx = loadIndex({ strict: true });
   for (const dir of idx.recentDirs || []) {
     if (!dir) continue;
-    const absDir = import_node_path24.default.resolve(expandHome2(dir));
+    const absDir = import_node_path25.default.resolve(expandHome2(dir));
     let realRoot;
     try {
-      realRoot = import_node_fs23.default.realpathSync(absDir);
+      realRoot = import_node_fs24.default.realpathSync(absDir);
     } catch (err) {
       if (err?.code === "ENOENT" || err?.code === "ENOTDIR") continue;
       throw new Error(`\u65E0\u6CD5\u6821\u9A8C\u6700\u8FD1\u8BBF\u95EE\u76EE\u5F55\u8DEF\u5F84\uFF08${err?.message || err}\uFF09\uFF0C\u5DF2\u4E2D\u6B62\u64CD\u4F5C\u4EE5\u9632\u7D20\u6750\u4E22\u5931\u3002`);
     }
-    if (realPath.startsWith(realRoot + import_node_path24.default.sep)) return true;
+    if (realPath.startsWith(realRoot + import_node_path25.default.sep)) return true;
   }
   const defaultQuickDirs = [
     process.cwd(),
-    import_node_path24.default.join(import_node_os15.default.homedir(), "Desktop"),
-    import_node_path24.default.join(import_node_os15.default.homedir(), "Downloads"),
+    import_node_path25.default.join(import_node_os15.default.homedir(), "Desktop"),
+    import_node_path25.default.join(import_node_os15.default.homedir(), "Downloads"),
     EXPORTS_DIR
   ];
   for (const dir of defaultQuickDirs) {
-    if (!dir || dir === import_node_path24.default.parse(dir).root || dir === import_node_os15.default.homedir()) continue;
-    const absDir = import_node_path24.default.resolve(expandHome2(dir));
+    if (!dir || dir === import_node_path25.default.parse(dir).root || dir === import_node_os15.default.homedir()) continue;
+    const absDir = import_node_path25.default.resolve(expandHome2(dir));
     let realRoot;
     try {
-      realRoot = import_node_fs23.default.realpathSync(absDir);
+      realRoot = import_node_fs24.default.realpathSync(absDir);
     } catch (err) {
       if (err?.code === "ENOENT" || err?.code === "ENOTDIR") continue;
-      if ((err?.code === "EACCES" || err?.code === "EPERM") && !realPath.startsWith(absDir + import_node_path24.default.sep)) continue;
+      if ((err?.code === "EACCES" || err?.code === "EPERM") && !realPath.startsWith(absDir + import_node_path25.default.sep)) continue;
       throw new Error(`\u65E0\u6CD5\u6821\u9A8C\u5E38\u7528\u7D20\u6750\u76EE\u5F55\u8DEF\u5F84\uFF08${err?.message || err}\uFF09\uFF0C\u5DF2\u4E2D\u6B62\u64CD\u4F5C\u4EE5\u9632\u7D20\u6750\u4E22\u5931\u3002`);
     }
-    if (realPath.startsWith(realRoot + import_node_path24.default.sep)) return true;
+    if (realPath.startsWith(realRoot + import_node_path25.default.sep)) return true;
   }
   if (!includeProjects) return false;
   const referenced = collectReferencedAssetPaths();
@@ -38200,9 +38306,9 @@ function isAllowedAssetPath(absPath, { includeProjects = true } = {}) {
 function isInsideOtherProjectDir(absPath, targetProjDir) {
   if (!absPath || !targetProjDir) return false;
   const resolveStrictPath = (p) => {
-    const resolved = import_node_path24.default.resolve(p);
+    const resolved = import_node_path25.default.resolve(p);
     try {
-      return import_node_fs23.default.realpathSync(resolved);
+      return import_node_fs24.default.realpathSync(resolved);
     } catch (err) {
       if (err?.code === "ENOENT" || err?.code === "ENOTDIR") {
         return resolved;
@@ -38213,16 +38319,16 @@ function isInsideOtherProjectDir(absPath, targetProjDir) {
   const realProjects = resolveStrictPath(PROJECTS_DIR);
   const realTarget = resolveStrictPath(targetProjDir);
   const realAbs = resolveStrictPath(absPath);
-  return realAbs.startsWith(realProjects + import_node_path24.default.sep) && !realAbs.startsWith(realTarget + import_node_path24.default.sep);
+  return realAbs.startsWith(realProjects + import_node_path25.default.sep) && !realAbs.startsWith(realTarget + import_node_path25.default.sep);
 }
 function pathsEqual(a, b) {
   if (!a || !b) return false;
-  const pa = import_node_path24.default.resolve(a);
-  const pb = import_node_path24.default.resolve(b);
+  const pa = import_node_path25.default.resolve(a);
+  const pb = import_node_path25.default.resolve(b);
   if (pa === pb) return true;
   try {
-    if (import_node_fs23.default.existsSync(pa) && import_node_fs23.default.existsSync(pb)) {
-      return import_node_fs23.default.realpathSync(pa) === import_node_fs23.default.realpathSync(pb);
+    if (import_node_fs24.default.existsSync(pa) && import_node_fs24.default.existsSync(pb)) {
+      return import_node_fs24.default.realpathSync(pa) === import_node_fs24.default.realpathSync(pb);
     }
   } catch {
   }
@@ -38236,7 +38342,7 @@ function sanitizeClientPathField(incomingVal, existingVal, targetProjDir = null)
     }
     return existingVal;
   }
-  const abs = import_node_path24.default.resolve(expandHome2(incomingVal));
+  const abs = import_node_path25.default.resolve(expandHome2(incomingVal));
   if (isAllowedAssetPath(abs, { includeProjects: false })) {
     if (targetProjDir && isInsideOtherProjectDir(abs, targetProjDir)) {
       return localizeProjectAsset(targetProjDir, abs, "ref", { strict: true });
@@ -38314,11 +38420,11 @@ function sanitizeIncomingProjectFromClient(incoming, existing) {
 function pruneProjectPreBackups(projId, keepMax = 10) {
   try {
     const dir = projectDir(projId);
-    if (!import_node_fs23.default.existsSync(dir)) return;
-    const backups = import_node_fs23.default.readdirSync(dir).filter((n) => n.startsWith("project.pre-") && n.endsWith(".json")).map((n) => ({ name: n, full: import_node_path24.default.join(dir, n), mtimeMs: import_node_fs23.default.statSync(import_node_path24.default.join(dir, n)).mtimeMs })).sort((a, b) => b.mtimeMs - a.mtimeMs);
+    if (!import_node_fs24.default.existsSync(dir)) return;
+    const backups = import_node_fs24.default.readdirSync(dir).filter((n) => n.startsWith("project.pre-") && n.endsWith(".json")).map((n) => ({ name: n, full: import_node_path25.default.join(dir, n), mtimeMs: import_node_fs24.default.statSync(import_node_path25.default.join(dir, n)).mtimeMs })).sort((a, b) => b.mtimeMs - a.mtimeMs);
     for (const stale3 of backups.slice(keepMax)) {
       try {
-        import_node_fs23.default.rmSync(stale3.full, { force: true });
+        import_node_fs24.default.rmSync(stale3.full, { force: true });
       } catch {
       }
     }
@@ -38326,7 +38432,7 @@ function pruneProjectPreBackups(projId, keepMax = 10) {
   }
 }
 function loupeHint(imagePaths = []) {
-  const unique2 = [...new Set((imagePaths || []).filter((p) => p && import_node_fs23.default.existsSync(p)))];
+  const unique2 = [...new Set((imagePaths || []).filter((p) => p && import_node_fs24.default.existsSync(p)))];
   if (unique2.length < 2) return "";
   return `
 > \u{1F4A1} \u5DF2\u4EA7\u51FA ${unique2.length} \u5F20\u53EF\u5BF9\u6BD4\u56FE\u7247\uFF1B\u82E5\u5DF2\u5B89\u88C5\u5144\u5F1F\u63D2\u4EF6 **Craft Loupe**\uFF0C\u53EF\u76F4\u63A5\u8C03\u7528 \`open_review\` \u6253\u5F00\u8FD9\u4E9B\u8DEF\u5F84\u505A\u5E76\u6392\u76F2\u8BC4\u6216\u7EA2\u6846\u6279\u6CE8\u3002`;
@@ -38370,7 +38476,7 @@ function loadProject(projectId, { strict = false } = {}) {
   if (!projectId || !VALID_PROJECT_ID_RE.test(String(projectId).trim())) return null;
   const f = projectFile(projectId);
   try {
-    const raw = import_node_fs23.default.readFileSync(f, "utf8");
+    const raw = import_node_fs24.default.readFileSync(f, "utf8");
     return hydrateProjectDefaults(JSON.parse(raw));
   } catch (err) {
     if (err?.code === "ENOENT") return null;
@@ -38433,11 +38539,11 @@ function listAllProjectIds() {
     }
   }
   try {
-    if (import_node_fs23.default.existsSync(PROJECTS_DIR)) {
-      for (const ent of import_node_fs23.default.readdirSync(PROJECTS_DIR, { withFileTypes: true })) {
+    if (import_node_fs24.default.existsSync(PROJECTS_DIR)) {
+      for (const ent of import_node_fs24.default.readdirSync(PROJECTS_DIR, { withFileTypes: true })) {
         if (!ent.isDirectory() || ent.name.startsWith(".") || seen.has(ent.name)) continue;
         if (!/^[a-zA-Z0-9_-]{3,80}$/.test(ent.name)) continue;
-        if (import_node_fs23.default.existsSync(import_node_path24.default.join(PROJECTS_DIR, ent.name, "project.json"))) {
+        if (import_node_fs24.default.existsSync(import_node_path25.default.join(PROJECTS_DIR, ent.name, "project.json"))) {
           seen.add(ent.name);
           ordered.push(ent.name);
         }
@@ -38456,66 +38562,66 @@ function setActiveProjectId(projectId) {
   });
 }
 function atomicWriteFileBuf(destPath, buf, { preCommitCheck = null } = {}) {
-  ensureDir(import_node_path24.default.dirname(destPath));
-  const tmp = import_node_path24.default.join(import_node_path24.default.dirname(destPath), `.cf-tmp-${import_node_crypto17.default.randomBytes(5).toString("hex")}`);
+  ensureDir(import_node_path25.default.dirname(destPath));
+  const tmp = import_node_path25.default.join(import_node_path25.default.dirname(destPath), `.cf-tmp-${import_node_crypto17.default.randomBytes(5).toString("hex")}`);
   try {
-    import_node_fs23.default.writeFileSync(tmp, buf);
+    import_node_fs24.default.writeFileSync(tmp, buf);
     if (typeof preCommitCheck === "function") preCommitCheck();
-    import_node_fs23.default.renameSync(tmp, destPath);
+    import_node_fs24.default.renameSync(tmp, destPath);
   } catch (err) {
     try {
-      if (import_node_fs23.default.existsSync(tmp)) import_node_fs23.default.unlinkSync(tmp);
+      if (import_node_fs24.default.existsSync(tmp)) import_node_fs24.default.unlinkSync(tmp);
     } catch {
     }
     throw err;
   }
 }
 function beginZeroSpaceFileTx(destPath, nextBuf, { preCommitCheck = null } = {}) {
-  ensureDir(import_node_path24.default.dirname(destPath));
+  ensureDir(import_node_path25.default.dirname(destPath));
   const rand = import_node_crypto17.default.randomBytes(5).toString("hex");
-  const tmpPath = import_node_path24.default.join(import_node_path24.default.dirname(destPath), `.cf-tx-tmp-${process.pid}-${rand}`);
-  const bakPath = import_node_path24.default.join(import_node_path24.default.dirname(destPath), `.cf-tx-bak-${process.pid}-${rand}`);
-  const existedBefore = import_node_fs23.default.existsSync(destPath);
+  const tmpPath = import_node_path25.default.join(import_node_path25.default.dirname(destPath), `.cf-tx-tmp-${process.pid}-${rand}`);
+  const bakPath = import_node_path25.default.join(import_node_path25.default.dirname(destPath), `.cf-tx-bak-${process.pid}-${rand}`);
+  const existedBefore = import_node_fs24.default.existsSync(destPath);
   let hasBackup = false;
   let swapped = false;
   try {
-    import_node_fs23.default.writeFileSync(tmpPath, nextBuf);
+    import_node_fs24.default.writeFileSync(tmpPath, nextBuf);
     if (typeof preCommitCheck === "function") preCommitCheck();
     if (existedBefore) {
-      if (typeof import_node_fs23.default.linkSync !== "function") {
+      if (typeof import_node_fs24.default.linkSync !== "function") {
         const err = new Error(
-          `\u5F53\u524D\u5DE5\u7A0B\u76EE\u5F55\uFF08${import_node_path24.default.dirname(destPath)}\uFF09\u4E0D\u652F\u6301 POSIX \u786C\u94FE\u63A5\uFF0C\u5DF2 fail-closed \u62D2\u7EDD\u66FF\u6362\u5199\u5165\u4EE5\u9632\u5D29\u6E83\u65F6\u4E22\u5931\u539F\u5DE5\u7A0B\u3002`
+          `\u5F53\u524D\u5DE5\u7A0B\u76EE\u5F55\uFF08${import_node_path25.default.dirname(destPath)}\uFF09\u4E0D\u652F\u6301 POSIX \u786C\u94FE\u63A5\uFF0C\u5DF2 fail-closed \u62D2\u7EDD\u66FF\u6362\u5199\u5165\u4EE5\u9632\u5D29\u6E83\u65F6\u4E22\u5931\u539F\u5DE5\u7A0B\u3002`
         );
         err.code = "UNSUPPORTED_STORAGE";
         throw err;
       }
       try {
-        import_node_fs23.default.linkSync(destPath, bakPath);
+        import_node_fs24.default.linkSync(destPath, bakPath);
         hasBackup = true;
       } catch (linkErr) {
         if (["ENOSYS", "ENOTSUP", "EOPNOTSUPP", "EXDEV", "EPERM"].includes(linkErr?.code)) {
           const err = new Error(
-            `\u5F53\u524D\u5DE5\u7A0B\u76EE\u5F55\uFF08${import_node_path24.default.dirname(destPath)}\uFF09\u6240\u5728\u6587\u4EF6\u7CFB\u7EDF\u4E0D\u652F\u6301 POSIX \u786C\u94FE\u63A5\uFF08${linkErr.code}\uFF09\uFF0C\u5DF2 fail-closed \u62D2\u7EDD\u66FF\u6362\u5199\u5165\u4EE5\u9632\u5D29\u6E83\u65F6\u4E22\u5931\u539F\u5DE5\u7A0B\u3002\u8BF7\u5C06 --data-dir / CRAFT_FLOW_DATA_DIR \u7F6E\u4E8E\u672C\u5730 APFS / ext4 / NTFS \u78C1\u76D8\u3002`
+            `\u5F53\u524D\u5DE5\u7A0B\u76EE\u5F55\uFF08${import_node_path25.default.dirname(destPath)}\uFF09\u6240\u5728\u6587\u4EF6\u7CFB\u7EDF\u4E0D\u652F\u6301 POSIX \u786C\u94FE\u63A5\uFF08${linkErr.code}\uFF09\uFF0C\u5DF2 fail-closed \u62D2\u7EDD\u66FF\u6362\u5199\u5165\u4EE5\u9632\u5D29\u6E83\u65F6\u4E22\u5931\u539F\u5DE5\u7A0B\u3002\u8BF7\u5C06 --data-dir / CRAFT_FLOW_DATA_DIR \u7F6E\u4E8E\u672C\u5730 APFS / ext4 / NTFS \u78C1\u76D8\u3002`
           );
           err.code = "UNSUPPORTED_STORAGE";
           throw err;
         }
         throw linkErr;
       }
-      import_node_fs23.default.renameSync(tmpPath, destPath);
+      import_node_fs24.default.renameSync(tmpPath, destPath);
       swapped = true;
     } else {
-      import_node_fs23.default.renameSync(tmpPath, destPath);
+      import_node_fs24.default.renameSync(tmpPath, destPath);
       swapped = true;
     }
   } catch (err) {
     try {
-      if (import_node_fs23.default.existsSync(tmpPath)) import_node_fs23.default.unlinkSync(tmpPath);
+      if (import_node_fs24.default.existsSync(tmpPath)) import_node_fs24.default.unlinkSync(tmpPath);
     } catch {
     }
     if (hasBackup && !swapped) {
       try {
-        if (import_node_fs23.default.existsSync(bakPath)) import_node_fs23.default.unlinkSync(bakPath);
+        if (import_node_fs24.default.existsSync(bakPath)) import_node_fs24.default.unlinkSync(bakPath);
       } catch {
       }
     }
@@ -38525,7 +38631,7 @@ function beginZeroSpaceFileTx(destPath, nextBuf, { preCommitCheck = null } = {})
     commit() {
       if (hasBackup) {
         try {
-          if (import_node_fs23.default.existsSync(bakPath)) import_node_fs23.default.unlinkSync(bakPath);
+          if (import_node_fs24.default.existsSync(bakPath)) import_node_fs24.default.unlinkSync(bakPath);
         } catch {
         }
         hasBackup = false;
@@ -38534,11 +38640,11 @@ function beginZeroSpaceFileTx(destPath, nextBuf, { preCommitCheck = null } = {})
     rollback() {
       if (!swapped) return;
       if (existedBefore && hasBackup) {
-        import_node_fs23.default.renameSync(bakPath, destPath);
+        import_node_fs24.default.renameSync(bakPath, destPath);
         hasBackup = false;
         swapped = false;
       } else if (!existedBefore) {
-        if (import_node_fs23.default.existsSync(destPath)) import_node_fs23.default.unlinkSync(destPath);
+        if (import_node_fs24.default.existsSync(destPath)) import_node_fs24.default.unlinkSync(destPath);
         swapped = false;
       }
     }
@@ -38549,17 +38655,17 @@ var MAX_SINGLE_SVG_ASSET_BYTES = MAX_INLINE_UPLOAD_BYTES;
 var MAX_STDIO_RAW_ASSET_BYTES = 68e5;
 function prepareProjectSvgForDisk(svgXml, pDir) {
   ensureDir(pDir);
-  const realProjDir = import_node_fs23.default.realpathSync(pDir);
+  const realProjDir = import_node_fs24.default.realpathSync(pDir);
   const hydrated = hydrateExternalizedSvgAssets(sanitizeSvg(svgXml), (rawAssetPath, expectedSha) => {
-    const absAsset = import_node_path24.default.resolve(pDir, expandHome2(rawAssetPath));
-    if (!import_node_fs23.default.existsSync(absAsset)) return null;
-    const lst = import_node_fs23.default.lstatSync(absAsset);
+    const absAsset = import_node_path25.default.resolve(pDir, expandHome2(rawAssetPath));
+    if (!import_node_fs24.default.existsSync(absAsset)) return null;
+    const lst = import_node_fs24.default.lstatSync(absAsset);
     if (lst.isSymbolicLink() || !lst.isFile()) return null;
-    const realAsset = import_node_fs23.default.realpathSync(absAsset);
-    if (!realAsset.startsWith(realProjDir + import_node_path24.default.sep)) {
-      throw new Error(`\u5B89\u5168\u62E6\u622A\uFF1ASVG \u5916\u7F6E\u56FE\u7247\u5FC5\u987B\u4F4D\u4E8E\u5F53\u524D\u5DE5\u7A0B\u76EE\u5F55\u5185\uFF08${import_node_path24.default.basename(absAsset)}\uFF09\u3002`);
+    const realAsset = import_node_fs24.default.realpathSync(absAsset);
+    if (!realAsset.startsWith(realProjDir + import_node_path25.default.sep)) {
+      throw new Error(`\u5B89\u5168\u62E6\u622A\uFF1ASVG \u5916\u7F6E\u56FE\u7247\u5FC5\u987B\u4F4D\u4E8E\u5F53\u524D\u5DE5\u7A0B\u76EE\u5F55\u5185\uFF08${import_node_path25.default.basename(absAsset)}\uFF09\u3002`);
     }
-    const assetBuf = import_node_fs23.default.readFileSync(realAsset);
+    const assetBuf = import_node_fs24.default.readFileSync(realAsset);
     if (assetBuf.length > MAX_SINGLE_SVG_ASSET_BYTES) {
       throw new Error(
         `SVG \u5355\u5F20\u5916\u7F6E\u56FE\u7247\uFF08${(assetBuf.length / 1024 / 1024).toFixed(1)} MB\uFF09\u8D85\u8FC7 6 MB \u5355\u5E27\u4F20\u8F93\u5B89\u5168\u4E0A\u9650\uFF0C\u65E0\u6CD5\u5728 MCP Stdio 10 MiB \u901A\u9053\u4E2D\u5B89\u5168\u91CD\u8F7D\uFF0C\u8BF7\u5148\u538B\u7F29\u56FE\u7247\u3002`
@@ -38567,7 +38673,7 @@ function prepareProjectSvgForDisk(svgXml, pDir) {
     }
     const actualSha = import_node_crypto17.default.createHash("sha256").update(assetBuf).digest("hex");
     const cleanExpected = String(expectedSha || "").trim().toLowerCase();
-    const base = import_node_path24.default.basename(realAsset);
+    const base = import_node_path25.default.basename(realAsset);
     const fnHashMatch = base.match(/^svg_img_([0-9a-f]{16,64})\.[a-z0-9]+$/i) || base.match(/_([0-9a-f]{16})_[a-z0-9]+\.[a-z0-9]+$/i);
     if (cleanExpected) {
       if (actualSha !== cleanExpected) {
@@ -38588,11 +38694,11 @@ function prepareProjectSvgForDisk(svgXml, pDir) {
     }
     const verified = detectVerifiedImageSignature(assetBuf, getMimeByPath(realAsset));
     if (!verified || verified.mimeType === "image/svg+xml") {
-      throw new Error(`SVG \u5916\u7F6E\u56FE\u7247\u683C\u5F0F\u6821\u9A8C\u5931\u8D25\uFF1A${import_node_path24.default.basename(absAsset)}`);
+      throw new Error(`SVG \u5916\u7F6E\u56FE\u7247\u683C\u5F0F\u6821\u9A8C\u5931\u8D25\uFF1A${import_node_path25.default.basename(absAsset)}`);
     }
     return `data:${verified.mimeType};base64,${assetBuf.toString("base64")}`;
   });
-  const assetsDir = import_node_path24.default.join(pDir, "svg_assets");
+  const assetsDir = import_node_path25.default.join(pDir, "svg_assets");
   const persistRaster = ({ mimeType, base64: base642, existingPath, existingSha }) => {
     const rasterBuf = Buffer.from(base642, "base64");
     if (rasterBuf.length > MAX_SINGLE_SVG_ASSET_BYTES) {
@@ -38611,11 +38717,11 @@ function prepareProjectSvgForDisk(svgXml, pDir) {
     }
     if (existingPath) {
       try {
-        const absEx = import_node_path24.default.resolve(pDir, expandHome2(existingPath));
-        if (import_node_fs23.default.existsSync(absEx) && !import_node_fs23.default.lstatSync(absEx).isSymbolicLink()) {
-          const realEx = import_node_fs23.default.realpathSync(absEx);
-          if (realEx.startsWith(realProjDir + import_node_path24.default.sep)) {
-            const exSha = import_node_crypto17.default.createHash("sha256").update(import_node_fs23.default.readFileSync(realEx)).digest("hex");
+        const absEx = import_node_path25.default.resolve(pDir, expandHome2(existingPath));
+        if (import_node_fs24.default.existsSync(absEx) && !import_node_fs24.default.lstatSync(absEx).isSymbolicLink()) {
+          const realEx = import_node_fs24.default.realpathSync(absEx);
+          if (realEx.startsWith(realProjDir + import_node_path25.default.sep)) {
+            const exSha = import_node_crypto17.default.createHash("sha256").update(import_node_fs24.default.readFileSync(realEx)).digest("hex");
             if (exSha === fullSha) return { path: realEx, sha256: fullSha };
           }
         }
@@ -38623,17 +38729,17 @@ function prepareProjectSvgForDisk(svgXml, pDir) {
       }
     }
     ensureDir(assetsDir);
-    let dest = import_node_path24.default.join(assetsDir, `svg_img_${fullSha.slice(0, 16)}${verified.ext}`);
-    if (import_node_fs23.default.existsSync(dest)) {
-      const existingSha2 = import_node_crypto17.default.createHash("sha256").update(import_node_fs23.default.readFileSync(dest)).digest("hex");
+    let dest = import_node_path25.default.join(assetsDir, `svg_img_${fullSha.slice(0, 16)}${verified.ext}`);
+    if (import_node_fs24.default.existsSync(dest)) {
+      const existingSha2 = import_node_crypto17.default.createHash("sha256").update(import_node_fs24.default.readFileSync(dest)).digest("hex");
       if (existingSha2 !== fullSha) {
-        dest = import_node_path24.default.join(assetsDir, `svg_img_${fullSha}${verified.ext}`);
+        dest = import_node_path25.default.join(assetsDir, `svg_img_${fullSha}${verified.ext}`);
       }
     }
-    if (!import_node_fs23.default.existsSync(dest)) {
+    if (!import_node_fs24.default.existsSync(dest)) {
       atomicWriteFileBuf(dest, rasterBuf);
     }
-    return { path: import_node_fs23.default.realpathSync(dest), sha256: fullSha };
+    return { path: import_node_fs24.default.realpathSync(dest), sha256: fullSha };
   };
   let tagged = hydrated;
   const thresholds = [131072, 16384, 2048, 0];
@@ -38751,8 +38857,8 @@ function commitProject(projectId, mutateFn, { setActive = false, expectedRev = n
 }
 function storeAudioTrack(project, result, { kind, title, prompt, voiceName, editTrackId, workflow = false, imported = false, musicJobId }) {
   const stamp = Date.now().toString(36) + "_" + import_node_crypto17.default.randomUUID().slice(0, 8);
-  const file = import_node_path24.default.join(projectDir(project.id), `${workflow ? "wf_" : ""}${kind}_${stamp}${result.ext}`);
-  import_node_fs23.default.writeFileSync(file, result.buffer, { flag: "wx", mode: 384 });
+  const file = import_node_path25.default.join(projectDir(project.id), `${workflow ? "wf_" : ""}${kind}_${stamp}${result.ext}`);
+  import_node_fs24.default.writeFileSync(file, result.buffer, { flag: "wx", mode: 384 });
   const entry = {
     id: "aud_" + stamp,
     kind,
@@ -38793,7 +38899,7 @@ function listProjectSummaries() {
       title: p.title,
       mode: p.mode,
       layerCount: Array.isArray(p.layers) ? p.layers.length : 0,
-      hasSvg: Boolean(p.svgPath && import_node_fs23.default.existsSync(p.svgPath)),
+      hasSvg: Boolean(p.svgPath && import_node_fs24.default.existsSync(p.svgPath)),
       clipCount: (p.videoClips?.length || 0) + (p.parallaxVideos?.length || 0),
       audioCount: p.audioTracks?.length || 0,
       canvasWidth: p.canvasWidth || 1024,
@@ -38805,16 +38911,16 @@ function listProjectSummaries() {
   return out;
 }
 function getAppHtmlPath() {
-  if (process.env.CRAFT_FLOW_HTML && import_node_fs23.default.existsSync(process.env.CRAFT_FLOW_HTML)) {
+  if (process.env.CRAFT_FLOW_HTML && import_node_fs24.default.existsSync(process.env.CRAFT_FLOW_HTML)) {
     return process.env.CRAFT_FLOW_HTML;
   }
-  const baseDir = typeof __dirname !== "undefined" ? __dirname : import_node_path24.default.resolve(process.cwd(), "dist");
+  const baseDir = typeof __dirname !== "undefined" ? __dirname : import_node_path25.default.resolve(process.cwd(), "dist");
   const candidates = [
-    import_node_path24.default.join(baseDir, "app.html"),
-    import_node_path24.default.join(baseDir, "..", "dist", "app.html")
+    import_node_path25.default.join(baseDir, "app.html"),
+    import_node_path25.default.join(baseDir, "..", "dist", "app.html")
   ];
   for (const c of candidates) {
-    if (import_node_fs23.default.existsSync(c)) return c;
+    if (import_node_fs24.default.existsSync(c)) return c;
   }
   return candidates[0];
 }
@@ -38857,31 +38963,31 @@ function detectVerifiedImageSignature(buf, declaredMime = "") {
 }
 function localizeProjectAsset(pDir, srcPath, prefix = "source", { strict = false } = {}) {
   if (!srcPath) return null;
-  const abs = import_node_path24.default.resolve(expandHome2(srcPath));
+  const abs = import_node_path25.default.resolve(expandHome2(srcPath));
   const mustBeStrict = strict || isInsideOtherProjectDir(abs, pDir);
-  if (!import_node_fs23.default.existsSync(abs) || !import_node_fs23.default.statSync(abs).isFile()) {
+  if (!import_node_fs24.default.existsSync(abs) || !import_node_fs24.default.statSync(abs).isFile()) {
     if (mustBeStrict) {
       throw new Error(`\u8DE8\u5DE5\u7A0B\u7D20\u6750\u6E90\u6587\u4EF6\u4E0D\u5B58\u5728\u6216\u65E0\u6CD5\u8BFB\u53D6\uFF1A${srcPath}\uFF0C\u5DF2\u62D2\u7EDD\u4FDD\u5B58\u60AC\u7A7A\u5F15\u7528\u3002`);
     }
     return null;
   }
   try {
-    const realProjDir = import_node_fs23.default.existsSync(pDir) ? import_node_fs23.default.realpathSync(pDir) : import_node_path24.default.resolve(pDir);
-    const realSrc = import_node_fs23.default.realpathSync(abs);
-    if (realSrc.startsWith(realProjDir + import_node_path24.default.sep)) return abs;
+    const realProjDir = import_node_fs24.default.existsSync(pDir) ? import_node_fs24.default.realpathSync(pDir) : import_node_path25.default.resolve(pDir);
+    const realSrc = import_node_fs24.default.realpathSync(abs);
+    if (realSrc.startsWith(realProjDir + import_node_path25.default.sep)) return abs;
     ensureDir(pDir);
-    const buf = import_node_fs23.default.readFileSync(abs);
+    const buf = import_node_fs24.default.readFileSync(abs);
     const hash8 = import_node_crypto17.default.createHash("sha256").update(buf).digest("hex").slice(0, 10);
-    const ext = import_node_path24.default.extname(abs).toLowerCase() || ".png";
-    const dest = import_node_path24.default.join(pDir, `${sanitizeSlug(prefix, "source")}_${hash8}${ext}`);
-    if (!import_node_fs23.default.existsSync(dest)) {
+    const ext = import_node_path25.default.extname(abs).toLowerCase() || ".png";
+    const dest = import_node_path25.default.join(pDir, `${sanitizeSlug(prefix, "source")}_${hash8}${ext}`);
+    if (!import_node_fs24.default.existsSync(dest)) {
       const tmpDest = `${dest}.tmp-${import_node_crypto17.default.randomBytes(3).toString("hex")}`;
       try {
-        import_node_fs23.default.writeFileSync(tmpDest, buf);
-        import_node_fs23.default.renameSync(tmpDest, dest);
+        import_node_fs24.default.writeFileSync(tmpDest, buf);
+        import_node_fs24.default.renameSync(tmpDest, dest);
       } catch (wErr) {
         try {
-          if (import_node_fs23.default.existsSync(tmpDest)) import_node_fs23.default.unlinkSync(tmpDest);
+          if (import_node_fs24.default.existsSync(tmpDest)) import_node_fs24.default.unlinkSync(tmpDest);
         } catch {
         }
         throw wErr;
@@ -38905,47 +39011,47 @@ function discoverQuickDirs(idx) {
   const out = [];
   const seen = /* @__PURE__ */ new Set();
   const add = (label, dirPath) => {
-    const abs = import_node_path24.default.resolve(expandHome2(dirPath));
+    const abs = import_node_path25.default.resolve(expandHome2(dirPath));
     if (seen.has(abs)) return;
-    if (import_node_fs23.default.existsSync(abs) && import_node_fs23.default.statSync(abs).isDirectory()) {
+    if (import_node_fs24.default.existsSync(abs) && import_node_fs24.default.statSync(abs).isDirectory()) {
       seen.add(abs);
       out.push({ label, path: abs });
     }
   };
-  for (const r of idx.recentDirs || []) add(import_node_path24.default.basename(r), r);
+  for (const r of idx.recentDirs || []) add(import_node_path25.default.basename(r), r);
   const cwd = process.cwd();
-  if (cwd && cwd !== import_node_path24.default.parse(cwd).root && cwd !== import_node_os15.default.homedir()) add(`\u5DE5\u4F5C\u533A \xB7 ${import_node_path24.default.basename(cwd)}`, cwd);
-  add("Desktop", import_node_path24.default.join(import_node_os15.default.homedir(), "Desktop"));
-  add("Downloads", import_node_path24.default.join(import_node_os15.default.homedir(), "Downloads"));
+  if (cwd && cwd !== import_node_path25.default.parse(cwd).root && cwd !== import_node_os15.default.homedir()) add(`\u5DE5\u4F5C\u533A \xB7 ${import_node_path25.default.basename(cwd)}`, cwd);
+  add("Desktop", import_node_path25.default.join(import_node_os15.default.homedir(), "Desktop"));
+  add("Downloads", import_node_path25.default.join(import_node_os15.default.homedir(), "Downloads"));
   add("Craft Flow \u5BFC\u51FA", EXPORTS_DIR);
   return out.slice(0, 8);
 }
 function scanImagesInDirectory(dirPath, { recursive: recursive2 = true, maxFiles = 36 } = {}) {
-  const absDir = import_node_path24.default.resolve(expandHome2(dirPath));
-  if (!import_node_fs23.default.existsSync(absDir) || !import_node_fs23.default.statSync(absDir).isDirectory()) return [];
+  const absDir = import_node_path25.default.resolve(expandHome2(dirPath));
+  if (!import_node_fs24.default.existsSync(absDir) || !import_node_fs24.default.statSync(absDir).isDirectory()) return [];
   const found = [];
   function walk(curr, depth) {
     if (found.length >= maxFiles * 2 || depth > 3) return;
     let entries;
     try {
-      entries = import_node_fs23.default.readdirSync(curr, { withFileTypes: true });
+      entries = import_node_fs24.default.readdirSync(curr, { withFileTypes: true });
     } catch {
       return;
     }
     for (const ent of entries) {
       if (ent.name.startsWith(".") || IGNORED_DIRS.has(ent.name)) continue;
-      const full = import_node_path24.default.join(curr, ent.name);
+      const full = import_node_path25.default.join(curr, ent.name);
       if (ent.isDirectory()) {
         if (recursive2) walk(full, depth + 1);
       } else if (ent.isFile() && isSupportedImage(full)) {
         try {
-          const st = import_node_fs23.default.statSync(full);
+          const st = import_node_fs24.default.statSync(full);
           if (st.size > 0 && st.size <= MAX_ASSET_BYTES) {
             found.push({
               path: full,
               name: ent.name,
               dir: curr,
-              ext: import_node_path24.default.extname(full).toLowerCase(),
+              ext: import_node_path25.default.extname(full).toLowerCase(),
               mime: getMimeByPath(full),
               sizeBytes: st.size,
               mtimeMs: st.mtimeMs,
@@ -39101,8 +39207,8 @@ function formatAvailableLayersHint(project) {
 async function renderProjectHeadlessPreview(project, tag2 = "preview") {
   const pDir = projectDir(project.id);
   ensureDir(pDir);
-  const outPng = import_node_path24.default.join(pDir, `${tag2}_${Date.now().toString(36)}.png`);
-  if (project.mode === "svg" && project.svgPath && import_node_fs23.default.existsSync(project.svgPath)) {
+  const outPng = import_node_path25.default.join(pDir, `${tag2}_${Date.now().toString(36)}.png`);
+  if (project.mode === "svg" && project.svgPath && import_node_fs24.default.existsSync(project.svgPath)) {
     await rasterizeSvgToPng(project.svgPath, outPng, project.canvasWidth, project.canvasHeight);
     project.latestPreviewPath = outPng;
     project.svgPreviewPath = outPng;
@@ -39131,9 +39237,9 @@ async function performExtract({
   let mimeType = "image/png";
   let resolvedSource = null;
   if (imagePath) {
-    const abs = import_node_path24.default.resolve(expandHome2(imagePath));
-    if (!import_node_fs23.default.existsSync(abs) || !import_node_fs23.default.statSync(abs).isFile()) throw new Error(`\u627E\u4E0D\u5230\u6E90\u56FE\u7247\uFF1A${imagePath}`);
-    imageBuffer = import_node_fs23.default.readFileSync(abs);
+    const abs = import_node_path25.default.resolve(expandHome2(imagePath));
+    if (!import_node_fs24.default.existsSync(abs) || !import_node_fs24.default.statSync(abs).isFile()) throw new Error(`\u627E\u4E0D\u5230\u6E90\u56FE\u7247\uFF1A${imagePath}`);
+    imageBuffer = import_node_fs24.default.readFileSync(abs);
     mimeType = getMimeByPath(abs);
     resolvedSource = abs;
   } else if (dataUrl) {
@@ -39149,7 +39255,7 @@ async function performExtract({
     project = loadProject(projectId.trim());
     if (!project) throw new Error(`\u627E\u4E0D\u5230\u6307\u5B9A\u5DE5\u7A0B\uFF1A${projectId}`);
   }
-  const fallbackTitle = title || (resolvedSource ? `Extract \xB7 ${import_node_path24.default.basename(resolvedSource, import_node_path24.default.extname(resolvedSource))}` : prompt ? `Extract \xB7 ${prompt.trim().slice(0, 22)}` : "Image Extract \u5DE5\u7A0B");
+  const fallbackTitle = title || (resolvedSource ? `Extract \xB7 ${import_node_path25.default.basename(resolvedSource, import_node_path25.default.extname(resolvedSource))}` : prompt ? `Extract \xB7 ${prompt.trim().slice(0, 22)}` : "Image Extract \u5DE5\u7A0B");
   if (!project) {
     isNewProject = true;
     project = createEmptyProject({ title: fallbackTitle, mode: "extract", sourceImagePath: resolvedSource });
@@ -39159,8 +39265,8 @@ async function performExtract({
   ensureDir(pDir);
   if (imageBuffer && !resolvedSource) {
     const ext = mimeType.includes("jpeg") ? ".jpg" : mimeType.includes("webp") ? ".webp" : ".png";
-    const srcCopy = import_node_path24.default.join(pDir, `source${ext}`);
-    import_node_fs23.default.writeFileSync(srcCopy, imageBuffer);
+    const srcCopy = import_node_path25.default.join(pDir, `source${ext}`);
+    import_node_fs24.default.writeFileSync(srcCopy, imageBuffer);
     resolvedSource = srcCopy;
   } else if (resolvedSource) {
     resolvedSource = localizeProjectAsset(pDir, resolvedSource, "source") || resolvedSource;
@@ -39181,8 +39287,8 @@ async function performExtract({
   for (let i = 0; i < result.layers.length; i++) {
     const layer = result.layers[i];
     const slug = sanitizeSlug(layer.name, `layer_${i}`);
-    const fpath = import_node_path24.default.join(pDir, `layer_${String(i).padStart(2, "0")}_${slug}_${stamp}.png`);
-    import_node_fs23.default.writeFileSync(fpath, layer.buffer);
+    const fpath = import_node_path25.default.join(pDir, `layer_${String(i).padStart(2, "0")}_${slug}_${stamp}.png`);
+    import_node_fs24.default.writeFileSync(fpath, layer.buffer);
     savedLayers.push(
       defaultLayerProps(
         {
@@ -39258,9 +39364,9 @@ async function performSvgLayering({
   let mimeType = "image/png";
   let resolvedSource = null;
   if (imagePath) {
-    const abs = import_node_path24.default.resolve(expandHome2(imagePath));
-    if (!import_node_fs23.default.existsSync(abs) || !import_node_fs23.default.statSync(abs).isFile()) throw new Error(`\u627E\u4E0D\u5230\u6E90\u56FE\u7247\uFF1A${imagePath}`);
-    imageBuffer = import_node_fs23.default.readFileSync(abs);
+    const abs = import_node_path25.default.resolve(expandHome2(imagePath));
+    if (!import_node_fs24.default.existsSync(abs) || !import_node_fs24.default.statSync(abs).isFile()) throw new Error(`\u627E\u4E0D\u5230\u6E90\u56FE\u7247\uFF1A${imagePath}`);
+    imageBuffer = import_node_fs24.default.readFileSync(abs);
     mimeType = getMimeByPath(abs);
     resolvedSource = abs;
   } else if (dataUrl) {
@@ -39276,7 +39382,7 @@ async function performSvgLayering({
     project = loadProject(projectId.trim());
     if (!project) throw new Error(`\u627E\u4E0D\u5230\u6307\u5B9A\u5DE5\u7A0B\uFF1A${projectId}`);
   }
-  const fallbackTitle = title || (resolvedSource ? `SVG \xB7 ${import_node_path24.default.basename(resolvedSource, import_node_path24.default.extname(resolvedSource))}` : prompt ? `SVG \xB7 ${prompt.trim().slice(0, 24)}` : "SVG Editor \u5DE5\u7A0B");
+  const fallbackTitle = title || (resolvedSource ? `SVG \xB7 ${import_node_path25.default.basename(resolvedSource, import_node_path25.default.extname(resolvedSource))}` : prompt ? `SVG \xB7 ${prompt.trim().slice(0, 24)}` : "SVG Editor \u5DE5\u7A0B");
   if (!project) {
     isNewProject = true;
     project = createEmptyProject({ title: fallbackTitle, mode: "svg", sourceImagePath: resolvedSource });
@@ -39286,8 +39392,8 @@ async function performSvgLayering({
   ensureDir(pDir);
   if (imageBuffer && !resolvedSource) {
     const ext = mimeType.includes("jpeg") ? ".jpg" : mimeType.includes("webp") ? ".webp" : ".png";
-    const srcCopy = import_node_path24.default.join(pDir, `source_svg_input${ext}`);
-    import_node_fs23.default.writeFileSync(srcCopy, imageBuffer);
+    const srcCopy = import_node_path25.default.join(pDir, `source_svg_input${ext}`);
+    import_node_fs24.default.writeFileSync(srcCopy, imageBuffer);
     resolvedSource = srcCopy;
   } else if (resolvedSource) {
     resolvedSource = localizeProjectAsset(pDir, resolvedSource, "source_svg") || resolvedSource;
@@ -39304,12 +39410,12 @@ async function performSvgLayering({
   if (signal?.aborted) throw new Error("SVG \u5206\u5C42\u751F\u6210\u5DF2\u53D6\u6D88\u3002");
   const normalizedSvg = prepareProjectSvgForDisk(unwrapDefsUsesServer(result.svgText), pDir);
   const stamp = Date.now().toString(36);
-  const svgFilePath = import_node_path24.default.join(pDir, `layered_${stamp}.svg`);
+  const svgFilePath = import_node_path25.default.join(pDir, `layered_${stamp}.svg`);
   atomicWriteFileBuf(svgFilePath, Buffer.from(normalizedSvg, "utf8"));
   let previewPath = null;
   if (result.previewBuffer) {
-    previewPath = import_node_path24.default.join(pDir, `preview_${stamp}.png`);
-    import_node_fs23.default.writeFileSync(previewPath, result.previewBuffer);
+    previewPath = import_node_path25.default.join(pDir, `preview_${stamp}.png`);
+    import_node_fs24.default.writeFileSync(previewPath, result.previewBuffer);
   }
   const manifest = inspectSvgDocument(normalizedSvg);
   let committed;
@@ -39392,9 +39498,9 @@ async function performLayerEdit({
           throw new Error(`\u56FE\u5C42\u300C${live.name}\u300D\u6682\u65E0\u53EF\u64A4\u9500\u7684\u5386\u53F2\u7248\u672C`);
         }
         const prevPath = live.history.pop();
-        if (prevPath && import_node_fs23.default.existsSync(prevPath)) {
+        if (prevPath && import_node_fs24.default.existsSync(prevPath)) {
           live.path = prevPath;
-          const info = inspectPngBuffer(import_node_fs23.default.readFileSync(prevPath));
+          const info = inspectPngBuffer(import_node_fs24.default.readFileSync(prevPath));
           if (info) {
             live.width = info.width;
             live.height = info.height;
@@ -39422,9 +39528,9 @@ async function performLayerEdit({
       throw new Error("\u8BF7\u63D0\u4F9B\u88C1\u526A\u533A\u57DF cropBox: { x, y, w, h }\uFF08\u50CF\u7D20\u5750\u6807\uFF09\u3002");
     }
     const nextVersion2 = initialLayerVersion + 1;
-    const outPath2 = import_node_path24.default.join(pDir, `${sanitizeSlug(layer.name)}_crop_v${nextVersion2}_${Date.now().toString(36)}.png`);
+    const outPath2 = import_node_path25.default.join(pDir, `${sanitizeSlug(layer.name)}_crop_v${nextVersion2}_${Date.now().toString(36)}.png`);
     await cropImageFile(layer.path, outPath2, cropBox);
-    const info = inspectPngBuffer(import_node_fs23.default.readFileSync(outPath2));
+    const info = inspectPngBuffer(import_node_fs24.default.readFileSync(outPath2));
     let updatedLayer2 = null;
     const committed2 = commitProject(
       project.id,
@@ -39465,10 +39571,10 @@ async function performLayerEdit({
     let buf = null;
     let ext = ".png";
     if (replacePath) {
-      const abs = import_node_path24.default.resolve(expandHome2(replacePath));
-      if (!import_node_fs23.default.existsSync(abs)) throw new Error(`\u66FF\u6362\u56FE\u7247\u4E0D\u5B58\u5728\uFF1A${replacePath}`);
-      buf = import_node_fs23.default.readFileSync(abs);
-      ext = import_node_path24.default.extname(abs).toLowerCase() || ".png";
+      const abs = import_node_path25.default.resolve(expandHome2(replacePath));
+      if (!import_node_fs24.default.existsSync(abs)) throw new Error(`\u66FF\u6362\u56FE\u7247\u4E0D\u5B58\u5728\uFF1A${replacePath}`);
+      buf = import_node_fs24.default.readFileSync(abs);
+      ext = import_node_path25.default.extname(abs).toLowerCase() || ".png";
     } else if (replaceDataUrl) {
       const dec = decodeDataUrl(replaceDataUrl);
       if (!dec) throw new Error("\u65E0\u6548\u7684\u66FF\u6362\u56FE\u7247\u6570\u636E");
@@ -39478,11 +39584,11 @@ async function performLayerEdit({
       throw new Error("\u7F3A\u5C11\u66FF\u6362\u56FE\u7247\u8DEF\u5F84\u6216\u6570\u636E");
     }
     const nextVersion2 = initialLayerVersion + 1;
-    const nextPath = import_node_path24.default.join(
+    const nextPath = import_node_path25.default.join(
       pDir,
       `${sanitizeSlug(layer.name)}_v${nextVersion2}_${Date.now().toString(36)}${ext}`
     );
-    import_node_fs23.default.writeFileSync(nextPath, buf);
+    import_node_fs24.default.writeFileSync(nextPath, buf);
     const info = ext === ".png" ? inspectPngBuffer(buf) : null;
     const dims = info || readImageDimensions(nextPath);
     let updatedLayer2 = null;
@@ -39514,16 +39620,16 @@ async function performLayerEdit({
     }
     return { project: loadProject(project.id) || committed2, layer: updatedLayer2, usage: null };
   }
-  const layerBuf = import_node_fs23.default.readFileSync(layer.path);
+  const layerBuf = import_node_fs24.default.readFileSync(layer.path);
   const layerMime = getMimeByPath(layer.path);
   let maskBuf = null;
   if (maskDataUrl) {
     const dec = decodeDataUrl(maskDataUrl);
     if (dec) maskBuf = dec.buffer;
   } else if (arguments[0]?.maskPath) {
-    const absMask = import_node_path24.default.resolve(expandHome2(arguments[0].maskPath));
-    if (!import_node_fs23.default.existsSync(absMask)) throw new Error(`\u627E\u4E0D\u5230\u8499\u7248\u6587\u4EF6\uFF1A${arguments[0].maskPath}`);
-    maskBuf = import_node_fs23.default.readFileSync(absMask);
+    const absMask = import_node_path25.default.resolve(expandHome2(arguments[0].maskPath));
+    if (!import_node_fs24.default.existsSync(absMask)) throw new Error(`\u627E\u4E0D\u5230\u8499\u7248\u6587\u4EF6\uFF1A${arguments[0].maskPath}`);
+    maskBuf = import_node_fs24.default.readFileSync(absMask);
   }
   const result = await runLayerEdit(CONFIG_FILE, {
     operation,
@@ -39540,11 +39646,11 @@ async function performLayerEdit({
   });
   if (signal?.aborted) throw new Error("\u56FE\u5C42 AI \u7F16\u8F91\u5DF2\u53D6\u6D88\u3002");
   const nextVersion = initialLayerVersion + 1;
-  const outPath = import_node_path24.default.join(
+  const outPath = import_node_path25.default.join(
     pDir,
     `${sanitizeSlug(layer.name)}_${operation}_v${nextVersion}_${Date.now().toString(36)}.png`
   );
-  import_node_fs23.default.writeFileSync(outPath, result.buffer);
+  import_node_fs24.default.writeFileSync(outPath, result.buffer);
   let updatedLayer = null;
   const committed = commitProject(
     project.id,
@@ -39594,11 +39700,11 @@ async function performAddLayer({ projectId, name, imagePath, dataUrl, autoCutout
   let ext = ".png";
   let baseName = name || "";
   if (imagePath) {
-    const abs = import_node_path24.default.resolve(expandHome2(imagePath));
-    if (!import_node_fs23.default.existsSync(abs)) throw new Error(`\u6587\u4EF6\u4E0D\u5B58\u5728\uFF1A${imagePath}`);
-    buf = import_node_fs23.default.readFileSync(abs);
-    ext = import_node_path24.default.extname(abs).toLowerCase() || ".png";
-    baseName = baseName || import_node_path24.default.basename(abs, ext);
+    const abs = import_node_path25.default.resolve(expandHome2(imagePath));
+    if (!import_node_fs24.default.existsSync(abs)) throw new Error(`\u6587\u4EF6\u4E0D\u5B58\u5728\uFF1A${imagePath}`);
+    buf = import_node_fs24.default.readFileSync(abs);
+    ext = import_node_path25.default.extname(abs).toLowerCase() || ".png";
+    baseName = baseName || import_node_path25.default.basename(abs, ext);
   } else if (dataUrl) {
     const dec = decodeDataUrl(dataUrl);
     if (!dec) throw new Error("\u65E0\u6548\u7684\u56FE\u7247\u6570\u636E");
@@ -39619,8 +39725,8 @@ async function performAddLayer({ projectId, name, imagePath, dataUrl, autoCutout
     buf = cut.buffer;
     ext = ".png";
   }
-  const outPath = import_node_path24.default.join(pDir, `added_${idx}_${Date.now().toString(36)}${ext}`);
-  import_node_fs23.default.writeFileSync(outPath, buf);
+  const outPath = import_node_path25.default.join(pDir, `added_${idx}_${Date.now().toString(36)}${ext}`);
+  import_node_fs24.default.writeFileSync(outPath, buf);
   const info = ext === ".png" ? inspectPngBuffer(buf) : null;
   const dims = info || readImageDimensions(outPath);
   let newLayer = null;
@@ -39675,10 +39781,10 @@ async function performPolish({ projectId, compositeDataUrl, prompt = "", imageSi
     mimeType = dec.mimeType;
   } else {
     beforePreviewPath = await renderProjectHeadlessPreview(project, "before_polish");
-    if (!beforePreviewPath || !import_node_fs23.default.existsSync(beforePreviewPath)) {
+    if (!beforePreviewPath || !import_node_fs24.default.existsSync(beforePreviewPath)) {
       throw new Error("\u5F53\u524D\u5DE5\u7A0B\u6CA1\u6709\u53EF Polish \u7684\u56FE\u5C42\u6216 SVG \u5185\u5BB9\u3002");
     }
-    compositeBuffer = import_node_fs23.default.readFileSync(beforePreviewPath);
+    compositeBuffer = import_node_fs24.default.readFileSync(beforePreviewPath);
     mimeType = "image/png";
   }
   const result = await runPolishComposite(CONFIG_FILE, {
@@ -39689,8 +39795,8 @@ async function performPolish({ projectId, compositeDataUrl, prompt = "", imageSi
     ingredients: getActiveIngredients(true),
     signal
   });
-  const outPath = import_node_path24.default.join(pDir, `polished_${Date.now().toString(36)}.png`);
-  import_node_fs23.default.writeFileSync(outPath, result.buffer);
+  const outPath = import_node_path25.default.join(pDir, `polished_${Date.now().toString(36)}.png`);
+  import_node_fs24.default.writeFileSync(outPath, result.buffer);
   const committed = commitProject(
     project.id,
     (latest) => {
@@ -39703,14 +39809,14 @@ async function performPolish({ projectId, compositeDataUrl, prompt = "", imageSi
 }
 function createExclusiveExportDir(parentDir, baseName) {
   ensureDir(parentDir);
-  let candidate = import_node_path24.default.join(parentDir, baseName);
+  let candidate = import_node_path25.default.join(parentDir, baseName);
   for (let attempt = 0; attempt < 64; attempt++) {
     try {
-      import_node_fs23.default.mkdirSync(candidate);
+      import_node_fs24.default.mkdirSync(candidate);
       return candidate;
     } catch (mkErr) {
       if (mkErr?.code === "EEXIST") {
-        candidate = import_node_path24.default.join(parentDir, `${baseName}-${import_node_crypto17.default.randomBytes(4).toString("hex")}`);
+        candidate = import_node_path25.default.join(parentDir, `${baseName}-${import_node_crypto17.default.randomBytes(4).toString("hex")}`);
         continue;
       }
       throw mkErr;
@@ -39720,28 +39826,28 @@ function createExclusiveExportDir(parentDir, baseName) {
 }
 function reserveExclusiveExportFile(parentDir, baseName, ext) {
   ensureDir(parentDir);
-  let candidate = import_node_path24.default.join(parentDir, `${baseName}${ext}`);
+  let candidate = import_node_path25.default.join(parentDir, `${baseName}${ext}`);
   for (let attempt = 0; attempt < 64; attempt++) {
     try {
-      const fd = import_node_fs23.default.openSync(candidate, "wx");
+      const fd = import_node_fs24.default.openSync(candidate, "wx");
       let st = null;
       try {
-        st = import_node_fs23.default.fstatSync(fd);
+        st = import_node_fs24.default.fstatSync(fd);
       } catch (statErr) {
         try {
-          import_node_fs23.default.closeSync(fd);
+          import_node_fs24.default.closeSync(fd);
         } catch {
         }
         throw new Error(`\u65E0\u6CD5\u8BFB\u53D6\u72EC\u5360\u5BFC\u51FA\u5360\u4F4D\u6587\u4EF6 inode\uFF08${statErr?.message || statErr}\uFF09\uFF0C\u5DF2\u4E2D\u6B62\u5BFC\u51FA\u4EE5\u9632\u8BEF\u8986\u6216\u8BEF\u5220\u5176\u4ED6\u6587\u4EF6\u3002`);
       }
-      import_node_fs23.default.closeSync(fd);
+      import_node_fs24.default.closeSync(fd);
       if (typeof st?.ino !== "number" || typeof st?.dev !== "number") {
         throw new Error("\u65E0\u6CD5\u53D6\u5F97\u72EC\u5360\u5BFC\u51FA\u5360\u4F4D\u6587\u4EF6\u7684\u6709\u6548 inode/dev \u6807\u8BC6\uFF0C\u5DF2\u4E2D\u6B62\u5BFC\u51FA\u3002");
       }
       return { path: candidate, ino: st.ino, dev: st.dev };
     } catch (openErr) {
       if (openErr?.code === "EEXIST") {
-        candidate = import_node_path24.default.join(parentDir, `${baseName}-${import_node_crypto17.default.randomBytes(4).toString("hex")}${ext}`);
+        candidate = import_node_path25.default.join(parentDir, `${baseName}-${import_node_crypto17.default.randomBytes(4).toString("hex")}${ext}`);
         continue;
       }
       throw openErr;
@@ -39752,11 +39858,11 @@ function reserveExclusiveExportFile(parentDir, baseName, ext) {
 async function runExclusiveFileExport(parentDir, baseName, ext, writeToTempFn) {
   const reserved = reserveExclusiveExportFile(parentDir, baseName, ext);
   const finalPath = reserved.path;
-  const tmpPath = import_node_path24.default.join(parentDir, `.export-${import_node_crypto17.default.randomBytes(5).toString("hex")}${ext}`);
+  const tmpPath = import_node_path25.default.join(parentDir, `.export-${import_node_crypto17.default.randomBytes(5).toString("hex")}${ext}`);
   const isReservedStillOwned = () => {
     try {
       if (typeof reserved.ino !== "number" || typeof reserved.dev !== "number") return false;
-      const cur = import_node_fs23.default.lstatSync(finalPath);
+      const cur = import_node_fs24.default.lstatSync(finalPath);
       if (cur.isSymbolicLink() || !cur.isFile() || cur.size !== 0) return false;
       return cur.ino === reserved.ino && cur.dev === reserved.dev;
     } catch {
@@ -39766,17 +39872,17 @@ async function runExclusiveFileExport(parentDir, baseName, ext, writeToTempFn) {
   try {
     await writeToTempFn(tmpPath);
     if (!isReservedStillOwned()) {
-      throw new Error(`\u5BFC\u51FA\u4E2D\u6B62\uFF1A\u76EE\u6807\u5360\u4F4D\u8DEF\u5F84 ${import_node_path24.default.basename(finalPath)} \u5728\u5199\u5165\u671F\u95F4\u88AB\u5916\u90E8\u4FEE\u6539\uFF0C\u5DF2\u4FDD\u62A4\u8BE5\u6587\u4EF6\u672A\u8986\u76D6\u3002`);
+      throw new Error(`\u5BFC\u51FA\u4E2D\u6B62\uFF1A\u76EE\u6807\u5360\u4F4D\u8DEF\u5F84 ${import_node_path25.default.basename(finalPath)} \u5728\u5199\u5165\u671F\u95F4\u88AB\u5916\u90E8\u4FEE\u6539\uFF0C\u5DF2\u4FDD\u62A4\u8BE5\u6587\u4EF6\u672A\u8986\u76D6\u3002`);
     }
-    import_node_fs23.default.renameSync(tmpPath, finalPath);
+    import_node_fs24.default.renameSync(tmpPath, finalPath);
     return finalPath;
   } catch (err) {
     try {
-      if (import_node_fs23.default.existsSync(tmpPath)) import_node_fs23.default.unlinkSync(tmpPath);
+      if (import_node_fs24.default.existsSync(tmpPath)) import_node_fs24.default.unlinkSync(tmpPath);
     } catch {
     }
     try {
-      if (isReservedStillOwned()) import_node_fs23.default.unlinkSync(finalPath);
+      if (isReservedStillOwned()) import_node_fs24.default.unlinkSync(finalPath);
     } catch {
     }
     throw err;
@@ -39784,7 +39890,7 @@ async function runExclusiveFileExport(parentDir, baseName, ext, writeToTempFn) {
 }
 async function performExport({ projectId, kind, targetDir, filename, dataUrl, svgText }) {
   const project = resolveActiveProject(projectId);
-  const outDir = targetDir?.trim() ? import_node_path24.default.resolve(expandHome2(targetDir.trim())) : EXPORTS_DIR;
+  const outDir = targetDir?.trim() ? import_node_path25.default.resolve(expandHome2(targetDir.trim())) : EXPORTS_DIR;
   ensureDir(outDir);
   const stamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-").slice(0, 19);
   const baseSlug = sanitizeSlug(filename || project.title, "craft-flow");
@@ -39794,9 +39900,9 @@ async function performExport({ projectId, kind, targetDir, filename, dataUrl, sv
       if (dataUrl) {
         const dec = decodeDataUrl(dataUrl);
         if (!dec) throw new Error("\u65E0\u6548\u7684 PNG \u6570\u636E");
-        import_node_fs23.default.writeFileSync(tmpPath, dec.buffer);
+        import_node_fs24.default.writeFileSync(tmpPath, dec.buffer);
       } else if (kind === "svg_png") {
-        if (!project.svgPath || !import_node_fs23.default.existsSync(project.svgPath)) throw new Error("\u5DE5\u7A0B\u4E2D\u6CA1\u6709\u53EF\u5BFC\u51FA\u7684 SVG \u6587\u4EF6");
+        if (!project.svgPath || !import_node_fs24.default.existsSync(project.svgPath)) throw new Error("\u5DE5\u7A0B\u4E2D\u6CA1\u6709\u53EF\u5BFC\u51FA\u7684 SVG \u6587\u4EF6");
         await rasterizeSvgToPng(project.svgPath, tmpPath, project.canvasWidth, project.canvasHeight);
       } else {
         await compositeExtractProject(project, tmpPath);
@@ -39805,8 +39911,8 @@ async function performExport({ projectId, kind, targetDir, filename, dataUrl, sv
     savedPaths.push(filePath);
   } else if (kind === "svg") {
     let svgContent = typeof svgText === "string" && svgText.trim() ? svgText : "";
-    if (!svgContent && project.svgPath && import_node_fs23.default.existsSync(project.svgPath)) {
-      svgContent = import_node_fs23.default.readFileSync(project.svgPath, "utf8");
+    if (!svgContent && project.svgPath && import_node_fs24.default.existsSync(project.svgPath)) {
+      svgContent = import_node_fs24.default.readFileSync(project.svgPath, "utf8");
     }
     if (!svgContent) throw new Error("\u6CA1\u6709\u53EF\u5BFC\u51FA\u7684 SVG \u5185\u5BB9");
     if (svgContent.includes("data-cf-externalized")) {
@@ -39814,7 +39920,7 @@ async function performExport({ projectId, kind, targetDir, filename, dataUrl, sv
     }
     const cleanExportSvg = stripInternalSvgAttributes(sanitizeSvg(svgContent));
     const filePath = await runExclusiveFileExport(outDir, `${baseSlug}-${stamp}`, ".svg", async (tmpPath) => {
-      import_node_fs23.default.writeFileSync(tmpPath, cleanExportSvg, "utf8");
+      import_node_fs24.default.writeFileSync(tmpPath, cleanExportSvg, "utf8");
     });
     savedPaths.push(filePath);
   } else if (kind === "all_layers") {
@@ -39823,7 +39929,7 @@ async function performExport({ projectId, kind, targetDir, filename, dataUrl, sv
     if (visibleLayers.length === 0) {
       throw new Error("\u5BFC\u51FA\u5DF2\u4E2D\u6B62\uFF1A\u5F53\u524D\u5DE5\u7A0B\u6CA1\u6709\u53EF\u5BFC\u51FA\u7684\u53EF\u89C1\u56FE\u5C42\u3002");
     }
-    const missingVisible = visibleLayers.filter((l) => !l.path || !import_node_fs23.default.existsSync(l.path)).map((l) => l.name || l.id || l.path || "\u672A\u547D\u540D\u56FE\u5C42");
+    const missingVisible = visibleLayers.filter((l) => !l.path || !import_node_fs24.default.existsSync(l.path)).map((l) => l.name || l.id || l.path || "\u672A\u547D\u540D\u56FE\u5C42");
     if (missingVisible.length > 0) {
       throw new Error(`\u5BFC\u51FA\u5DF2\u4E2D\u6B62\uFF1A\u53EF\u89C1\u56FE\u5C42\u7D20\u6750\u7F3A\u5931\uFF08${missingVisible.join("\u3001")}\uFF09\uFF0C\u907F\u514D\u5BFC\u51FA\u6B8B\u7F3A\u56FE\u5C42\u5305\u3002`);
     }
@@ -39838,12 +39944,12 @@ async function performExport({ projectId, kind, targetDir, filename, dataUrl, sv
       };
       for (let i = 0; i < allLayers.length; i++) {
         const l = allLayers[i];
-        if (!l.path || !import_node_fs23.default.existsSync(l.path)) {
+        if (!l.path || !import_node_fs24.default.existsSync(l.path)) {
           if (l.visible) throw new Error(`\u53EF\u89C1\u56FE\u5C42\u300C${l.name || l.id}\u300D\u6587\u4EF6\u7F3A\u5931\u3002`);
           continue;
         }
         const fname = `${String(i).padStart(2, "0")}-${sanitizeSlug(l.name, `layer_${i}`)}.png`;
-        import_node_fs23.default.copyFileSync(l.path, import_node_path24.default.join(bundleDir, fname));
+        import_node_fs24.default.copyFileSync(l.path, import_node_path25.default.join(bundleDir, fname));
         manifest.layers.push({
           index: i,
           name: l.name,
@@ -39854,22 +39960,22 @@ async function performExport({ projectId, kind, targetDir, filename, dataUrl, sv
           transform: { x: l.x, y: l.y, scale: l.scale, rotation: l.rotation, opacity: l.opacity, feather: l.feather }
         });
       }
-      const compPath = import_node_path24.default.join(bundleDir, "composite.png");
+      const compPath = import_node_path25.default.join(bundleDir, "composite.png");
       if (dataUrl) {
         const dec = decodeDataUrl(dataUrl);
         if (!dec || dec.tooLarge || !dec.buffer) throw new Error("\u5BFC\u51FA\u5408\u6210\u56FE\u6570\u636E\u65E0\u6548\u6216\u8D85\u51FA\u5927\u5C0F\u9650\u5236\u3002");
-        import_node_fs23.default.writeFileSync(compPath, dec.buffer);
+        import_node_fs24.default.writeFileSync(compPath, dec.buffer);
       } else {
         await compositeExtractProject(project, compPath);
       }
-      if (project.polishedPath && import_node_fs23.default.existsSync(project.polishedPath)) {
-        import_node_fs23.default.copyFileSync(project.polishedPath, import_node_path24.default.join(bundleDir, "polished.png"));
+      if (project.polishedPath && import_node_fs24.default.existsSync(project.polishedPath)) {
+        import_node_fs24.default.copyFileSync(project.polishedPath, import_node_path25.default.join(bundleDir, "polished.png"));
       }
-      import_node_fs23.default.writeFileSync(import_node_path24.default.join(bundleDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
+      import_node_fs24.default.writeFileSync(import_node_path25.default.join(bundleDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
       savedPaths.push(bundleDir);
     } catch (err) {
       try {
-        import_node_fs23.default.rmSync(bundleDir, { recursive: true, force: true });
+        import_node_fs24.default.rmSync(bundleDir, { recursive: true, force: true });
       } catch {
       }
       throw err;
@@ -39877,29 +39983,29 @@ async function performExport({ projectId, kind, targetDir, filename, dataUrl, sv
   } else if (kind === "stickers_dir") {
     const bundleDir = createExclusiveExportDir(outDir, `${baseSlug}-stickers-${stamp}`);
     try {
-      if (project.stickerSheetPath && import_node_fs23.default.existsSync(project.stickerSheetPath)) {
-        import_node_fs23.default.copyFileSync(project.stickerSheetPath, import_node_path24.default.join(bundleDir, "sheet.png"));
+      if (project.stickerSheetPath && import_node_fs24.default.existsSync(project.stickerSheetPath)) {
+        import_node_fs24.default.copyFileSync(project.stickerSheetPath, import_node_path25.default.join(bundleDir, "sheet.png"));
       }
       for (const s of project.stickers || []) {
-        if (s.path && import_node_fs23.default.existsSync(s.path)) {
-          import_node_fs23.default.copyFileSync(s.path, import_node_path24.default.join(bundleDir, import_node_path24.default.basename(s.path)));
+        if (s.path && import_node_fs24.default.existsSync(s.path)) {
+          import_node_fs24.default.copyFileSync(s.path, import_node_path25.default.join(bundleDir, import_node_path25.default.basename(s.path)));
         }
       }
       savedPaths.push(bundleDir);
     } catch (err) {
       try {
-        import_node_fs23.default.rmSync(bundleDir, { recursive: true, force: true });
+        import_node_fs24.default.rmSync(bundleDir, { recursive: true, force: true });
       } catch {
       }
       throw err;
     }
   } else if (kind === "video_mp4") {
     const srcVid = project.timeline?.renderedPath || project.videoClips?.[project.videoClips.length - 1]?.path || project.parallaxVideos?.[project.parallaxVideos.length - 1]?.path;
-    if (!srcVid || !import_node_fs23.default.existsSync(srcVid)) throw new Error("\u5F53\u524D\u5DE5\u7A0B\u8FD8\u6CA1\u6709\u5DF2\u6E32\u67D3\u7684\u89C6\u9891 MP4\u3002");
+    if (!srcVid || !import_node_fs24.default.existsSync(srcVid)) throw new Error("\u5F53\u524D\u5DE5\u7A0B\u8FD8\u6CA1\u6709\u5DF2\u6E32\u67D3\u7684\u89C6\u9891 MP4\u3002");
     const rh = getRuntimeHealth();
     const ffmpegBin = rh?.ffmpegPath || null;
     const ffprobeBin = rh?.ffprobePath || null;
-    const srcExt = import_node_path24.default.extname(srcVid).toLowerCase();
+    const srcExt = import_node_path25.default.extname(srcVid).toLowerCase();
     const srcCompat = inspectMp4Compatibility(srcVid, {
       ffmpegPath: ffmpegBin,
       ffprobePath: ffprobeBin,
@@ -39908,12 +40014,12 @@ async function performExport({ projectId, kind, targetDir, filename, dataUrl, sv
     const isDirectlyCopyableMp4 = (srcExt === ".mp4" || srcExt === ".m4v") && srcCompat.ok;
     const dest = await runExclusiveFileExport(outDir, `${baseSlug}-${stamp}`, ".mp4", async (tmpPath) => {
       if (isDirectlyCopyableMp4) {
-        import_node_fs23.default.copyFileSync(srcVid, tmpPath);
+        import_node_fs24.default.copyFileSync(srcVid, tmpPath);
         return;
       }
       if (!ffmpegBin) {
         throw new Error(
-          `\u5F53\u524D\u89C6\u9891\u6E90\u6587\u4EF6\uFF08${import_node_path24.default.basename(srcVid)}\uFF09\u672A\u901A\u8FC7 MP4 \u5BB9\u5668\u4E0E\u89C6\u9891\u6D41\u6821\u9A8C\uFF08${srcCompat.reason || "\u683C\u5F0F\u4E0D\u517C\u5BB9"}\uFF09\uFF0C\u5BFC\u51FA\u4E3A .mp4 \u9700\u8981\u53EF\u7528 FFmpeg \u8F6C\u7801\u9A8C\u8BC1\uFF0C\u5DF2\u62D2\u7EDD\u8F93\u51FA\u5F02\u5E38\u6587\u4EF6\u3002`
+          `\u5F53\u524D\u89C6\u9891\u6E90\u6587\u4EF6\uFF08${import_node_path25.default.basename(srcVid)}\uFF09\u672A\u901A\u8FC7 MP4 \u5BB9\u5668\u4E0E\u89C6\u9891\u6D41\u6821\u9A8C\uFF08${srcCompat.reason || "\u683C\u5F0F\u4E0D\u517C\u5BB9"}\uFF09\uFF0C\u5BFC\u51FA\u4E3A .mp4 \u9700\u8981\u53EF\u7528 FFmpeg \u8F6C\u7801\u9A8C\u8BC1\uFF0C\u5DF2\u62D2\u7EDD\u8F93\u51FA\u5F02\u5E38\u6587\u4EF6\u3002`
         );
       }
       try {
@@ -39948,7 +40054,7 @@ async function performExport({ projectId, kind, targetDir, filename, dataUrl, sv
         );
       } catch (ffErr) {
         const msg = String(ffErr?.stderr || ffErr?.message || ffErr).trim().slice(0, 240);
-        throw new Error(`\u5C06 ${import_node_path24.default.basename(srcVid)} \u8F6C\u7801\u4E3A MP4 \u5931\u8D25\uFF08\u9700\u5305\u542B\u6709\u6548\u53EF\u89E3\u7801\u89C6\u9891\u6D41\uFF09\uFF1A${msg || "FFmpeg \u9000\u51FA\u5F02\u5E38"}`);
+        throw new Error(`\u5C06 ${import_node_path25.default.basename(srcVid)} \u8F6C\u7801\u4E3A MP4 \u5931\u8D25\uFF08\u9700\u5305\u542B\u6709\u6548\u53EF\u89E3\u7801\u89C6\u9891\u6D41\uFF09\uFF1A${msg || "FFmpeg \u9000\u51FA\u5F02\u5E38"}`);
       }
       const outCompat = inspectMp4Compatibility(tmpPath, {
         ffmpegPath: ffmpegBin,
@@ -39962,10 +40068,10 @@ async function performExport({ projectId, kind, targetDir, filename, dataUrl, sv
     savedPaths.push(dest);
   } else if (kind === "audio") {
     const lastAudio = project.audioTracks?.[project.audioTracks.length - 1];
-    if (!lastAudio?.path || !import_node_fs23.default.existsSync(lastAudio.path)) throw new Error("\u5F53\u524D\u5DE5\u7A0B\u8FD8\u6CA1\u6709\u5DF2\u751F\u6210\u7684\u97F3\u9891\u6587\u4EF6\u3002");
-    const ext = import_node_path24.default.extname(lastAudio.path) || ".wav";
+    if (!lastAudio?.path || !import_node_fs24.default.existsSync(lastAudio.path)) throw new Error("\u5F53\u524D\u5DE5\u7A0B\u8FD8\u6CA1\u6709\u5DF2\u751F\u6210\u7684\u97F3\u9891\u6587\u4EF6\u3002");
+    const ext = import_node_path25.default.extname(lastAudio.path) || ".wav";
     const dest = await runExclusiveFileExport(outDir, `${baseSlug}-${stamp}`, ext, async (tmpPath) => {
-      import_node_fs23.default.copyFileSync(lastAudio.path, tmpPath);
+      import_node_fs24.default.copyFileSync(lastAudio.path, tmpPath);
     });
     savedPaths.push(dest);
   }
@@ -40030,9 +40136,9 @@ function buildWorkflowPrimitives() {
       let refBuf = null;
       let refMime = "image/png";
       if (args.imagePath) {
-        const abs = import_node_path24.default.resolve(expandHome2(args.imagePath));
-        if (import_node_fs23.default.existsSync(abs)) {
-          refBuf = import_node_fs23.default.readFileSync(abs);
+        const abs = import_node_path25.default.resolve(expandHome2(args.imagePath));
+        if (import_node_fs24.default.existsSync(abs)) {
+          refBuf = import_node_fs24.default.readFileSync(abs);
           refMime = getMimeByPath(abs);
         }
       }
@@ -40047,9 +40153,9 @@ function buildWorkflowPrimitives() {
         signal
       });
       const stamp = Date.now().toString(36);
-      const sheetPath = import_node_path24.default.join(pDir, `wf_sticker_sheet_${stamp}.png`);
-      import_node_fs23.default.writeFileSync(sheetPath, res.buffer);
-      const sliceDir = import_node_path24.default.join(pDir, `wf_stickers_${stamp}`);
+      const sheetPath = import_node_path25.default.join(pDir, `wf_sticker_sheet_${stamp}.png`);
+      import_node_fs24.default.writeFileSync(sheetPath, res.buffer);
+      const sliceDir = import_node_path25.default.join(pDir, `wf_stickers_${stamp}`);
       const sliceRes = await sliceStickerSheet(sheetPath, sliceDir, { signal });
       const stickers = Array.isArray(sliceRes?.stickers) ? sliceRes.stickers : [];
       const committed = commitProject(
@@ -40085,8 +40191,8 @@ function buildWorkflowPrimitives() {
         ingredients: getActiveIngredients(args.useIngredients !== false),
         signal
       });
-      const outPath = import_node_path24.default.join(pDir, `wf_formfill_${Date.now().toString(36)}.png`);
-      import_node_fs23.default.writeFileSync(outPath, res.buffer);
+      const outPath = import_node_path25.default.join(pDir, `wf_formfill_${Date.now().toString(36)}.png`);
+      import_node_fs24.default.writeFileSync(outPath, res.buffer);
       const committed = commitProject(
         project.id,
         (latest) => {
@@ -40138,7 +40244,7 @@ function buildWorkflowPrimitives() {
     "compositor.parallax": async ({ args, project, signal }) => {
       const pDir = projectDir(project.id);
       const motion = args.motion || "orbit";
-      const outPath = import_node_path24.default.join(pDir, `wf_parallax_${motion}_${Date.now().toString(36)}.mp4`);
+      const outPath = import_node_path25.default.join(pDir, `wf_parallax_${motion}_${Date.now().toString(36)}.mp4`);
       const res = await renderParallaxVideo(project, outPath, {
         motion,
         durationSec: Number(args.durationSec) || 4,
@@ -40200,8 +40306,8 @@ function buildWorkflowPrimitives() {
         signal
       });
       const stamp = Date.now().toString(36);
-      const outPath = import_node_path24.default.join(pDir, `wf_tts_${stamp}${res.ext}`);
-      import_node_fs23.default.writeFileSync(outPath, res.buffer);
+      const outPath = import_node_path25.default.join(pDir, `wf_tts_${stamp}${res.ext}`);
+      import_node_fs24.default.writeFileSync(outPath, res.buffer);
       const entry = {
         id: `aud_${stamp}`,
         kind: "tts",
@@ -40231,13 +40337,13 @@ function buildWorkflowPrimitives() {
       const pDir = projectDir(project.id);
       ensureDir(pDir);
       const stamp = Date.now().toString(36);
-      const outPath = import_node_path24.default.join(pDir, `wf_vid_${stamp}.mp4`);
+      const outPath = import_node_path25.default.join(pDir, `wf_vid_${stamp}.mp4`);
       const res = await generateStudioVideo(CONFIG_FILE, {
         project,
         provider: args.provider || "kinetic",
         prompt: args.prompt || "",
-        startImagePath: args.startImagePath ? import_node_path24.default.resolve(expandHome2(args.startImagePath)) : null,
-        endImagePath: args.endImagePath ? import_node_path24.default.resolve(expandHome2(args.endImagePath)) : null,
+        startImagePath: args.startImagePath ? import_node_path25.default.resolve(expandHome2(args.startImagePath)) : null,
+        endImagePath: args.endImagePath ? import_node_path25.default.resolve(expandHome2(args.endImagePath)) : null,
         aspectRatio: args.aspectRatio || "16:9",
         durationSeconds: Number(args.durationSeconds) || 4,
         motion: args.motion || "orbit",
@@ -40277,14 +40383,14 @@ function buildWorkflowPrimitives() {
       if (!clips.length) clips = project.timeline?.clips || [];
       let bgmPath = null;
       if (typeof args.bgmPath === "string" && args.bgmPath.trim()) {
-        const absBgm = import_node_path24.default.resolve(expandHome2(args.bgmPath.trim()));
-        if (!import_node_fs23.default.existsSync(absBgm)) throw new Error(`\u627E\u4E0D\u5230\u6307\u5B9A\u7684 BGM \u914D\u4E50\u6587\u4EF6\uFF1A${args.bgmPath}`);
+        const absBgm = import_node_path25.default.resolve(expandHome2(args.bgmPath.trim()));
+        if (!import_node_fs24.default.existsSync(absBgm)) throw new Error(`\u627E\u4E0D\u5230\u6307\u5B9A\u7684 BGM \u914D\u4E50\u6587\u4EF6\uFF1A${args.bgmPath}`);
         bgmPath = absBgm;
       }
       let voicePath = null;
       if (typeof args.voicePath === "string" && args.voicePath.trim()) {
-        const absVo = import_node_path24.default.resolve(expandHome2(args.voicePath.trim()));
-        if (!import_node_fs23.default.existsSync(absVo)) throw new Error(`\u627E\u4E0D\u5230\u6307\u5B9A\u7684\u65C1\u767D\u97F3\u9891\u6587\u4EF6\uFF1A${args.voicePath}`);
+        const absVo = import_node_path25.default.resolve(expandHome2(args.voicePath.trim()));
+        if (!import_node_fs24.default.existsSync(absVo)) throw new Error(`\u627E\u4E0D\u5230\u6307\u5B9A\u7684\u65C1\u767D\u97F3\u9891\u6587\u4EF6\uFF1A${args.voicePath}`);
         voicePath = absVo;
       }
       const bgmVolume = Number.isFinite(args.bgmVolume) ? Number(args.bgmVolume) : 0.3;
@@ -40310,7 +40416,7 @@ function buildWorkflowPrimitives() {
         },
         { setActive: false }
       );
-      const outMp4 = import_node_path24.default.join(pDir, `wf_timeline_${Date.now().toString(36)}.mp4`);
+      const outMp4 = import_node_path25.default.join(pDir, `wf_timeline_${Date.now().toString(36)}.mp4`);
       const rendered = await buildSceneTimelineVideo({
         clips,
         bgmPath,
@@ -40459,13 +40565,13 @@ server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
     throw new Error(`Unknown resource URI: ${request.params.uri}`);
   }
   const htmlPath = getAppHtmlPath();
-  if (!import_node_fs23.default.existsSync(htmlPath)) throw new Error(`Bundled MCP App HTML not found at ${htmlPath}. Run npm run build.`);
+  if (!import_node_fs24.default.existsSync(htmlPath)) throw new Error(`Bundled MCP App HTML not found at ${htmlPath}. Run npm run build.`);
   return {
     contents: [
       {
         uri: APP_URI,
         mimeType: APP_MIME,
-        text: import_node_fs23.default.readFileSync(htmlPath, "utf8"),
+        text: import_node_fs24.default.readFileSync(htmlPath, "utf8"),
         _meta: {
           ui: {
             prefersBorder: false,
@@ -41178,6 +41284,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
             "browserConfirm",
             "browserStop",
             "browserReceive",
+            ...windowsFolders ? ["windowsPickDownloads", "windowsResetDownloads"] : [],
             "macAccounts",
             "macSwitch",
             "macAddAccount",
@@ -41394,14 +41501,14 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
         }
       }
       if (typeof args.svgPath === "string" && args.svgPath.trim()) {
-        const abs = import_node_path24.default.resolve(expandHome2(args.svgPath));
-        if (import_node_fs23.default.existsSync(abs) && import_node_fs23.default.statSync(abs).isFile()) {
-          const origBytes = import_node_fs23.default.readFileSync(abs);
+        const abs = import_node_path25.default.resolve(expandHome2(args.svgPath));
+        if (import_node_fs24.default.existsSync(abs) && import_node_fs24.default.statSync(abs).isFile()) {
+          const origBytes = import_node_fs24.default.readFileSync(abs);
           const origSha = import_node_crypto17.default.createHash("sha256").update(origBytes).digest("hex");
           const normalizedRaw = sanitizeSvg(unwrapDefsUsesServer(origBytes.toString("utf8")));
           const m = inspectSvgDocument(normalizedRaw);
           const proj = createEmptyProject({
-            title: args.title || `SVG \xB7 ${import_node_path24.default.basename(abs, ".svg")}`,
+            title: args.title || `SVG \xB7 ${import_node_path25.default.basename(abs, ".svg")}`,
             mode: "svg",
             sourceImagePath: null,
             width: m.width || 1280,
@@ -41409,7 +41516,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
           });
           const pDir = projectDir(proj.id);
           const prepared = prepareProjectSvgForDisk(normalizedRaw, pDir);
-          const copied = import_node_path24.default.join(pDir, "editable.svg");
+          const copied = import_node_path25.default.join(pDir, "editable.svg");
           atomicWriteFileBuf(copied, Buffer.from(prepared, "utf8"));
           proj.svgPath = copied;
           const fromOtherManagedProject = isInsideOtherProjectDir(abs, pDir);
@@ -41420,16 +41527,16 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
           preferredId = proj.id;
         }
       } else if (typeof args.imagePath === "string" && args.imagePath.trim()) {
-        const abs = import_node_path24.default.resolve(expandHome2(args.imagePath));
-        if (import_node_fs23.default.existsSync(abs) && import_node_fs23.default.statSync(abs).isFile()) {
-          const isSvgInput = import_node_path24.default.extname(abs).toLowerCase() === ".svg";
+        const abs = import_node_path25.default.resolve(expandHome2(args.imagePath));
+        if (import_node_fs24.default.existsSync(abs) && import_node_fs24.default.statSync(abs).isFile()) {
+          const isSvgInput = import_node_path25.default.extname(abs).toLowerCase() === ".svg";
           if (isSvgInput && args.mode === "svg") {
-            const origBytes = import_node_fs23.default.readFileSync(abs);
+            const origBytes = import_node_fs24.default.readFileSync(abs);
             const origSha = import_node_crypto17.default.createHash("sha256").update(origBytes).digest("hex");
             const normalizedRaw = sanitizeSvg(unwrapDefsUsesServer(origBytes.toString("utf8")));
             const m = inspectSvgDocument(normalizedRaw);
             const proj = createEmptyProject({
-              title: args.title || `SVG \xB7 ${import_node_path24.default.basename(abs, ".svg")}`,
+              title: args.title || `SVG \xB7 ${import_node_path25.default.basename(abs, ".svg")}`,
               mode: "svg",
               sourceImagePath: null,
               width: m.width || 1280,
@@ -41437,7 +41544,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
             });
             const pDir = projectDir(proj.id);
             const prepared = prepareProjectSvgForDisk(normalizedRaw, pDir);
-            const copied = import_node_path24.default.join(pDir, "editable.svg");
+            const copied = import_node_path25.default.join(pDir, "editable.svg");
             atomicWriteFileBuf(copied, Buffer.from(prepared, "utf8"));
             proj.svgPath = copied;
             const fromOtherManagedProject = isInsideOtherProjectDir(abs, pDir);
@@ -41449,7 +41556,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
           } else {
             const dims = readImageDimensions(abs);
             const proj = createEmptyProject({
-              title: args.title || `Stage \xB7 ${import_node_path24.default.basename(abs, import_node_path24.default.extname(abs))}`,
+              title: args.title || `Stage \xB7 ${import_node_path25.default.basename(abs, import_node_path25.default.extname(abs))}`,
               mode: ACTIVE_MODULE_IDS.includes(args.mode) ? args.mode : "extract",
               sourceImagePath: abs,
               width: dims.width || 1024,
@@ -41517,9 +41624,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
         };
       }
       let svgManifest = null;
-      if (project?.svgPath && import_node_fs23.default.existsSync(project.svgPath)) {
+      if (project?.svgPath && import_node_fs24.default.existsSync(project.svgPath)) {
         try {
-          svgManifest = inspectSvgDocument(import_node_fs23.default.readFileSync(project.svgPath, "utf8"));
+          svgManifest = inspectSvgDocument(import_node_fs24.default.readFileSync(project.svgPath, "utf8"));
         } catch {
         }
       }
@@ -41727,14 +41834,14 @@ ${summarizeProjectMarkdown(project)}` }],
       let targetSvgPath = null;
       let projectId = null;
       if (typeof args.svgPath === "string" && args.svgPath.trim()) {
-        targetSvgPath = import_node_path24.default.resolve(expandHome2(args.svgPath));
+        targetSvgPath = import_node_path25.default.resolve(expandHome2(args.svgPath));
       } else {
         const project = resolveActiveProject(args.projectId);
         projectId = project.id;
         targetSvgPath = project.svgPath;
       }
-      if (!targetSvgPath || !import_node_fs23.default.existsSync(targetSvgPath)) throw new Error("\u672A\u627E\u5230\u53EF\u68C0\u89C6\u7684 SVG \u6587\u4EF6\u3002");
-      const manifest = inspectSvgDocument(import_node_fs23.default.readFileSync(targetSvgPath, "utf8"));
+      if (!targetSvgPath || !import_node_fs24.default.existsSync(targetSvgPath)) throw new Error("\u672A\u627E\u5230\u53EF\u68C0\u89C6\u7684 SVG \u6587\u4EF6\u3002");
+      const manifest = inspectSvgDocument(import_node_fs24.default.readFileSync(targetSvgPath, "utf8"));
       return {
         content: [
           {
@@ -41760,27 +41867,27 @@ ${manifest.texts.map((t) => `- [${t.textIndex}] "${t.text}" (fill=${t.fill}, siz
           throw new Error(`\u627E\u4E0D\u5230\u6307\u5B9A\u5DE5\u7A0B\u300C${safePid}\u300D\u3002`);
         }
         if (hasExplicitSvgPath) {
-          const abs = import_node_path24.default.resolve(expandHome2(args.svgPath));
-          if (!import_node_fs23.default.existsSync(abs)) throw new Error(`SVG \u6587\u4EF6\u4E0D\u5B58\u5728\uFF1A${args.svgPath}`);
+          const abs = import_node_path25.default.resolve(expandHome2(args.svgPath));
+          if (!import_node_fs24.default.existsSync(abs)) throw new Error(`SVG \u6587\u4EF6\u4E0D\u5B58\u5728\uFF1A${args.svgPath}`);
           if (!pathsEqual(project.svgPath, abs) && !pathsEqual(project.sourceImagePath, abs)) {
             throw new Error(
-              `\u53C2\u6570\u51B2\u7A81\uFF1A\u6307\u5B9A\u5DE5\u7A0B\u300C${project.id}\u300D\u672A\u5173\u8054\u5916\u90E8 SVG\u300C${import_node_path24.default.basename(abs)}\u300D\uFF0C\u5DF2\u4E2D\u6B62\u64CD\u4F5C\u4EE5\u514D\u8DE8\u5DE5\u7A0B\u8BEF\u5199\u5176\u4ED6\u9879\u76EE\u3002`
+              `\u53C2\u6570\u51B2\u7A81\uFF1A\u6307\u5B9A\u5DE5\u7A0B\u300C${project.id}\u300D\u672A\u5173\u8054\u5916\u90E8 SVG\u300C${import_node_path25.default.basename(abs)}\u300D\uFF0C\u5DF2\u4E2D\u6B62\u64CD\u4F5C\u4EE5\u514D\u8DE8\u5DE5\u7A0B\u8BEF\u5199\u5176\u4ED6\u9879\u76EE\u3002`
             );
           }
           originalSvgPath = abs;
-          origBytes = import_node_fs23.default.readFileSync(abs);
+          origBytes = import_node_fs24.default.readFileSync(abs);
           baseOriginalSvgSha = import_node_crypto17.default.createHash("sha256").update(origBytes).digest("hex");
         }
       } else if (hasExplicitSvgPath) {
-        const abs = import_node_path24.default.resolve(expandHome2(args.svgPath));
-        if (!import_node_fs23.default.existsSync(abs)) throw new Error(`SVG \u6587\u4EF6\u4E0D\u5B58\u5728\uFF1A${args.svgPath}`);
+        const abs = import_node_path25.default.resolve(expandHome2(args.svgPath));
+        if (!import_node_fs24.default.existsSync(abs)) throw new Error(`SVG \u6587\u4EF6\u4E0D\u5B58\u5728\uFF1A${args.svgPath}`);
         originalSvgPath = abs;
-        origBytes = import_node_fs23.default.readFileSync(abs);
+        origBytes = import_node_fs24.default.readFileSync(abs);
         baseOriginalSvgSha = import_node_crypto17.default.createHash("sha256").update(origBytes).digest("hex");
         const allIds = listAllProjectIds();
         for (const id of allIds) {
           const cand = loadProject(id, { strict: true });
-          if (cand && cand.svgPath && import_node_fs23.default.existsSync(cand.svgPath) && pathsEqual(cand.svgPath, abs)) {
+          if (cand && cand.svgPath && import_node_fs24.default.existsSync(cand.svgPath) && pathsEqual(cand.svgPath, abs)) {
             project = cand;
             break;
           }
@@ -41789,7 +41896,7 @@ ${manifest.texts.map((t) => `- [${t.textIndex}] "${t.text}" (fill=${t.fill}, siz
           const matchingSources = [];
           for (const id of allIds) {
             const cand = loadProject(id, { strict: true });
-            if (cand && cand.svgPath && import_node_fs23.default.existsSync(cand.svgPath) && pathsEqual(cand.sourceImagePath, abs)) {
+            if (cand && cand.svgPath && import_node_fs24.default.existsSync(cand.svgPath) && pathsEqual(cand.sourceImagePath, abs)) {
               matchingSources.push(cand);
             }
           }
@@ -41797,20 +41904,20 @@ ${manifest.texts.map((t) => `- [${t.textIndex}] "${t.text}" (fill=${t.fill}, siz
             project = matchingSources[0];
           } else if (matchingSources.length > 1) {
             throw new Error(
-              `\u5B58\u5728 ${matchingSources.length} \u4E2A\u5DE5\u7A0B\u540C\u65F6\u5173\u8054\u5916\u90E8 SVG\u300C${import_node_path24.default.basename(abs)}\u300D\uFF08${matchingSources.map((p) => p.id).join(", ")}\uFF09\uFF0C\u8BF7\u663E\u5F0F\u4F20\u5165 projectId \u4EE5\u907F\u514D\u8BEF\u6539\u5176\u4ED6\u5DE5\u7A0B\u3002`
+              `\u5B58\u5728 ${matchingSources.length} \u4E2A\u5DE5\u7A0B\u540C\u65F6\u5173\u8054\u5916\u90E8 SVG\u300C${import_node_path25.default.basename(abs)}\u300D\uFF08${matchingSources.map((p) => p.id).join(", ")}\uFF09\uFF0C\u8BF7\u663E\u5F0F\u4F20\u5165 projectId \u4EE5\u907F\u514D\u8BEF\u6539\u5176\u4ED6\u5DE5\u7A0B\u3002`
             );
           }
         }
         if (!project) {
-          if (args.writeBack === true && isInsideOtherProjectDir(abs, import_node_path24.default.join(PROJECTS_DIR, "__new__"))) {
+          if (args.writeBack === true && isInsideOtherProjectDir(abs, import_node_path25.default.join(PROJECTS_DIR, "__new__"))) {
             throw new Error(
-              `\u5B89\u5168\u62E6\u622A\uFF1A\u7981\u6B62\u901A\u8FC7 writeBack \u6539\u5199\u672A\u6CE8\u518C\u7684\u53D7\u7BA1\u5DE5\u7A0B\u76EE\u5F55\u5185 SVG\uFF08${import_node_path24.default.basename(abs)}\uFF09\uFF0C\u8BF7\u5148\u4FEE\u590D\u5BF9\u5E94\u5DE5\u7A0B\u6216\u5173\u95ED writeBack \u4EE5\u5C40\u90E8\u526F\u672C\u7F16\u8F91\u3002`
+              `\u5B89\u5168\u62E6\u622A\uFF1A\u7981\u6B62\u901A\u8FC7 writeBack \u6539\u5199\u672A\u6CE8\u518C\u7684\u53D7\u7BA1\u5DE5\u7A0B\u76EE\u5F55\u5185 SVG\uFF08${import_node_path25.default.basename(abs)}\uFF09\uFF0C\u8BF7\u5148\u4FEE\u590D\u5BF9\u5E94\u5DE5\u7A0B\u6216\u5173\u95ED writeBack \u4EE5\u5C40\u90E8\u526F\u672C\u7F16\u8F91\u3002`
             );
           }
           const raw = sanitizeSvg(unwrapDefsUsesServer(origBytes.toString("utf8")));
           const m = inspectSvgDocument(raw);
           project = createEmptyProject({
-            title: `SVG \xB7 ${import_node_path24.default.basename(abs, ".svg")}`,
+            title: `SVG \xB7 ${import_node_path25.default.basename(abs, ".svg")}`,
             mode: "svg",
             sourceImagePath: abs,
             width: m.width,
@@ -41818,7 +41925,7 @@ ${manifest.texts.map((t) => `- [${t.textIndex}] "${t.text}" (fill=${t.fill}, siz
           });
           const pDir = projectDir(project.id);
           const prepared = prepareProjectSvgForDisk(raw, pDir);
-          const dest = import_node_path24.default.join(pDir, "editable.svg");
+          const dest = import_node_path25.default.join(pDir, "editable.svg");
           atomicWriteFileBuf(dest, Buffer.from(prepared, "utf8"));
           project.svgPath = dest;
           const fromOtherManaged = isInsideOtherProjectDir(abs, pDir);
@@ -41830,7 +41937,7 @@ ${manifest.texts.map((t) => `- [${t.textIndex}] "${t.text}" (fill=${t.fill}, siz
       } else {
         project = resolveActiveProject(args.projectId);
       }
-      if (!project.svgPath || !import_node_fs23.default.existsSync(project.svgPath)) throw new Error("\u5F53\u524D\u5DE5\u7A0B\u6CA1\u6709\u53EF\u7F16\u8F91\u7684 SVG \u6587\u4EF6\u3002");
+      if (!project.svgPath || !import_node_fs24.default.existsSync(project.svgPath)) throw new Error("\u5F53\u524D\u5DE5\u7A0B\u6CA1\u6709\u53EF\u7F16\u8F91\u7684 SVG \u6587\u4EF6\u3002");
       const expectedRev = Number.isInteger(args.expectedRev) ? args.expectedRev : null;
       if (expectedRev !== null && project.rev !== expectedRev) {
         throw new Error(
@@ -41838,13 +41945,13 @@ ${manifest.texts.map((t) => `- [${t.textIndex}] "${t.text}" (fill=${t.fill}, siz
         );
       }
       const expectedSvgPath = project.svgPath;
-      const rawSvgBytes = import_node_fs23.default.readFileSync(expectedSvgPath);
+      const rawSvgBytes = import_node_fs24.default.readFileSync(expectedSvgPath);
       const baseSvgSha = import_node_crypto17.default.createHash("sha256").update(rawSvgBytes).digest("hex");
       const hasSeparateExternal = Boolean(originalSvgPath) && !pathsEqual(originalSvgPath, expectedSvgPath);
       const shouldWriteBackSeparate = args.writeBack === true && hasSeparateExternal;
       if (shouldWriteBackSeparate && isInsideOtherProjectDir(originalSvgPath, projectDir(project.id))) {
         throw new Error(
-          `\u5B89\u5168\u62E6\u622A\uFF1A\u7981\u6B62\u901A\u8FC7 writeBack \u4ECE\u5F53\u524D\u5DE5\u7A0B\u76F4\u63A5\u6539\u5199\u5176\u4ED6\u53D7\u7BA1\u5DE5\u7A0B\u76EE\u5F55\u5185\u7684 SVG\uFF08${import_node_path24.default.basename(originalSvgPath)}\uFF09\uFF0C\u8BF7\u76F4\u63A5\u7F16\u8F91\u6240\u5C5E\u5DE5\u7A0B\u4EE5\u907F\u514D\u8DE8\u5DE5\u7A0B\u4E22\u7A3F\u3002`
+          `\u5B89\u5168\u62E6\u622A\uFF1A\u7981\u6B62\u901A\u8FC7 writeBack \u4ECE\u5F53\u524D\u5DE5\u7A0B\u76F4\u63A5\u6539\u5199\u5176\u4ED6\u53D7\u7BA1\u5DE5\u7A0B\u76EE\u5F55\u5185\u7684 SVG\uFF08${import_node_path25.default.basename(originalSvgPath)}\uFF09\uFF0C\u8BF7\u76F4\u63A5\u7F16\u8F91\u6240\u5C5E\u5DE5\u7A0B\u4EE5\u907F\u514D\u8DE8\u5DE5\u7A0B\u4E22\u7A3F\u3002`
         );
       }
       let currentXml = sanitizeSvg(rawSvgBytes.toString("utf8"));
@@ -41855,7 +41962,7 @@ ${manifest.texts.map((t) => `- [${t.textIndex}] "${t.text}" (fill=${t.fill}, siz
         if (!hasSyncBaseline) {
           if (stripInternalSvgAttributes(extCleanXml) !== stripInternalSvgAttributes(currentXml)) {
             throw new Error(
-              `SVG \u5206\u6B67\u51B2\u7A81\uFF1A\u5DE5\u7A0B\u7F3A\u5C11\u5916\u90E8\u539F\u4EF6\u540C\u6B65\u57FA\u7EBF\u4E14\u5916\u90E8\u539F\u4EF6\uFF08${import_node_path24.default.basename(originalSvgPath)}\uFF09\u4E0E\u5DE5\u7A0B\u5185\u526F\u672C\u5185\u5BB9\u4E0D\u4E00\u81F4\uFF0C\u5DF2\u4E2D\u6B62\u7F16\u8F91\u4EE5\u514D\u8986\u76D6\u5DF2\u4FDD\u5B58\u7684\u672C\u5730\u4FEE\u6539\u3002`
+              `SVG \u5206\u6B67\u51B2\u7A81\uFF1A\u5DE5\u7A0B\u7F3A\u5C11\u5916\u90E8\u539F\u4EF6\u540C\u6B65\u57FA\u7EBF\u4E14\u5916\u90E8\u539F\u4EF6\uFF08${import_node_path25.default.basename(originalSvgPath)}\uFF09\u4E0E\u5DE5\u7A0B\u5185\u526F\u672C\u5185\u5BB9\u4E0D\u4E00\u81F4\uFF0C\u5DF2\u4E2D\u6B62\u7F16\u8F91\u4EE5\u514D\u8986\u76D6\u5DF2\u4FDD\u5B58\u7684\u672C\u5730\u4FEE\u6539\u3002`
             );
           }
         } else {
@@ -41863,7 +41970,7 @@ ${manifest.texts.map((t) => `- [${t.textIndex}] "${t.text}" (fill=${t.fill}, siz
           const intChanged = baseSvgSha !== project.internalSvgSyncedSha;
           if (extChanged && intChanged) {
             throw new Error(
-              `SVG \u5206\u6B67\u51B2\u7A81\uFF1A\u5916\u90E8\u539F\u4EF6\uFF08${import_node_path24.default.basename(originalSvgPath)}\uFF09\u4E0E\u5DE5\u7A0B\u5185\u526F\u672C\u81EA\u4E0A\u6B21\u540C\u6B65\u540E\u5747\u53D1\u751F\u4E86\u72EC\u7ACB\u4FEE\u6539\uFF0C\u5DF2\u4E2D\u6B62\u7F16\u8F91\u4EE5\u514D\u4E22\u5931\u4EFB\u610F\u4E00\u65B9\u5185\u5BB9\u3002`
+              `SVG \u5206\u6B67\u51B2\u7A81\uFF1A\u5916\u90E8\u539F\u4EF6\uFF08${import_node_path25.default.basename(originalSvgPath)}\uFF09\u4E0E\u5DE5\u7A0B\u5185\u526F\u672C\u81EA\u4E0A\u6B21\u540C\u6B65\u540E\u5747\u53D1\u751F\u4E86\u72EC\u7ACB\u4FEE\u6539\uFF0C\u5DF2\u4E2D\u6B62\u7F16\u8F91\u4EE5\u514D\u4E22\u5931\u4EFB\u610F\u4E00\u65B9\u5185\u5BB9\u3002`
             );
           }
           if (extChanged && !intChanged) {
@@ -41929,9 +42036,9 @@ ${manifest.texts.map((t) => `- [${t.textIndex}] "${t.text}" (fill=${t.fill}, siz
       if (name === "edit_svg") {
         const pDir = projectDir(project.id);
         ensureDir(pDir);
-        const tmpSvgPreview = import_node_path24.default.join(pDir, `.preview_edit_${Date.now().toString(36)}_${import_node_crypto17.default.randomBytes(3).toString("hex")}.svg`);
+        const tmpSvgPreview = import_node_path25.default.join(pDir, `.preview_edit_${Date.now().toString(36)}_${import_node_crypto17.default.randomBytes(3).toString("hex")}.svg`);
         try {
-          import_node_fs23.default.writeFileSync(tmpSvgPreview, currentXml, "utf8");
+          import_node_fs24.default.writeFileSync(tmpSvgPreview, currentXml, "utf8");
           previewPath = await renderProjectHeadlessPreview(
             { ...project, mode: "svg", svgPath: tmpSvgPreview, canvasWidth: manifest.width || project.canvasWidth, canvasHeight: manifest.height || project.canvasHeight },
             "edited_svg_preview"
@@ -41939,7 +42046,7 @@ ${manifest.texts.map((t) => `- [${t.textIndex}] "${t.text}" (fill=${t.fill}, siz
         } catch {
         } finally {
           try {
-            if (import_node_fs23.default.existsSync(tmpSvgPreview)) import_node_fs23.default.unlinkSync(tmpSvgPreview);
+            if (import_node_fs24.default.existsSync(tmpSvgPreview)) import_node_fs24.default.unlinkSync(tmpSvgPreview);
           } catch {
           }
         }
@@ -41969,9 +42076,9 @@ ${manifest.texts.map((t) => `- [${t.textIndex}] "${t.text}" (fill=${t.fill}, siz
       let committed;
       try {
         if (shouldWriteBackSeparate && originalSvgPath) {
-          let canonExt = import_node_path24.default.resolve(originalSvgPath);
+          let canonExt = import_node_path25.default.resolve(originalSvgPath);
           try {
-            canonExt = import_node_fs23.default.realpathSync(canonExt);
+            canonExt = import_node_fs24.default.realpathSync(canonExt);
           } catch {
           }
           const extSlug = `extsvg-${import_node_crypto17.default.createHash("sha256").update(canonExt).digest("hex").slice(0, 24)}`;
@@ -41982,31 +42089,31 @@ ${manifest.texts.map((t) => `- [${t.textIndex}] "${t.text}" (fill=${t.fill}, siz
           (latest) => {
             if (latest.svgPath !== expectedSvgPath) {
               throw new Error(
-                `SVG \u5E76\u53D1\u51B2\u7A81\uFF1A\u5DE5\u7A0B SVG \u8DEF\u5F84\u5DF2\u4ECE ${import_node_path24.default.basename(expectedSvgPath)} \u53D8\u66F4\u4E3A ${import_node_path24.default.basename(latest.svgPath || "\u65E0")}\uFF0C\u5DF2\u4FDD\u7559\u6700\u65B0\u4FDD\u5B58\u7248\u672C\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002`
+                `SVG \u5E76\u53D1\u51B2\u7A81\uFF1A\u5DE5\u7A0B SVG \u8DEF\u5F84\u5DF2\u4ECE ${import_node_path25.default.basename(expectedSvgPath)} \u53D8\u66F4\u4E3A ${import_node_path25.default.basename(latest.svgPath || "\u65E0")}\uFF0C\u5DF2\u4FDD\u7559\u6700\u65B0\u4FDD\u5B58\u7248\u672C\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002`
               );
             }
-            if (!import_node_fs23.default.existsSync(expectedSvgPath)) {
+            if (!import_node_fs24.default.existsSync(expectedSvgPath)) {
               throw new Error("SVG \u5E76\u53D1\u51B2\u7A81\uFF1A\u76EE\u6807 SVG \u6587\u4EF6\u5DF2\u4E0D\u5B58\u5728\uFF0C\u5DF2\u4E2D\u6B62\u5199\u56DE\u3002");
             }
-            const liveSha = import_node_crypto17.default.createHash("sha256").update(import_node_fs23.default.readFileSync(expectedSvgPath)).digest("hex");
+            const liveSha = import_node_crypto17.default.createHash("sha256").update(import_node_fs24.default.readFileSync(expectedSvgPath)).digest("hex");
             if (liveSha !== baseSvgSha) {
               throw new Error("SVG \u5E76\u53D1\u51B2\u7A81\uFF1ASVG \u6587\u4EF6\u5728\u7F16\u8F91\u6216\u9884\u89C8\u671F\u95F4\u5DF2\u88AB\u5176\u4ED6\u64CD\u4F5C\u66F4\u65B0\uFF0C\u5DF2\u4FDD\u7559\u78C1\u76D8\u6700\u65B0\u7248\u672C\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002");
             }
             if (shouldWriteBackSeparate) {
-              if (!import_node_fs23.default.existsSync(originalSvgPath)) {
-                throw new Error(`SVG \u5E76\u53D1\u51B2\u7A81\uFF1A\u5916\u90E8\u539F\u4EF6 ${import_node_path24.default.basename(originalSvgPath)} \u5DF2\u4E0D\u5B58\u5728\uFF0C\u5DF2\u4E2D\u6B62 writeBack\u3002`);
+              if (!import_node_fs24.default.existsSync(originalSvgPath)) {
+                throw new Error(`SVG \u5E76\u53D1\u51B2\u7A81\uFF1A\u5916\u90E8\u539F\u4EF6 ${import_node_path25.default.basename(originalSvgPath)} \u5DF2\u4E0D\u5B58\u5728\uFF0C\u5DF2\u4E2D\u6B62 writeBack\u3002`);
               }
-              const liveOrigSha = import_node_crypto17.default.createHash("sha256").update(import_node_fs23.default.readFileSync(originalSvgPath)).digest("hex");
+              const liveOrigSha = import_node_crypto17.default.createHash("sha256").update(import_node_fs24.default.readFileSync(originalSvgPath)).digest("hex");
               if (liveOrigSha !== baseOriginalSvgSha) {
                 throw new Error(
-                  `SVG \u5E76\u53D1\u51B2\u7A81\uFF1A\u5916\u90E8 SVG \u539F\u4EF6\uFF08${import_node_path24.default.basename(originalSvgPath)}\uFF09\u5728\u7F16\u8F91\u6216\u9884\u89C8\u671F\u95F4\u5DF2\u88AB\u66F4\u65B0\uFF0C\u5DF2\u4FDD\u7559\u78C1\u76D8\u6700\u65B0\u7248\u672C\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002`
+                  `SVG \u5E76\u53D1\u51B2\u7A81\uFF1A\u5916\u90E8 SVG \u539F\u4EF6\uFF08${import_node_path25.default.basename(originalSvgPath)}\uFF09\u5728\u7F16\u8F91\u6216\u9884\u89C8\u671F\u95F4\u5DF2\u88AB\u66F4\u65B0\uFF0C\u5DF2\u4FDD\u7559\u78C1\u76D8\u6700\u65B0\u7248\u672C\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002`
                 );
               }
             }
             svgTx = beginZeroSpaceFileTx(expectedSvgPath, nextXmlBuf, { preCommitCheck: assertEditLockOwned });
             if (shouldWriteBackSeparate && nextOrigBuf) {
               origTx = beginZeroSpaceFileTx(originalSvgPath, nextOrigBuf, { preCommitCheck: assertEditLockOwned });
-              applied.push(`writeBack(${import_node_path24.default.basename(originalSvgPath)})`);
+              applied.push(`writeBack(${import_node_path25.default.basename(originalSvgPath)})`);
               latest.externalSvgSyncedSha = nextOrigSha;
               latest.internalSvgSyncedSha = nextXmlSha;
             } else {
@@ -42014,7 +42121,7 @@ ${manifest.texts.map((t) => `- [${t.textIndex}] "${t.text}" (fill=${t.fill}, siz
                 latest.externalSvgSyncedSha = rebasedFromExternalSha;
               }
               if (args.writeBack === true && originalSvgPath && pathsEqual(originalSvgPath, expectedSvgPath)) {
-                applied.push(`writeBack(${import_node_path24.default.basename(originalSvgPath)})`);
+                applied.push(`writeBack(${import_node_path25.default.basename(originalSvgPath)})`);
               }
             }
             latest.mode = "svg";
@@ -42073,23 +42180,23 @@ ${summarizeProjectMarkdown(committed, manifest)}` }],
       if (action === "add") {
         let absPath = "";
         if (args.imagePath) {
-          absPath = import_node_path24.default.resolve(expandHome2(args.imagePath));
-          if (!import_node_fs23.default.existsSync(absPath)) throw new Error(`\u53C2\u8003\u56FE\u4E0D\u5B58\u5728\uFF1A${args.imagePath}`);
+          absPath = import_node_path25.default.resolve(expandHome2(args.imagePath));
+          if (!import_node_fs24.default.existsSync(absPath)) throw new Error(`\u53C2\u8003\u56FE\u4E0D\u5B58\u5728\uFF1A${args.imagePath}`);
         } else if (args.dataUrl) {
           const dec = decodeDataUrl(args.dataUrl);
           if (!dec) throw new Error("\u65E0\u6548\u7684\u56FE\u7247 dataUrl");
-          const ingDir = import_node_path24.default.join(DATA_DIR, "ingredients");
+          const ingDir = import_node_path25.default.join(DATA_DIR, "ingredients");
           ensureDir(ingDir);
           const ext = dec.mimeType.includes("jpeg") ? ".jpg" : dec.mimeType.includes("webp") ? ".webp" : ".png";
-          absPath = import_node_path24.default.join(ingDir, `${sanitizeSlug(args.name || "ref")}_${Date.now().toString(36)}${ext}`);
-          import_node_fs23.default.writeFileSync(absPath, dec.buffer);
+          absPath = import_node_path25.default.join(ingDir, `${sanitizeSlug(args.name || "ref")}_${Date.now().toString(36)}${ext}`);
+          import_node_fs24.default.writeFileSync(absPath, dec.buffer);
         } else {
           throw new Error("\u8BF7\u63D0\u4F9B imagePath \u6216 dataUrl\u3002");
         }
         const dims = readImageDimensions(absPath);
         const item = {
           id: `ing_${Date.now().toString(36)}_${import_node_crypto17.default.randomBytes(2).toString("hex")}`,
-          name: args.name?.trim() || import_node_path24.default.basename(absPath, import_node_path24.default.extname(absPath)),
+          name: args.name?.trim() || import_node_path25.default.basename(absPath, import_node_path25.default.extname(absPath)),
           role: args.role || "character",
           notes: args.notes || "",
           path: absPath,
@@ -42135,7 +42242,7 @@ ${list.map((i) => `- [${i.active ? "ON" : "off"}] ${i.name} (${i.role}) \`${i.pa
     }
     if (name === "render_parallax") {
       const project = resolveActiveProject(args.projectId);
-      const visible = (project.layers || []).filter((l) => l.visible && l.path && import_node_fs23.default.existsSync(l.path));
+      const visible = (project.layers || []).filter((l) => l.visible && l.path && import_node_fs24.default.existsSync(l.path));
       if (visible.length < 2) {
         throw new Error("2.5D \u89C6\u5DEE\u6D77\u62A5\u9700\u8981\u81F3\u5C11 2 \u4E2A\u53EF\u89C1\u56FE\u5C42\uFF0C\u8BF7\u5148\u5728 Extract \u62C6\u89E3\u56FE\u5C42\u3002");
       }
@@ -42144,7 +42251,7 @@ ${list.map((i) => `- [${i.active ? "ON" : "off"}] ${i.name} (${i.role}) \`${i.pa
       const durationSec = Math.max(2, Math.min(12, Number(args.durationSec) || 4));
       const fps = Number(args.fps) === 60 ? 60 : 30;
       const intensity = Number.isFinite(args.intensity) ? Number(args.intensity) : 1;
-      const outPath = import_node_path24.default.join(pDir, `parallax_${motion}_${Date.now().toString(36)}.mp4`);
+      const outPath = import_node_path25.default.join(pDir, `parallax_${motion}_${Date.now().toString(36)}.mp4`);
       const res = await renderParallaxVideo(project, outPath, { motion, durationSec, fps, intensity, signal });
       const entry = {
         id: `px_${Date.now().toString(36)}`,
@@ -42236,9 +42343,9 @@ ${summarizeProjectMarkdown(project)}`
       let imageBuffer = null;
       let mimeType = "image/png";
       if (args.imagePath) {
-        const abs = import_node_path24.default.resolve(expandHome2(args.imagePath));
-        if (!import_node_fs23.default.existsSync(abs)) throw new Error(`\u53C2\u8003\u56FE\u4E0D\u5B58\u5728\uFF1A${args.imagePath}`);
-        imageBuffer = import_node_fs23.default.readFileSync(abs);
+        const abs = import_node_path25.default.resolve(expandHome2(args.imagePath));
+        if (!import_node_fs24.default.existsSync(abs)) throw new Error(`\u53C2\u8003\u56FE\u4E0D\u5B58\u5728\uFF1A${args.imagePath}`);
+        imageBuffer = import_node_fs24.default.readFileSync(abs);
         mimeType = getMimeByPath(abs);
       } else if (args.dataUrl) {
         const dec = decodeDataUrl(args.dataUrl);
@@ -42258,9 +42365,9 @@ ${summarizeProjectMarkdown(project)}`
         signal
       });
       const stamp = Date.now().toString(36);
-      const sheetPath = import_node_path24.default.join(pDir, `sticker_sheet_${stamp}.png`);
-      import_node_fs23.default.writeFileSync(sheetPath, res.buffer);
-      const sliceDir = import_node_path24.default.join(pDir, `stickers_${stamp}`);
+      const sheetPath = import_node_path25.default.join(pDir, `sticker_sheet_${stamp}.png`);
+      import_node_fs24.default.writeFileSync(sheetPath, res.buffer);
+      const sliceDir = import_node_path25.default.join(pDir, `stickers_${stamp}`);
       let sliced = { stickers: [] };
       let sliceError = null;
       try {
@@ -42303,8 +42410,8 @@ ${committed.stickers.map((s) => `- #${s.index} (${s.width}\xD7${s.height}): \`${
         ingredients: getActiveIngredients(true),
         signal
       });
-      const outPath = import_node_path24.default.join(pDir, `formfill_${sanitizeSlug(args.text)}_${Date.now().toString(36)}.png`);
-      import_node_fs23.default.writeFileSync(outPath, res.buffer);
+      const outPath = import_node_path25.default.join(pDir, `formfill_${sanitizeSlug(args.text)}_${Date.now().toString(36)}.png`);
+      import_node_fs24.default.writeFileSync(outPath, res.buffer);
       const committed = commitProject(
         project.id,
         (latest) => {
@@ -42329,16 +42436,16 @@ ${committed.stickers.map((s) => `- #${s.index} (${s.width}\xD7${s.height}): \`${
       if (args.sketchDataUrl) {
         sketchBuffer = decodeDataUrl(args.sketchDataUrl)?.buffer || null;
       } else if (args.sketchPath) {
-        const abs = import_node_path24.default.resolve(expandHome2(args.sketchPath));
-        if (!import_node_fs23.default.existsSync(abs)) throw new Error(`\u627E\u4E0D\u5230\u8349\u56FE\u6587\u4EF6\uFF1A${args.sketchPath}`);
-        sketchBuffer = import_node_fs23.default.readFileSync(abs);
+        const abs = import_node_path25.default.resolve(expandHome2(args.sketchPath));
+        if (!import_node_fs24.default.existsSync(abs)) throw new Error(`\u627E\u4E0D\u5230\u8349\u56FE\u6587\u4EF6\uFF1A${args.sketchPath}`);
+        sketchBuffer = import_node_fs24.default.readFileSync(abs);
       }
       let baseBuffer = null;
       let baseMime = "image/png";
       const basePath = args.baseImagePath || project.brushBasePath;
-      if (basePath && import_node_fs23.default.existsSync(import_node_path24.default.resolve(expandHome2(basePath)))) {
-        const abs = import_node_path24.default.resolve(expandHome2(basePath));
-        baseBuffer = import_node_fs23.default.readFileSync(abs);
+      if (basePath && import_node_fs24.default.existsSync(import_node_path25.default.resolve(expandHome2(basePath)))) {
+        const abs = import_node_path25.default.resolve(expandHome2(basePath));
+        baseBuffer = import_node_fs24.default.readFileSync(abs);
         baseMime = getMimeByPath(abs);
         project.brushBasePath = abs;
       }
@@ -42353,8 +42460,8 @@ ${committed.stickers.map((s) => `- #${s.index} (${s.width}\xD7${s.height}): \`${
         ingredients: getActiveIngredients(true),
         signal
       });
-      const outPath = import_node_path24.default.join(pDir, `brush_${Date.now().toString(36)}.png`);
-      import_node_fs23.default.writeFileSync(outPath, res.buffer);
+      const outPath = import_node_path25.default.join(pDir, `brush_${Date.now().toString(36)}.png`);
+      import_node_fs24.default.writeFileSync(outPath, res.buffer);
       const savedBase = project.brushBasePath || null;
       const committed = commitProject(
         project.id,
@@ -42376,23 +42483,23 @@ ${committed.stickers.map((s) => `- #${s.index} (${s.width}\xD7${s.height}): \`${
       const pDir = projectDir(project.id);
       ensureDir(pDir);
       if (args.action === "analyze") {
-        let srcPath = args.imagePath ? import_node_path24.default.resolve(expandHome2(args.imagePath)) : project.sourceImagePath;
+        let srcPath = args.imagePath ? import_node_path25.default.resolve(expandHome2(args.imagePath)) : project.sourceImagePath;
         if (args.dataUrl) {
           const dec = decodeDataUrl(args.dataUrl);
           if (dec) {
-            srcPath = import_node_path24.default.join(pDir, `blueprint_src_${Date.now().toString(36)}.png`);
-            import_node_fs23.default.writeFileSync(srcPath, dec.buffer);
+            srcPath = import_node_path25.default.join(pDir, `blueprint_src_${Date.now().toString(36)}.png`);
+            import_node_fs24.default.writeFileSync(srcPath, dec.buffer);
           }
         }
-        if (!srcPath || !import_node_fs23.default.existsSync(srcPath)) throw new Error("\u8BF7\u63D0\u4F9B\u4E00\u5F20\u5BA4\u5185\u7A7A\u95F4\u7167\u7247\u8FDB\u884C 2D \u5E73\u9762\u56FE\u63D0\u53D6\u3002");
+        if (!srcPath || !import_node_fs24.default.existsSync(srcPath)) throw new Error("\u8BF7\u63D0\u4F9B\u4E00\u5F20\u5BA4\u5185\u7A7A\u95F4\u7167\u7247\u8FDB\u884C 2D \u5E73\u9762\u56FE\u63D0\u53D6\u3002");
         srcPath = localizeProjectAsset(pDir, srcPath, "blueprint_src") || srcPath;
         const plan = await runBlueprintAnalyze(CONFIG_FILE, {
-          imageBuffer: import_node_fs23.default.readFileSync(srcPath),
+          imageBuffer: import_node_fs24.default.readFileSync(srcPath),
           mimeType: getMimeByPath(srcPath),
           signal
         });
         if (signal?.aborted) throw new Error("Blueprint \u7A7A\u95F4\u89E3\u6790\u5DF2\u53D6\u6D88\u3002");
-        const diagramPath2 = import_node_path24.default.join(pDir, `blueprint_plan_${Date.now().toString(36)}.png`);
+        const diagramPath2 = import_node_path25.default.join(pDir, `blueprint_plan_${Date.now().toString(36)}.png`);
         await renderBlueprintDiagramPng(plan, diagramPath2, { signal });
         if (signal?.aborted) throw new Error("Blueprint \u7A7A\u95F4\u89E3\u6790\u5DF2\u53D6\u6D88\u3002");
         const cleanItems = normalizeBlueprintItems(plan.items || []);
@@ -42428,7 +42535,7 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
           structuredContent: { project: committed2, blueprint: committed2.blueprint }
         };
       }
-      if (!project.blueprint?.sourcePath || !import_node_fs23.default.existsSync(project.blueprint.sourcePath)) {
+      if (!project.blueprint?.sourcePath || !import_node_fs24.default.existsSync(project.blueprint.sourcePath)) {
         throw new Error("\u8BF7\u5148\u5BF9\u4E00\u5F20\u623F\u95F4\u7167\u7247\u6267\u884C Blueprint \u5E73\u9762\u56FE\u89E3\u6790\uFF08action='analyze'\uFF09\u3002");
       }
       const baseBlueprintId = project.blueprint.blueprintId || null;
@@ -42467,20 +42574,20 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
       for (const [id, old] of origMap) {
         if (!curMap.has(id)) diffs.push(`Removed "${old.name}"`);
       }
-      const diagramPath = import_node_path24.default.join(pDir, `blueprint_plan_${Date.now().toString(36)}.png`);
+      const diagramPath = import_node_path25.default.join(pDir, `blueprint_plan_${Date.now().toString(36)}.png`);
       await renderBlueprintDiagramPng(project.blueprint, diagramPath, { signal });
       const rendered = await runBlueprintRender(CONFIG_FILE, {
-        originalBuffer: import_node_fs23.default.readFileSync(project.blueprint.sourcePath),
+        originalBuffer: import_node_fs24.default.readFileSync(project.blueprint.sourcePath),
         originalMime: getMimeByPath(project.blueprint.sourcePath),
-        floorplanPngBuffer: import_node_fs23.default.readFileSync(diagramPath),
+        floorplanPngBuffer: import_node_fs24.default.readFileSync(diagramPath),
         planDiffSummary: diffs.join("; "),
         prompt: args.prompt || "",
         imageSize: args.imageSize || "2K",
         ingredients: getActiveIngredients(true),
         signal
       });
-      const outPath = import_node_path24.default.join(pDir, `blueprint_render_${Date.now().toString(36)}.png`);
-      import_node_fs23.default.writeFileSync(outPath, rendered.buffer);
+      const outPath = import_node_path25.default.join(pDir, `blueprint_render_${Date.now().toString(36)}.png`);
+      import_node_fs24.default.writeFileSync(outPath, rendered.buffer);
       let committed;
       try {
         committed = commitProject(
@@ -42501,8 +42608,8 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
         );
       } catch (commitErr) {
         try {
-          if (import_node_fs23.default.existsSync(outPath)) import_node_fs23.default.unlinkSync(outPath);
-          if (import_node_fs23.default.existsSync(diagramPath)) import_node_fs23.default.unlinkSync(diagramPath);
+          if (import_node_fs24.default.existsSync(outPath)) import_node_fs24.default.unlinkSync(outPath);
+          if (import_node_fs24.default.existsSync(diagramPath)) import_node_fs24.default.unlinkSync(diagramPath);
         } catch {
         }
         throw commitErr;
@@ -42525,7 +42632,7 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
       const result = args.action === "open" ? await openFlowMusic() : await importFlowMusic(args, signal, (buffer, fileName) => {
         const format = inspectMusic(buffer);
         const project = resolveOrCreateProject(args.projectId, "audio", "Audio \u97F3\u8F68\u5DE5\u574A");
-        const title = import_node_path24.default.basename(String(fileName || "Flow Music")).replace(/\.(wav|mp3)$/i, "").trim().slice(0, 96);
+        const title = import_node_path25.default.basename(String(fileName || "Flow Music")).replace(/\.(wav|mp3)$/i, "").trim().slice(0, 96);
         return storeAudioTrack(project, { buffer, ...format }, {
           kind: "music",
           title: title || "Flow Music",
@@ -42583,9 +42690,9 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
       const stamp = Date.now().toString(36);
       const reqOp = args.operation === "extend" || args.operation === "edit" ? args.operation : "generate";
       const reqProvider = args.provider || "omni";
-      const outPath = import_node_path24.default.join(pDir, `video_${reqProvider}_${reqOp}_${stamp}.mp4`);
+      const outPath = import_node_path25.default.join(pDir, `video_${reqProvider}_${reqOp}_${stamp}.mp4`);
       let prevInteractionId = typeof args.previousInteractionId === "string" && args.previousInteractionId.trim() ? args.previousInteractionId.trim() : null;
-      let resolvedSourceVideo = typeof args.sourceVideoPath === "string" && args.sourceVideoPath.trim() ? import_node_path24.default.resolve(expandHome2(args.sourceVideoPath)) : null;
+      let resolvedSourceVideo = typeof args.sourceVideoPath === "string" && args.sourceVideoPath.trim() ? import_node_path25.default.resolve(expandHome2(args.sourceVideoPath)) : null;
       if (typeof args.clipId === "string" && args.clipId.trim()) {
         const refClip = (project.videoClips || []).find((c) => c.id === args.clipId.trim());
         if (!refClip) {
@@ -42599,8 +42706,8 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
         provider: reqProvider,
         operation: reqOp,
         prompt: args.prompt || "",
-        startImagePath: args.startImagePath ? import_node_path24.default.resolve(expandHome2(args.startImagePath)) : null,
-        endImagePath: args.endImagePath ? import_node_path24.default.resolve(expandHome2(args.endImagePath)) : null,
+        startImagePath: args.startImagePath ? import_node_path25.default.resolve(expandHome2(args.startImagePath)) : null,
+        endImagePath: args.endImagePath ? import_node_path25.default.resolve(expandHome2(args.endImagePath)) : null,
         ingredients: getActiveIngredients(args.useIngredients !== false),
         previousInteractionId: prevInteractionId,
         sourceVideoPath: resolvedSourceVideo,
@@ -42665,7 +42772,7 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
       ensureDir(pDir);
       const normalizeTimelineRef = (rawPath, prefix) => {
         if (!rawPath) return null;
-        const abs = import_node_path24.default.resolve(expandHome2(rawPath));
+        const abs = import_node_path25.default.resolve(expandHome2(rawPath));
         if (isInsideOtherProjectDir(abs, pDir)) {
           return localizeProjectAsset(pDir, abs, prefix, { strict: true });
         }
@@ -42694,7 +42801,7 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
       let rendered = null;
       let committed = preCommitted;
       if (args.render !== false) {
-        const outMp4 = import_node_path24.default.join(pDir, `scene_final_${Date.now().toString(36)}.mp4`);
+        const outMp4 = import_node_path25.default.join(pDir, `scene_final_${Date.now().toString(36)}.mp4`);
         rendered = await buildSceneTimelineVideo({
           clips: preCommitted.timeline.clips,
           bgmPath: preCommitted.timeline.bgmPath,
@@ -42735,8 +42842,8 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
       const pDir = projectDir(project.id);
       ensureDir(pDir);
       const fallbackVideo = project.timeline?.renderedPath || project.videoClips?.[project.videoClips.length - 1]?.path || project.parallaxVideos?.[project.parallaxVideos.length - 1]?.path || null;
-      const targetVideo = typeof args.videoPath === "string" && args.videoPath.trim() ? import_node_path24.default.resolve(expandHome2(args.videoPath)) : fallbackVideo;
-      if (!targetVideo || !import_node_fs23.default.existsSync(targetVideo)) {
+      const targetVideo = typeof args.videoPath === "string" && args.videoPath.trim() ? import_node_path25.default.resolve(expandHome2(args.videoPath)) : fallbackVideo;
+      if (!targetVideo || !import_node_fs24.default.existsSync(targetVideo)) {
         throw new Error("\u672A\u627E\u5230\u53EF\u5904\u7406\u7684\u89C6\u9891/\u97F3\u9891\u6587\u4EF6\uFF0C\u8BF7\u5148\u751F\u6210\u6216\u6E32\u67D3\u89C6\u9891\uFF0C\u6216\u663E\u5F0F\u4F20\u5165 videoPath\u3002");
       }
       const stamp = Date.now().toString(36);
@@ -42752,22 +42859,22 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
           signal
         });
         srtText = transcribeRes.srtText;
-        srtPath = import_node_path24.default.join(pDir, `captions_${stamp}.srt`);
+        srtPath = import_node_path25.default.join(pDir, `captions_${stamp}.srt`);
         atomicWriteFileBuf(srtPath, Buffer.from(srtText, "utf8"));
       } else {
         if (typeof args.srtText === "string" && args.srtText.trim()) {
           srtText = args.srtText.trim() + "\n";
-          srtPath = import_node_path24.default.join(pDir, `captions_${stamp}.srt`);
+          srtPath = import_node_path25.default.join(pDir, `captions_${stamp}.srt`);
           atomicWriteFileBuf(srtPath, Buffer.from(srtText, "utf8"));
         } else if (typeof args.srtPath === "string" && args.srtPath.trim()) {
-          const absSrt = import_node_path24.default.resolve(expandHome2(args.srtPath));
-          if (!import_node_fs23.default.existsSync(absSrt)) throw new Error(`\u627E\u4E0D\u5230\u5B57\u5E55\u6587\u4EF6\uFF1A${args.srtPath}`);
-          srtText = import_node_fs23.default.readFileSync(absSrt, "utf8");
+          const absSrt = import_node_path25.default.resolve(expandHome2(args.srtPath));
+          if (!import_node_fs24.default.existsSync(absSrt)) throw new Error(`\u627E\u4E0D\u5230\u5B57\u5E55\u6587\u4EF6\uFF1A${args.srtPath}`);
+          srtText = import_node_fs24.default.readFileSync(absSrt, "utf8");
           srtPath = absSrt;
         } else if (project.timeline?.srtText && String(project.timeline.srtText).trim()) {
           srtText = String(project.timeline.srtText);
-          srtPath = project.timeline.srtPath || import_node_path24.default.join(pDir, `captions_${stamp}.srt`);
-          if (!import_node_fs23.default.existsSync(srtPath)) atomicWriteFileBuf(srtPath, Buffer.from(srtText, "utf8"));
+          srtPath = project.timeline.srtPath || import_node_path25.default.join(pDir, `captions_${stamp}.srt`);
+          if (!import_node_fs24.default.existsSync(srtPath)) atomicWriteFileBuf(srtPath, Buffer.from(srtText, "utf8"));
         } else {
           throw new Error("\u70E7\u5F55\u5B57\u5E55\uFF08burn\uFF09\u9700\u8981\u63D0\u4F9B srtText\u3001srtPath\uFF0C\u6216\u5148\u6267\u884C transcribe \u751F\u6210\u5B57\u5E55\u3002");
         }
@@ -42775,7 +42882,7 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
       let burned = null;
       if (action === "burn" || action === "auto" && srtText.trim()) {
         onProgress({ progress: 65, total: 100, message: "\u6B63\u5728\u6E32\u67D3\u4E2D\u82F1\u6587\u5B57\u5E55\u5361\u7247\u5E76\u70E7\u5F55\u81F3 MP4\u2026" });
-        const outCaptioned = import_node_path24.default.join(pDir, `scene_captioned_${stamp}.mp4`);
+        const outCaptioned = import_node_path25.default.join(pDir, `scene_captioned_${stamp}.mp4`);
         burned = await burnSubtitlesIntoVideo({
           videoPath: targetVideo,
           srtText,
@@ -42947,8 +43054,8 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
         if (useActiveScope) {
           project = resolveOrCreateProject(hasExplicitProjectId ? args.projectId : null, "flows", `Flow \xB7 ${pack.zhName}`);
           try {
-            const backupPath = import_node_path24.default.join(projectDir(project.id), `project.pre-${Date.now().toString(36)}.json`);
-            import_node_fs23.default.writeFileSync(backupPath, JSON.stringify(project, null, 2) + "\n", "utf8");
+            const backupPath = import_node_path25.default.join(projectDir(project.id), `project.pre-${Date.now().toString(36)}.json`);
+            import_node_fs24.default.writeFileSync(backupPath, JSON.stringify(project, null, 2) + "\n", "utf8");
             pruneProjectPreBackups(project.id, 10);
           } catch {
           }
@@ -43028,7 +43135,7 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
         (latest) => {
           latest.workflowRuns = [...latest.workflowRuns || [], runRecord].slice(-24);
           if (runResult.previewImagePath) latest.latestPreviewPath = runResult.previewImagePath;
-          if (runResult.videoPath && import_node_fs23.default.existsSync(runResult.videoPath)) {
+          if (runResult.videoPath && import_node_fs24.default.existsSync(runResult.videoPath)) {
             const isRenderedFinal = Boolean(
               lastVideoStep && lastVideoStep.action === "timeline.render" && lastVideoStep.videoPath === runResult.videoPath || latest.timeline?.renderedPath === runResult.videoPath
             );
@@ -43428,21 +43535,21 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
     }
     if (name === "studio_scan_images") {
       const rawDir = typeof args.directory === "string" ? args.directory.trim() : "";
-      const abs = import_node_path24.default.resolve(expandHome2(rawDir || process.cwd()));
-      if (!import_node_fs23.default.existsSync(abs)) return { isError: true, content: [{ type: "text", text: `\u8DEF\u5F84\u4E0D\u5B58\u5728\uFF1A${rawDir}` }] };
+      const abs = import_node_path25.default.resolve(expandHome2(rawDir || process.cwd()));
+      if (!import_node_fs24.default.existsSync(abs)) return { isError: true, content: [{ type: "text", text: `\u8DEF\u5F84\u4E0D\u5B58\u5728\uFF1A${rawDir}` }] };
       let items = [];
       let resolvedDir = abs;
-      if (import_node_fs23.default.statSync(abs).isDirectory()) {
+      if (import_node_fs24.default.statSync(abs).isDirectory()) {
         items = scanImagesInDirectory(abs, { maxFiles: Math.min(80, Number(args.maxFiles) || 36) });
       } else if (isSupportedImage(abs)) {
-        const st = import_node_fs23.default.statSync(abs);
-        resolvedDir = import_node_path24.default.dirname(abs);
+        const st = import_node_fs24.default.statSync(abs);
+        resolvedDir = import_node_path25.default.dirname(abs);
         items = [
           {
             path: abs,
-            name: import_node_path24.default.basename(abs),
+            name: import_node_path25.default.basename(abs),
             dir: resolvedDir,
-            ext: import_node_path24.default.extname(abs).toLowerCase(),
+            ext: import_node_path25.default.extname(abs).toLowerCase(),
             mime: getMimeByPath(abs),
             sizeBytes: st.size,
             mtimeMs: st.mtimeMs,
@@ -43459,18 +43566,18 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
       };
     }
     if (name === "studio_load_asset") {
-      const abs = import_node_path24.default.resolve(expandHome2(args.path));
-      if (!abs || !import_node_fs23.default.existsSync(abs) || !import_node_fs23.default.statSync(abs).isFile()) {
+      const abs = import_node_path25.default.resolve(expandHome2(args.path));
+      if (!abs || !import_node_fs24.default.existsSync(abs) || !import_node_fs24.default.statSync(abs).isFile()) {
         return { isError: true, content: [{ type: "text", text: `\u6587\u4EF6\u4E0D\u5B58\u5728\uFF1A${args.path}` }] };
       }
       if (!isAllowedAssetPath(abs)) {
         return {
           isError: true,
-          content: [{ type: "text", text: `\u5B89\u5168\u62E6\u622A\uFF1A\u62D2\u7EDD\u8BFB\u53D6\u5DE5\u7A0B\u4E0E\u6388\u6743\u7D20\u6750\u76EE\u5F55\u4E4B\u5916\u7684\u6587\u4EF6\uFF08${import_node_path24.default.basename(abs)}\uFF09\u3002` }]
+          content: [{ type: "text", text: `\u5B89\u5168\u62E6\u622A\uFF1A\u62D2\u7EDD\u8BFB\u53D6\u5DE5\u7A0B\u4E0E\u6388\u6743\u7D20\u6750\u76EE\u5F55\u4E4B\u5916\u7684\u6587\u4EF6\uFF08${import_node_path25.default.basename(abs)}\uFF09\u3002` }]
         };
       }
-      const st = import_node_fs23.default.statSync(abs);
-      const ext = import_node_path24.default.extname(abs).toLowerCase();
+      const st = import_node_fs24.default.statSync(abs);
+      const ext = import_node_path25.default.extname(abs).toLowerCase();
       const sizeLimit = ext === ".svg" ? MAX_SVG_DISK_BYTES : MAX_STDIO_RAW_ASSET_BYTES;
       if (args.audioChunk !== void 0 && (st.size > sizeLimit || args.audioChunk !== 0)) {
         const part = readAudioPreviewChunk(abs, args.audioChunk, args.expectedSha);
@@ -43497,25 +43604,25 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
           content: [
             {
               type: "text",
-              text: `\u6587\u4EF6\u4F53\u79EF\uFF08${actualLabel}\uFF09\u8D85\u8FC7 MCP Stdio \u5B89\u5168\u5355\u5E27\u9650\u5236\uFF08${limitLabel}\uFF09\uFF0C\u5DF2\u62D2\u7EDD\u5185\u8054\u8F7D\u5165\u4EE5\u4FDD\u62A4\u8FDE\u63A5\u4E0D\u65AD\u5F00\uFF1A${import_node_path24.default.basename(abs)}`
+              text: `\u6587\u4EF6\u4F53\u79EF\uFF08${actualLabel}\uFF09\u8D85\u8FC7 MCP Stdio \u5B89\u5168\u5355\u5E27\u9650\u5236\uFF08${limitLabel}\uFF09\uFF0C\u5DF2\u62D2\u7EDD\u5185\u8054\u8F7D\u5165\u4EE5\u4FDD\u62A4\u8FDE\u63A5\u4E0D\u65AD\u5F00\uFF1A${import_node_path25.default.basename(abs)}`
             }
           ]
         };
       }
       const mime = ext === ".mp4" || ext === ".m4v" ? "video/mp4" : ext === ".mov" ? "video/quicktime" : ext === ".webm" ? "video/webm" : ext === ".mp3" || ext === ".mpeg" ? "audio/mpeg" : ext === ".wav" ? "audio/wav" : getMimeByPath(abs);
-      const buf = import_node_fs23.default.readFileSync(abs);
+      const buf = import_node_fs24.default.readFileSync(abs);
       const dims = readImageDimensions(abs);
       if (mime === "image/svg+xml") {
         let svgForWire = sanitizeSvg(buf.toString("utf8"));
         const needsAssetShaBinding = hasUntaggedExternalizedSvgAssets(svgForWire);
         if (Buffer.byteLength(svgForWire, "utf8") > 75e5 || needsAssetShaBinding) {
-          const realAbs = import_node_fs23.default.realpathSync(abs);
-          const realProjects = import_node_fs23.default.existsSync(PROJECTS_DIR) ? import_node_fs23.default.realpathSync(PROJECTS_DIR) : import_node_path24.default.resolve(PROJECTS_DIR);
-          if (realAbs.startsWith(realProjects + import_node_path24.default.sep)) {
+          const realAbs = import_node_fs24.default.realpathSync(abs);
+          const realProjects = import_node_fs24.default.existsSync(PROJECTS_DIR) ? import_node_fs24.default.realpathSync(PROJECTS_DIR) : import_node_path25.default.resolve(PROJECTS_DIR);
+          if (realAbs.startsWith(realProjects + import_node_path25.default.sep)) {
             const relFromProjects = realAbs.slice(realProjects.length + 1);
-            const projFolderName = relFromProjects.split(import_node_path24.default.sep)[0];
+            const projFolderName = relFromProjects.split(import_node_path25.default.sep)[0];
             if (projFolderName) {
-              const ownerProjDir = import_node_path24.default.join(PROJECTS_DIR, projFolderName);
+              const ownerProjDir = import_node_path25.default.join(PROJECTS_DIR, projFolderName);
               svgForWire = prepareProjectSvgForDisk(svgForWire, ownerProjDir);
             }
           }
@@ -43524,12 +43631,12 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
         if (Buffer.byteLength(safeSvg, "utf8") > 85e5) {
           return {
             isError: true,
-            content: [{ type: "text", text: `SVG \u8131\u6C34\u540E\u4ECD\u8D85\u8FC7 MCP Stdio \u5B89\u5168\u5355\u5E27\u9650\u5236\uFF08>8.5 MB\uFF09\uFF0C\u65E0\u6CD5\u76F4\u63A5\u52A0\u8F7D\uFF1A${import_node_path24.default.basename(abs)}` }]
+            content: [{ type: "text", text: `SVG \u8131\u6C34\u540E\u4ECD\u8D85\u8FC7 MCP Stdio \u5B89\u5168\u5355\u5E27\u9650\u5236\uFF08>8.5 MB\uFF09\uFF0C\u65E0\u6CD5\u76F4\u63A5\u52A0\u8F7D\uFF1A${import_node_path25.default.basename(abs)}` }]
           };
         }
         return {
-          content: [{ type: "text", text: `Loaded SVG ${import_node_path24.default.basename(abs)}` }],
-          structuredContent: { path: abs, name: import_node_path24.default.basename(abs), mime, sizeBytes: st.size, width: dims.width, height: dims.height, svgText: safeSvg }
+          content: [{ type: "text", text: `Loaded SVG ${import_node_path25.default.basename(abs)}` }],
+          structuredContent: { path: abs, name: import_node_path25.default.basename(abs), mime, sizeBytes: st.size, width: dims.width, height: dims.height, svgText: safeSvg }
         };
       }
       const assetSha = import_node_crypto17.default.createHash("sha256").update(buf).digest("hex");
@@ -43540,16 +43647,16 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
           content: [
             {
               type: "text",
-              text: `\u5B89\u5168\u62E6\u622A\uFF1A\u5916\u7F6E\u8D44\u6E90\uFF08${import_node_path24.default.basename(abs)}\uFF09\u7684 SHA-256 \u6458\u8981\u4E0E\u9884\u671F\u4E0D\u7B26\uFF0C\u5DF2\u62D2\u7EDD\u8F7D\u5165\u6F02\u79FB\u7F13\u5B58\u3002`
+              text: `\u5B89\u5168\u62E6\u622A\uFF1A\u5916\u7F6E\u8D44\u6E90\uFF08${import_node_path25.default.basename(abs)}\uFF09\u7684 SHA-256 \u6458\u8981\u4E0E\u9884\u671F\u4E0D\u7B26\uFF0C\u5DF2\u62D2\u7EDD\u8F7D\u5165\u6F02\u79FB\u7F13\u5B58\u3002`
             }
           ]
         };
       }
       return {
-        content: [{ type: "text", text: `Loaded asset ${import_node_path24.default.basename(abs)}` }],
+        content: [{ type: "text", text: `Loaded asset ${import_node_path25.default.basename(abs)}` }],
         structuredContent: {
           path: abs,
-          name: import_node_path24.default.basename(abs),
+          name: import_node_path25.default.basename(abs),
           mime,
           sizeBytes: st.size,
           width: dims.width,
@@ -43587,22 +43694,22 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
         }
       }
       const ext = verifiedSig.ext;
-      const targetFolder = args.projectId ? projectDir(args.projectId) : import_node_path24.default.join(DATA_DIR, "uploads");
+      const targetFolder = args.projectId ? projectDir(args.projectId) : import_node_path25.default.join(DATA_DIR, "uploads");
       ensureDir(targetFolder);
       if (ext === ".svg") {
         const cleanedSvg = sanitizeSvg(decoded.buffer.toString("utf8"));
         const svgSha = import_node_crypto17.default.createHash("sha256").update(cleanedSvg, "utf8").digest("hex");
-        const svgOutPath = import_node_path24.default.join(
+        const svgOutPath = import_node_path25.default.join(
           targetFolder,
           `${sanitizeSlug(args.name || "upload", "upload")}_${svgSha.slice(0, 16)}_${Date.now().toString(36)}${ext}`
         );
         const svgInfo = inspectSvgDocument(cleanedSvg);
-        import_node_fs23.default.writeFileSync(svgOutPath, cleanedSvg, "utf8");
+        import_node_fs24.default.writeFileSync(svgOutPath, cleanedSvg, "utf8");
         return {
-          content: [{ type: "text", text: `Uploaded ${import_node_path24.default.basename(svgOutPath)}` }],
+          content: [{ type: "text", text: `Uploaded ${import_node_path25.default.basename(svgOutPath)}` }],
           structuredContent: {
             path: svgOutPath,
-            name: import_node_path24.default.basename(svgOutPath),
+            name: import_node_path25.default.basename(svgOutPath),
             mime: verifiedSig.mimeType,
             width: svgInfo.width || null,
             height: svgInfo.height || null,
@@ -43612,15 +43719,15 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
         };
       }
       const uploadSha = import_node_crypto17.default.createHash("sha256").update(decoded.buffer).digest("hex");
-      const outPath = import_node_path24.default.join(
+      const outPath = import_node_path25.default.join(
         targetFolder,
         `${sanitizeSlug(args.name || "upload", "upload")}_${uploadSha.slice(0, 16)}_${Date.now().toString(36)}${ext}`
       );
-      import_node_fs23.default.writeFileSync(outPath, decoded.buffer);
+      import_node_fs24.default.writeFileSync(outPath, decoded.buffer);
       const dims = readImageDimensions(outPath);
       if (!dims.width || !dims.height) {
         try {
-          import_node_fs23.default.unlinkSync(outPath);
+          import_node_fs24.default.unlinkSync(outPath);
         } catch {
         }
         return {
@@ -43629,10 +43736,10 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
         };
       }
       return {
-        content: [{ type: "text", text: `Uploaded ${import_node_path24.default.basename(outPath)}` }],
+        content: [{ type: "text", text: `Uploaded ${import_node_path25.default.basename(outPath)}` }],
         structuredContent: {
           path: outPath,
-          name: import_node_path24.default.basename(outPath),
+          name: import_node_path25.default.basename(outPath),
           mime: verifiedSig.mimeType,
           width: dims.width,
           height: dims.height,
@@ -43642,14 +43749,14 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
       };
     }
     if (name === "studio_load_local_svg") {
-      const abs = import_node_path24.default.resolve(expandHome2(args.svgPath));
-      if (!import_node_fs23.default.existsSync(abs) || !import_node_fs23.default.statSync(abs).isFile()) return { isError: true, content: [{ type: "text", text: `SVG \u4E0D\u5B58\u5728\uFF1A${args.svgPath}` }] };
-      const origBytes = import_node_fs23.default.readFileSync(abs);
+      const abs = import_node_path25.default.resolve(expandHome2(args.svgPath));
+      if (!import_node_fs24.default.existsSync(abs) || !import_node_fs24.default.statSync(abs).isFile()) return { isError: true, content: [{ type: "text", text: `SVG \u4E0D\u5B58\u5728\uFF1A${args.svgPath}` }] };
+      const origBytes = import_node_fs24.default.readFileSync(abs);
       const origSha = import_node_crypto17.default.createHash("sha256").update(origBytes).digest("hex");
       const normalizedRaw = sanitizeSvg(unwrapDefsUsesServer(origBytes.toString("utf8")));
       const m = inspectSvgDocument(normalizedRaw);
       const project = createEmptyProject({
-        title: args.title || `SVG \xB7 ${import_node_path24.default.basename(abs, ".svg")}`,
+        title: args.title || `SVG \xB7 ${import_node_path25.default.basename(abs, ".svg")}`,
         mode: "svg",
         sourceImagePath: null,
         width: m.width || 1280,
@@ -43657,14 +43764,14 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
       });
       const pDir = projectDir(project.id);
       const prepared = prepareProjectSvgForDisk(normalizedRaw, pDir);
-      const copied = import_node_path24.default.join(pDir, "editable.svg");
+      const copied = import_node_path25.default.join(pDir, "editable.svg");
       atomicWriteFileBuf(copied, Buffer.from(prepared, "utf8"));
       project.svgPath = copied;
       project.sourceImagePath = copied;
       project.externalSvgSyncedSha = origSha;
       project.internalSvgSyncedSha = import_node_crypto17.default.createHash("sha256").update(prepared, "utf8").digest("hex");
       saveProject(project, true);
-      return { content: [{ type: "text", text: `Opened SVG ${import_node_path24.default.basename(abs)}` }], structuredContent: { project, recentProjects: listProjectSummaries() } };
+      return { content: [{ type: "text", text: `Opened SVG ${import_node_path25.default.basename(abs)}` }], structuredContent: { project, recentProjects: listProjectSummaries() } };
     }
     if (name === "studio_save_project") {
       const incoming = args.project;
@@ -43705,7 +43812,7 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
         ensureDir(pDir);
         const sanitizedProject = sanitizeIncomingProjectFromClient(incoming, existing);
         sanitizedProject.rev = existing.rev;
-        const safeSvgTarget = import_node_path24.default.join(pDir, "editable.svg");
+        const safeSvgTarget = import_node_path25.default.join(pDir, "editable.svg");
         let svgTx = null;
         if (typeof args.svgText === "string" && args.svgText.trim()) {
           const finalSvgText = prepareProjectSvgForDisk(args.svgText, pDir);
@@ -43750,27 +43857,27 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
         const idx = loadIndex({ strict: true });
         const targetDir = projectDir(safeId);
         const isRegistered = (idx.projectIds || []).includes(safeId);
-        const hasProjectJson = import_node_fs23.default.existsSync(import_node_path24.default.join(targetDir, "project.json"));
+        const hasProjectJson = import_node_fs24.default.existsSync(import_node_path25.default.join(targetDir, "project.json"));
         if (!isRegistered && !hasProjectJson) {
           return { isError: true, content: [{ type: "text", text: `\u627E\u4E0D\u5230\u53EF\u5220\u9664\u7684\u5DF2\u767B\u8BB0\u5DE5\u7A0B\uFF1A${safeId}` }] };
         }
         let stagedTrashDir = null;
         let realTarget = null;
-        if (import_node_fs23.default.existsSync(targetDir)) {
-          const lst = import_node_fs23.default.lstatSync(targetDir);
+        if (import_node_fs24.default.existsSync(targetDir)) {
+          const lst = import_node_fs24.default.lstatSync(targetDir);
           if (lst.isSymbolicLink() || !lst.isDirectory()) {
             return { isError: true, content: [{ type: "text", text: "\u5B89\u5168\u62E6\u622A\uFF1A\u62D2\u7EDD\u5220\u9664\u7B26\u53F7\u94FE\u63A5\u6216\u975E\u76EE\u5F55\u5DE5\u7A0B\u76EE\u6807\u3002" }] };
           }
-          const realProjects = import_node_fs23.default.realpathSync(PROJECTS_DIR);
-          realTarget = import_node_fs23.default.realpathSync(targetDir);
-          if (import_node_path24.default.dirname(realTarget) !== realProjects || realTarget === realProjects) {
+          const realProjects = import_node_fs24.default.realpathSync(PROJECTS_DIR);
+          realTarget = import_node_fs24.default.realpathSync(targetDir);
+          if (import_node_path25.default.dirname(realTarget) !== realProjects || realTarget === realProjects) {
             return { isError: true, content: [{ type: "text", text: "\u5B89\u5168\u62E6\u622A\uFF1A\u5DE5\u7A0B\u76EE\u5F55\u8FB9\u754C\u6821\u9A8C\u5931\u8D25\u3002" }] };
           }
-          stagedTrashDir = import_node_path24.default.join(
+          stagedTrashDir = import_node_path25.default.join(
             realProjects,
             `.del-${safeId}-${Date.now().toString(36)}-${import_node_crypto17.default.randomBytes(3).toString("hex")}`
           );
-          import_node_fs23.default.renameSync(realTarget, stagedTrashDir);
+          import_node_fs24.default.renameSync(realTarget, stagedTrashDir);
         }
         let nextIdx;
         try {
@@ -43779,17 +43886,17 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
             if (liveIdx.activeProjectId === safeId) liveIdx.activeProjectId = liveIdx.projectIds[0] || null;
           });
         } catch (idxErr) {
-          if (stagedTrashDir && realTarget && !import_node_fs23.default.existsSync(realTarget) && import_node_fs23.default.existsSync(stagedTrashDir)) {
+          if (stagedTrashDir && realTarget && !import_node_fs24.default.existsSync(realTarget) && import_node_fs24.default.existsSync(stagedTrashDir)) {
             try {
-              import_node_fs23.default.renameSync(stagedTrashDir, realTarget);
+              import_node_fs24.default.renameSync(stagedTrashDir, realTarget);
             } catch {
             }
           }
           throw idxErr;
         }
-        if (stagedTrashDir && import_node_fs23.default.existsSync(stagedTrashDir)) {
+        if (stagedTrashDir && import_node_fs24.default.existsSync(stagedTrashDir)) {
           try {
-            import_node_fs23.default.rmSync(stagedTrashDir, { recursive: true, force: true });
+            import_node_fs24.default.rmSync(stagedTrashDir, { recursive: true, force: true });
           } catch {
           }
         }
@@ -43811,7 +43918,7 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
       try {
         let existing = {};
         try {
-          const rawCfg = import_node_fs23.default.readFileSync(CONFIG_FILE, "utf8");
+          const rawCfg = import_node_fs24.default.readFileSync(CONFIG_FILE, "utf8");
           const parsed = JSON.parse(rawCfg);
           if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
             throw new Error("\u914D\u7F6E\u6587\u4EF6\u5185\u5BB9\u4E0D\u662F\u6709\u6548\u7684 JSON \u5BF9\u8C61");
@@ -43932,8 +44039,8 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
       };
       const saveClip = (source, clip) => {
         const project = resolveOrCreateProject(projectId, "video", "Google Flow");
-        clip.path = import_node_path24.default.join(projectDir(project.id), clip.id + ".mp4");
-        import_node_fs23.default.copyFileSync(source, clip.path, import_node_fs23.default.constants.COPYFILE_EXCL);
+        clip.path = import_node_path25.default.join(projectDir(project.id), clip.id + ".mp4");
+        import_node_fs24.default.copyFileSync(source, clip.path, import_node_fs24.default.constants.COPYFILE_EXCL);
         const updated = commitProject(project.id, (latest) => {
           if (latest.mode === "extract" && !latest.layers?.length && !latest.sourceImagePath && !latest.svgPath) {
             latest.mode = "video";
@@ -43968,17 +44075,22 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
             ensureDownloadProject("video");
             return commitFlowMp4(source, signal, saveClip);
           }
-          if (import_node_fs23.default.statSync(source).size > MAX_INLINE_UPLOAD_BYTES) throw new Error("\u56FE\u7247\u8D85\u8FC7 6 MB\u3002");
-          return saveImage(import_node_fs23.default.readFileSync(source), true);
+          if (import_node_fs24.default.statSync(source).size > MAX_INLINE_UPLOAD_BYTES) throw new Error("\u56FE\u7247\u8D85\u8FC7 6 MB\u3002");
+          return saveImage(import_node_fs24.default.readFileSync(source), true);
         };
         const options = { signal, save, progress: (progress, total, message2) => onProgress({ progress, total, message: message2 }) };
         if (String(args.action).startsWith("browser")) result = await flowBrowser.app(args, save);
+        else if (windowsFolders && ["windowsPickDownloads", "windowsResetDownloads"].includes(args.action))
+          result = { downloads: await windowsFolders.change(args.action, signal) };
         else if (windowsFlow || String(args.action).startsWith("mac") || String(args.linkId).startsWith("mac-") || args.action === "status" && desktopFlow.active()) result = await desktopFlow.request(args, options);
         else {
           result = await flowStudio.request(args, options);
           if (args.action === "status" || args.action === "disconnect") result.mac = await desktopFlow.support(signal);
         }
-        if (windowsFlow && result && !String(args.action).startsWith("browser")) result = { ...result, desktop: "windows" };
+        if (windowsFlow && result && !String(args.action).startsWith("browser")) {
+          result = { ...result, desktop: "windows" };
+          if (args.action === "status" || result.connected) result.downloads = windowsFolders.label();
+        }
       }
       return { content: [{ type: "text", text: "Google Flow" }], structuredContent: result };
     }

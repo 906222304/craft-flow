@@ -215,6 +215,7 @@ function execute(q) {
     }
     for(const c of list(doc,"AXChildren"))check(c,0);
     if(welcome)return {waiting:true,welcome:true};
+    if(q.op==="follow" && !blocked && projects && !buttons.length)return {waiting:true,needsProjects:true};
     if(blocked || !projects || buttons.length!==1)return {waiting:true};
     const homeDoc=key(doc)+"/"+url.split("?")[0];
     if(q.op==="follow")return {homeDoc:homeDoc};
@@ -269,7 +270,10 @@ function execute(q) {
     const get=(role,re)=>unique(find(role,re),"CONTROL").e;
     if(q.op==="follow" && find("AXButton",/^(Get started|开始使用|開始使用)$/i).length &&
        !find("AXButton",/^(Start generation|开始生成)$/i).length)return {welcome:true};
-    const title=unique(find("AXHeading",/^.{1,160}$/),"PAGE").name;
+    const headings=find("AXHeading",/.*/);
+    const primary=headings.filter(n=>Number(val(n.e,"AXValue"))===1);
+    const title=unique(primary.length ? primary : headings,"PAGE").name;
+    if(!/^.{1,160}$/.test(title))stop("PAGE");
     if(ref && (q.op!=="account" || ref.title!==undefined) && title!==ref.title)stop("CHANGED");
     return {get:get,find:find,title:title,items:items,radio:radio,text:text,pending:pending,panels:panels};
   }

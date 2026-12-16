@@ -107,7 +107,7 @@
 | --- | --- | --- |
 | Mac | [下载 0.3.6 正式版 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.6/Craft-Flow-0.3.6-Mac.zip) · [安装与卸载](FLOW_QUICKSTART.md) | 连接 Chrome 需要为 Antigravity 开启辅助功能权限。可使用 App 自带的 Node.js。建议将 Chrome 和 Flow 界面设为简体中文或英文。 |
 | Mac 音乐预览 | [下载 0.4.1 预览版 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.4.1-preview/Craft-Flow-0.4.1-Mac-preview.zip) · [预览说明](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.1-preview) | 试用 Flow Music 或 Lyria 4 API。免 Key 音乐使用独立积分，自动取回仍待插件内全流程实测。正式版和预览版请二选一。 |
-| Windows x64 | [下载 0.3.5 预览版 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.5/Craft-Flow-0.3.5-Windows-x64-preview.zip) · [安装](WINDOWS_QUICKSTART.md) · [测试清单](WINDOWS_VERIFY.md) | 仅供测试。两个原生组件尚未签名，真实登录、扣点与自动取回待 Windows 真机验证。系统拦截时请停止，保留安全设置。 |
+| Windows x64 | [下载 0.4.1 预览版 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.4.1-windows-preview/Craft-Flow-0.4.1-Windows-x64-preview.zip) · [安装](WINDOWS_QUICKSTART.md) · [测试清单](WINDOWS_VERIFY.md) | 仅供测试。两个原生组件尚未签名，真实登录、扣点与自动取回待 Windows 真机验证。系统拦截时请停止，保留安全设置。 |
 
 1. 解压对应平台的 ZIP，找到含有 `plugin.json` 的整个 `craft-flow` 文件夹。升级前先取回待处理作品，把旧版文件夹移出插件目录备份。保留原有的插件数据目录。
 2. 在 Mac 访达按 **⇧⌘G**，粘贴 `~/.gemini/config/plugins/`。在 Windows 资源管理器地址栏粘贴 `%USERPROFILE%\.gemini\config\plugins\`。缺少的目录可以逐级创建。

@@ -20,6 +20,25 @@ function Test-CraftFlowComponent([string]$File, [string]$Label) {
     }
     Write-Output "$Label OK"
 }
+function Test-CraftFlowProjectControls([object[]]$Controls) {
+    # Date groups add H2s. Match the driver's unique project H1 or a
+    # single heading from an older provider with no heading levels.
+    $headings = @($controls | Where-Object { $_.heading -or $_.aria -eq 'heading' })
+    $titles = @($headings | Where-Object { $_.headingLevel -eq 1 })
+    if ($titles.Count -eq 0 -and $headings.Count -eq 1 -and $null -eq $headings[0].headingLevel) {
+        $titles = $headings
+    }
+    $checks = [ordered]@{
+        Heading = $titles.Count
+        DateOrOtherHeadings = $headings.Count - $titles.Count
+        Prompt = @($controls | Where-Object { ($_.role -eq 'Edit' -or $_.aria -eq 'textbox') -and $null -ne $_.value }).Count
+        Buttons = @($controls | Where-Object { $_.role -eq 'Button' }).Count
+    }
+    foreach ($item in $checks.GetEnumerator()) { Write-Output ("{0} {1}" -f $item.Key,$item.Value) }
+    if ($checks.Heading -ne 1 -or ([string]$titles[0].name).Trim() -notmatch '^.{1,160}$' -or $checks.Prompt -ne 1 -or $checks.Buttons -lt 2) {
+        throw 'Project controls incomplete. No action was taken.'
+    }
+}
 Test-CraftFlowComponent $ui 'UI Automation'
 Test-CraftFlowComponent $media 'Media Foundation'
 if (-not $Flow) { return }
@@ -49,19 +68,13 @@ if (-not $process.Start()) { throw 'Cannot start UI Automation.' }
 try {
     $result = Read-CraftFlowControls 'windows' @()
     $selected = @($result.windows | Where-Object { $_.front -and -not $_.minimized -and $_.url -match '^https://flow\.google\.com/(u/[0-9]+/)?project/[0-9a-f-]{36}/?$' })
-    if ($selected.Count -ne 1) { throw 'Select a Flow project in the front Chrome window and try again.' }
+    if ($selected.Count -ne 1) {
+        if ($result.incomplete) { throw 'Could not identify a unique Flow document. Keep one unminimized Flow project in front of Chrome and retry the check.' }
+        throw 'Select a Flow project in the front Chrome window and try again.'
+    }
     $w = $selected[0]
     $page = Read-CraftFlowControls 'snapshot' @($w.pid, $w.window, $w.doc, $w.url)
-    $controls = @($page.nodes)
-    $checks = [ordered]@{
-        Heading = @($controls | Where-Object { $_.heading -or $_.aria -eq 'heading' }).Count
-        Prompt = @($controls | Where-Object { ($_.role -eq 'Edit' -or $_.aria -eq 'textbox') -and $null -ne $_.value }).Count
-        Buttons = @($controls | Where-Object { $_.role -eq 'Button' }).Count
-    }
-    foreach ($item in $checks.GetEnumerator()) { Write-Output ("{0} {1}" -f $item.Key,$item.Value) }
-    if ($checks.Heading -ne 1 -or $checks.Prompt -ne 1 -or $checks.Buttons -lt 2) {
-        throw 'Project controls incomplete. No action was taken.'
-    }
+    Test-CraftFlowProjectControls -Controls @($page.nodes)
     Write-Output 'Selected project controls visible. Check account and cost separately inside Craft Flow.'
 } finally {
     if (-not $process.HasExited) {

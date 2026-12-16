@@ -10,6 +10,10 @@
 4. 有第二个 Gmail 时，在另一个普通 Chrome 窗口选中它的 Flow 项目。回插件切换账号，核对邮箱、项目和余额，确认旧报价已清空。再次打开面板检查连接。若只有一个账号，记录此项未测。
 5. 有可用样片时，尝试将已下载的原图和 MP4 分别拖入面板，核对图层显示和时间线播放。把手动导入和自动回传的结果分开记录。
 
+### 复测 Chrome 158 和 159 的项目识别
+
+请用插件文件夹里**同一版本**的 `verify-windows.ps1` 和 `dist/windows/flow-ui.exe`。如果首页停在 Quick Flows，选「项目」(Projects)。先打开已有图片或视频的项目，即使素材按「今天」等日期分组，也应显示正确的项目名。下方 `-Flow` 检查应显示 `Heading 1`，允许出现额外的分组标题。确认网页上 Flow Agent 已关闭、输入框为空，再在插件内查价，看到报价就停。若失败，请只提供版本、失败步骤和脱敏后的诊断结果。
+
 ## 可选诊断
 
 在资源管理器打开已安装的 craft-flow 文件夹。在此目录打开 PowerShell，使用普通权限。请先确认文件来源可信。若系统或单位策略限制运行，请停止，记录错误并反馈。不要绕过执行策略或关闭安全保护。
@@ -37,6 +41,8 @@
 请记录插件、Windows、Chrome、Antigravity 的版本，以及操作步骤、预期结果、实际结果、首次出错位置和是否扣点。请不要附带密码、验证码、Cookie、API Key、完整邮箱、项目链接或敏感作品。区分真实等待和人为延后检查。
 
 ## English
+
+For Chrome 158 and 159, use the script and helper from the same ZIP. Switch from Quick Flows to Projects and open a project containing date groups. The `-Flow` check should show `Heading 1` even with other headings. With Flow Agent off and the web prompt empty, check credits in the panel and stop at the quote. Do not share email addresses, project URLs or credentials.
 
 This optional test plan follows the [Windows quick start](./WINDOWS_QUICKSTART.md). Both Windows helpers are unsigned. Windows device verification is pending.
 

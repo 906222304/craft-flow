@@ -22,8 +22,9 @@ test("Mac stable, Mac music preview and Windows preview have separate working do
     assert.ok(read(guide).includes("/releases/tag/v"+stable+")"),guide);
   }
   const preview=read("docs/WINDOWS_QUICKSTART.md").match(/^# Craft Flow · Windows x64 预览版 (\d+\.\d+\.\d+)$/m)?.[1];
-  assert.ok(preview && preview!==version && preview!==stable);
-  const windows=download+preview+"/Craft-Flow-"+preview+"-Windows-x64-preview.zip";
+  assert.ok(preview && preview!==stable);
+  assert.ok(read("docs/INSTALL_AGENT.md").includes("/releases/tag/v"+preview+"-windows-preview)"));
+  const windows=download+preview+"-windows-preview/Craft-Flow-"+preview+"-Windows-x64-preview.zip";
   for (const guide of ["README.md","docs/README.zh-CN.md"]) {
     const body=read(guide);
     assert.ok(body.includes("]("+musicZip+")"));

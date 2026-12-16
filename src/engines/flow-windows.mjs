@@ -14,6 +14,7 @@ const bound=({pid,window,doc,url})=>({pid,window,doc,url});
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const visibleWindow=w=>validTarget(w) && typeof w.doc==="string" && !!w.doc && (isHome(w.url) || canonicalProject(w.url));
 const projectPage=w=>!!canonicalProject(w.url);
+const agentOff=page=>page.get(["CheckBox","Button"],labels.agent).selected===false;
 const validateUrl=url=>{
   if(url!==home && !canonicalProject(url))fail("CHANGED");
   return url;
@@ -21,7 +22,7 @@ const validateUrl=url=>{
 
 // The MCP service owns approvals, local project IDs, recovery and selection.
 // This driver only understands one visible Flow page and a single operation.
-export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,now=Date.now}={}){
+export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,now=Date.now,folders,watchOriginal=watchFlowOriginal}={}){
   async function run(q,signal){
     signal?.throwIfAborted();
     try{return await withClient(async client=>{
@@ -91,7 +92,13 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
       async function snapshot(){
         const page=windowsPage((await call("snapshot",...address)).nodes,fail);
         if(projectPage(w) && !(q.op==="follow" && page.welcome)){
-          const heading=page.get("Heading",/^.{1,160}$/u,"PAGE").name;
+          // Flow groups existing media under date headings. A lone heading
+          // without a level remains valid for older accessibility providers.
+          const headings=page.find("Heading");
+          const primary=headings.filter(node=>node.headingLevel===1);
+          const node=unique(primary.length ? primary : headings,fail,"PAGE");
+          if((node.headingLevel!==undefined && node.headingLevel!==1) || !/^.{1,160}$/u.test(node.name))fail("PAGE");
+          const heading=node.name;
           if(title!==undefined && title!==heading)fail("CHANGED");
           title=heading;
         }
@@ -116,9 +123,11 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
         const page=await snapshot();
         if(page.welcome && q.op==="follow")return {waiting:true,welcome:true};
         const buttons=page.find("Button",labels.newProject);
-        const ready=!page.welcome && !page.menu && !page.find("Dialog").length &&
-          page.find(["RadioButton","TabItem","Button"],/^(Projects|项目|專案)$/i).length===1 &&
-          buttons.length===1 && buttons[0].enabled===true;
+        const projects=page.find(["RadioButton","TabItem","Button"],/^(Projects|项目|專案)$/i);
+        const clear=!page.welcome && !page.menu && !page.find("Dialog").length && projects.length===1;
+        if(q.op==="follow" && clear && !buttons.length && projects[0].selected!==true)
+          return {waiting:true,needsProjects:true};
+        const ready=clear && projects[0].selected!==false && buttons.length===1 && buttons[0].enabled===true;
         const homeDoc=w.doc+"/"+w.url;
         if(q.op==="follow")return ready?{homeDoc}:{waiting:true};
         if(!ready || q.homeDoc!==homeDoc)fail("CHANGED");
@@ -131,7 +140,7 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
         const submit=s.get("Button",labels.start);
         const settings=s.get(["Button","ComboBox"],labels.trigger);
         if(empty && (typeof input.value!=="string" || clean(input.value) || submit.enabled!==false ||
-          s.get("CheckBox",labels.agent).selected!==false))fail("DRAFT");
+          !agentOff(s)))fail("DRAFT");
         return {input,submit,settings};
       }
       function clearMenus(s){
@@ -236,7 +245,7 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
       clearMenus(after);
       const ready=editor(after,false);
       if(ready.input.id!==input.id || clean(ready.input.value)!==q.prompt || ready.submit.enabled!==true ||
-         after.pending.length || after.get("CheckBox",labels.agent).selected!==false ||
+         after.pending.length || !agentOff(after) ||
          !same(after.media,q.before) || !(q.expires>now()))fail("INPUT");
       signal?.throwIfAborted();
       // The receipt is already durable. Once the request leaves this process,
@@ -255,10 +264,10 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
     await run({op:"window",url:validateUrl(url)});
   }
   async function watch(title,file,options){
-    const {downloads}=await withClient(client=>client.call("support"),options.signal);
+    const downloads=folders?.resolve() ?? (await withClient(client=>client.call("support"),options.signal)).downloads;
     if(typeof downloads!=="string" || !/^[A-Z]:[\\/]/i.test(downloads) ||
        !path.win32.isAbsolute(downloads) || path.win32.parse(downloads).root===downloads)fail("ORIGINAL");
-    return watchFlowOriginal(title,file,{...options,directory:downloads});
+    return watchOriginal(title,file,{...options,directory:downloads});
   }
   return {run,open,watch};
 }

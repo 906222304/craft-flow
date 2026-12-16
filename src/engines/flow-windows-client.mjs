@@ -1,15 +1,36 @@
-import {spawn} from "node:child_process";
+import {execFile,spawn} from "node:child_process";
 import path from "node:path";
+import {promisify} from "node:util";
 
 // One short-lived UI Automation process per operation. The renderer has no
 // generic action/selector endpoint. Only this module talks to the local helper.
-export function windowsClient({helper=path.join(typeof __dirname==="string" ? __dirname : path.dirname(path.resolve(process.argv[1] || "dist/server.cjs")),"windows","flow-ui.exe"), start=spawn, timeout=35_000}={}) {
+function helperPath(){
+  return path.join(typeof __dirname==="string" ? __dirname : path.dirname(path.resolve(process.argv[1] || "dist/server.cjs")),"windows","flow-ui.exe");
+}
+function helperEnv(){
+  const env={};
+  for(const name of ["SystemRoot","SystemDrive","LOCALAPPDATA","APPDATA","USERPROFILE","ProgramFiles","ProgramFiles(x86)","ProgramW6432","TEMP","TMP","PUBLIC","ProgramData","ALLUSERSPROFILE","HOMEDRIVE","HOMEPATH","USERNAME","USERDOMAIN","WINDIR","COMSPEC","PATH"]){
+    if(process.env[name])env[name]=process.env[name];
+  }
+  return env;
+}
+
+// The separate helper exits after one native folder dialog. Never accept a
+// renderer-supplied path or return helper stderr (which may contain paths).
+export async function pickWindowsDownloads(signal){
+  const {stdout}=await promisify(execFile)(helperPath(),["--pick-downloads"],{
+    windowsHide:true,env:helperEnv(),signal,timeout:120_000,maxBuffer:128*1024,encoding:"utf8"
+  });
+  const result=JSON.parse(stdout);
+  if(result?.cancelled===true)return null;
+  if(typeof result?.directory!=="string")throw new Error("Folder selection failed");
+  return result.directory;
+}
+
+export function windowsClient({helper=helperPath(), start=spawn, timeout=35_000}={}) {
   return async function withClient(operation,signal) {
     signal?.throwIfAborted();
-    const env={};
-    for(const name of ["SystemRoot","SystemDrive","LOCALAPPDATA","APPDATA","USERPROFILE","ProgramFiles","ProgramFiles(x86)","ProgramW6432","TEMP","TMP","PUBLIC","ProgramData","ALLUSERSPROFILE","HOMEDRIVE","HOMEPATH","USERNAME","USERDOMAIN","WINDIR","COMSPEC","PATH"]){
-      if(process.env[name])env[name]=process.env[name];
-    }
+    const env=helperEnv();
     const child=start(helper,["--stdio"],{windowsHide:true,stdio:["pipe","pipe","ignore"],env});
     let buffer="",pending,ended=false;
     function finish() {

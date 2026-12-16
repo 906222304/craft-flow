@@ -22,15 +22,18 @@ function fixture(t) {
     const nodes=[];
     const add=(id,role,name,props={})=>nodes.push({id,role,name,parent:"",enabled:true,...props});
     if(win.url===home){
-      add("projects","RadioButton","Projects",{selected:true});
-      add("new","Button","New project");
+      add("projects","RadioButton",s.zh?"项目":"Projects",{selected:!s.quickFlows});
+      if(s.quickFlows)add("quick","TabItem","Quick Flows",{selected:true});
+      else add("new","Button","New project");
       if(s.welcome)add("welcome","Button","Get started");
       return nodes;
     }
-    add("heading","Text",s.title,{heading:true,aria:"heading"});
+    add("heading","Text",s.title,{heading:true,aria:"heading",headingLevel:s.level});
+    for(const [i,level] of (s.moreHeadings||[]).entries())
+      add("date"+i,"Text",i?"Yesterday":"Today",{heading:true,headingLevel:level});
     add("owner","Button",s.zh?"账号详情":"Account details");
     add("input","Edit","What do you want to create?",{aria:"textbox",value:s.value});
-    add("agent","CheckBox","Flow Agent",{selected:s.agent});
+    add("agent",s.agentRole||"CheckBox","Flow Agent",{selected:s.agent});
     add("settings","Button","Settings trigger");
     add("submit","Button","Start generation",{enabled:!!s.value});
     // Similar-looking unrelated text in the canvas must never count as the owner.
@@ -133,6 +136,57 @@ function fixture(t) {
   return {run,connect,prepare,s,actions,opened,win};
 }
 
+test("Windows project title uses the unique H1, ignoring date groups but rejecting ambiguous headings",async t=>{
+  const {s,connect,run,actions}=fixture(t);
+  s.level=1;
+  s.moreHeadings=[2,2];
+  s.items=[{mode:"image",title:"Blue boat"}];
+  const ref=await connect();
+  assert.equal(ref.title,s.title);
+  s.title="Different project";
+  await assert.rejects(run({op:"quote",mode:"image",ref,expectedEmail:email}),{macCode:"CHANGED"});
+  for(const [level,moreHeadings] of [[1,[1,2]],[2,[]],[undefined,[undefined]],[1,[1]]]){
+    Object.assign(s,{level,moreHeadings});
+    await assert.rejects(connect(),{macCode:"PAGE"});
+  }
+  s.level=undefined;
+  s.moreHeadings=[];
+  assert.equal((await connect()).title,s.title);
+  assert.deepEqual(actions,[]);
+});
+
+test("Windows Flow Agent button requires explicit off at quote and again after input",async t=>{
+  const {s,prepare,run,actions}=fixture(t);
+  s.agentRole="Button";
+  for(const agent of [true,undefined,2]){
+    s.agent=agent;
+    await assert.rejects(prepare(),{macCode:"DRAFT"});
+  }
+  s.agent=false;
+  const approved=await prepare();
+  s.onAction=id=>{if(id==="input")s.agent=true;};
+  await assert.rejects(run(approved),{macCode:"INPUT"});
+  assert.ok(!actions.includes("submit") && !actions.includes("agent"));
+});
+
+test("Windows Quick Flows prompts for Projects without switching tabs or creating a project",async t=>{
+  const {run,s,win,actions}=fixture(t);
+  win.url=home;
+  const {target}=await run({op:"window",url:home});
+  s.quickFlows=true;
+  for(const zh of [true,false]){
+    s.zh=zh;
+    assert.deepEqual(await run({op:"follow",target}),{waiting:true,needsProjects:true});
+  }
+  await assert.rejects(run({op:"new",target,homeDoc:win.doc+"/"+home}),{macCode:"CHANGED"});
+  s.welcome=true;
+  assert.deepEqual(await run({op:"follow",target}),{waiting:true,welcome:true});
+  s.welcome=false;
+  s.quickFlows=false;
+  assert.ok((await run({op:"follow",target})).homeDoc);
+  assert.deepEqual(actions,[]);
+});
+
 test("Windows UIA follows only the selected Flow home and requires a fresh project confirmation after navigation",async t=>{
   const {run,s,actions,opened,win}=fixture(t);
   win.url=home;
@@ -181,6 +235,7 @@ test("Windows UIA never substitutes another tab for a selected project or picks 
 
 for(const mode of ["image","video"])test(`Windows UIA ${mode} goes from panel quote through one submission, queue and original-size import`,async t=>{
   const {s,actions,run}=fixture(t);
+  if(mode==="image")s.agentRole="Button";
   s.price=mode==="image"?0:8;
   const result={mode,title:"Blue boat"};
   let watched,imports=0;

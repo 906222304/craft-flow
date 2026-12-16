@@ -89,6 +89,9 @@ test("Interactive sign-in waits through loading and creates at most one blank pr
   await assert.rejects(send("macCreate",{taskId}));
   await assert.rejects(send("macPoll",{taskId:"other"}));
   assert.equal((await send("macPoll",{taskId})).stage,"waiting");
+  state.poll={waiting:true,needsProjects:true};
+  assert.deepEqual(await send("macPoll",{taskId}),{taskId,stage:"waiting",needsProjects:true});
+  await assert.rejects(send("macCreate",{taskId}));
   await send("macShow",{taskId});
   state.poll=Object.assign(new Error("loading"),{macCode:"PAGE"});
   assert.equal((await send("macPoll",{taskId})).stage,"waiting");

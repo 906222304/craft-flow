@@ -87,6 +87,8 @@ function releaseBytes(name,source) {
       "Leave sign-in, verification, welcome prompts, permissions, new project creation and spending to the user. "+
       "Never assume a balance or that a request succeeded. If verification fails, stop and offer manual import.\n\n")
       .replaceAll("This Mac","This PC")
+      .replace("project and Downloads first","project and chosen download folder first")
+      .replace("new filenames in Downloads","new filenames in the chosen download folder")
       .replace(/^- \*\*Flow Music\*\* [\s\S]*?(?=^- \*\*Lyria API\*\* )/m,
         "- **Flow Music** uses separate music credits without an API key. On Windows,\n"+
         "  choose **Open Flow Music**. Let the user sign in, handle any Google One\n"+

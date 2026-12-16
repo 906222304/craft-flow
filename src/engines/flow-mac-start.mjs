@@ -225,6 +225,7 @@ export function macOnboarding({run, open, now, sleep}) {
     }
     return {taskId:job.id, stage:job.created ? "creating" : "waiting",
       ...(result.welcome ? {welcome:true} : {}),
+      ...(!job.url && !job.created && result.needsProjects ? {needsProjects:true} : {}),
       ...(now()-job.since>=20_000 ? {delayed:true} : {})};
   }
   function stop(id) {

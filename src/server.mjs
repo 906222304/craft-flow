@@ -93,6 +93,7 @@ import {
 } from "./engines/plaza.mjs";
 import { createFlowStudio } from "./engines/flow-studio.mjs";
 import { createMacFlow } from "./engines/flow-mac.mjs";
+import { windowsDownloads } from "./engines/flow-windows-downloads.mjs";
 import { createWindowsFlowDriver } from "./engines/flow-windows.mjs";
 import { accountBook } from "./engines/flow-account-book.mjs";
 import { macProjectBookmark } from "./engines/flow-mac-start.mjs";
@@ -192,7 +193,8 @@ const studioMusic = createFlowMusic({
   },
 });
 const flowStudio = createFlowStudio(DATA_DIR);
-const windowsFlow=process.platform==="win32" ? createWindowsFlowDriver() : null;
+const windowsFolders=process.platform==="win32" ? windowsDownloads(DATA_DIR,atomicWriteJson) : null;
+const windowsFlow=windowsFolders ? createWindowsFlowDriver({folders:windowsFolders}) : null;
 const desktopFlow = createMacFlow({
   ...windowsFlow,
   book:accountBook(DATA_DIR,atomicWriteJson),
@@ -3670,6 +3672,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
         properties: {
           action: { type: "string", enum: ["open", "image", "upload", "cancel", "disconnect", "status", "quote", "generate", "latest",
             "browserStart", "browserStatus", "browserConfirm", "browserStop", "browserReceive",
+            ...(windowsFolders ? ["windowsPickDownloads","windowsResetDownloads"] : []),
             "macAccounts", "macSwitch", "macAddAccount", "macForgetAccount",
             "macConnect", "macTrack", "macImport", "macRecover", "macReview", "macOpenOriginal", "macCollect", "macEndRecovery", "macOpen", "macPermission", "macStart", "macPoll",
             "macCreate", "macShow", "macSelect", "macUseWindow", "macStop", "macResume", "macContinue", "macForget"] },
@@ -6716,13 +6719,18 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
         };
         const options = { signal, save, progress: (progress, total, message) => onProgress({progress, total, message}) };
         if (String(args.action).startsWith("browser")) result = await flowBrowser.app(args, save);
+        else if (windowsFolders && ["windowsPickDownloads","windowsResetDownloads"].includes(args.action))
+          result = {downloads:await windowsFolders.change(args.action,signal)};
         else if (windowsFlow || String(args.action).startsWith("mac") || String(args.linkId).startsWith("mac-") ||
                  (args.action === "status" && desktopFlow.active())) result = await desktopFlow.request(args, options);
         else {
           result = await flowStudio.request(args, options);
           if (args.action === "status" || args.action === "disconnect") result.mac = await desktopFlow.support(signal);
         }
-        if(windowsFlow && result && !String(args.action).startsWith("browser"))result={...result,desktop:"windows"};
+        if(windowsFlow && result && !String(args.action).startsWith("browser")){
+          result={...result,desktop:"windows"};
+          if(args.action==="status" || result.connected)result.downloads=windowsFolders.label();
+        }
       }
       return { content: [{ type: "text", text: "Google Flow" }], structuredContent: result };
     }
