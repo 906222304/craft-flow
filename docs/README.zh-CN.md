@@ -5,8 +5,9 @@
 <h1 align="center">Craft Flow</h1>
 
 <p align="center">
-  <strong>在 Antigravity 侧栏用自己的 Google Flow 积分生图、生视频。原图进入图层，视频进入时间线。</strong><br />
-  <sub>Flow 积分流程无需 API Key 或 Chrome 扩展 &bull; 多 Gmail 隔离切换 &bull; 生图、生视频先查价再确认 &bull; 12 个创作模块 &bull; 8 套开源工作流 &bull; Mac 0.4.1 可预览 Lyria 4 &bull; MIT 开源</sub>
+  <strong>Google Antigravity 里的 AI 原生创作工作室</strong><br />
+  让 AI 助手排镜头、改标题，再到侧栏微调剪辑和排版。<br />
+  <sub>用自己的 Google Flow 积分生图、生视频，无需 API Key 或 Chrome 扩展。</sub>
 </p>
 
 <p align="center">
@@ -28,15 +29,21 @@
 <p align="center">
   <img src="hero-preview-zh.png" alt="海边的蓝色纸船和 Craft Flow 的 Google Flow 查价面板。账号与报价为示例。" width="100%" />
 </p>
-<p align="center"><sub>在常用 Chrome 里登录 Google，回到 Craft Flow 写提示词、核对积分报价并确认生成，原图自动进入图层、视频自动进入时间线。</sub></p>
+<p align="center"><sub>纸船图片由 Google Flow 生成，面板中的账号与积分报价为示例。</sub></p>
 
-## 为什么做 Craft Flow
+## 为什么选 Craft Flow
 
-**在 Antigravity 里用自己的 Google Flow 积分生图、生视频。** 在常用 Chrome 中登录 Google 后，回到 Craft Flow 写提示词、看报价、确认生成。取回的图片进入图层，视频进入时间线。这个流程无需 API Key，也无需另装 Chrome 扩展。
+**你和 AI 助手编辑的是同一个工程。** 有了纸船的图片和视频，就可以在 Antigravity 里告诉助手你想怎么剪。
 
-| | |
+> 用 Craft Flow 把纸船这张图放在片头，停留两秒，再接上视频，保留原声。打开时间线让我调一下，先别导出。
+
+打开侧栏的 **剪成片**，你可以手动调整镜头顺序和转场时长，也可以接着说「把视频开头那一秒剪掉」。用已有素材做这些剪辑，不消耗 Flow 积分。
+
+需要新素材时，先在常用的 Chrome 窗口登录 Google，再回到 **Google Flow** 面板查看所需积分、确认生成。取回的图片进入图层，视频进入时间线。
+
+| 功能 | 你可以怎么用 |
 | --- | --- |
-| 🎟️ **使用自己的 Google Flow 积分** | 在常用 Chrome 登录，回到插件生成和取回作品。无需 API Key 或浏览器扩展，插件不读取密码或 Cookie。 |
+| 💬 **在对话里改图** | 打开带可编辑文字的 SVG 海报，告诉助手「把标题改成《纸船出海》，保留字号和位置」。回到画布上，双击标题就能继续修改。 |
 | 🧾 **先查价再确认，可恢复排队任务** | 点 **查看所需积分** 核对模型、比例和点数，再决定是否提交。提交后 30 分钟内可恢复检查，7 天内可尝试找回作品。找回时不会重新提交生成。 |
 | 👤 **多 Gmail 换号与草稿隔离** | 支持在面板里切换多个 Gmail 账号（本机仅以打码邮箱和摘要记住最近最多 10 个账号），换号自动隔离提示词草稿，避免串号误发。 |
 | 🧊 **4 层 RGBA 3D 拆层与可编辑 SVG** | 摆放图层、查看 3D 爆炸拆层、双击直改分层 SVG 矢量文字、裁剪时间线均可在本机完成。配置 Gemini API Key 或 Vertex AI 后还支持自动拆层和 8K 透明图层放大。 |

@@ -5,8 +5,9 @@
 <h1 align="center">Craft Flow</h1>
 
 <p align="center">
-  <strong>Create images and videos in Antigravity with your own Google Flow credits — then refine layers, SVG text, music and timelines locally.</strong><br />
-  <sub>No API key or Chrome extension for Flow credits &bull; Multi-Gmail isolated drafts &bull; Image and video quotes &bull; 12 creative modules &bull; 8 Open Flow Packs &bull; Lyria 4 in the Mac 0.4.1 preview &bull; MIT Open Source</sub>
+  <strong>AI-native creative studio for Google Antigravity</strong><br />
+  Ask AI to arrange shots or revise a headline in chat. Fine-tune timing and typography in the sidebar.<br />
+  <sub>Generate images and videos with your own Google Flow credits. No API key or Chrome extension required for Flow.</sub>
 </p>
 
 <p align="center">
@@ -28,15 +29,21 @@
 <p align="center">
   <img src="docs/hero-preview.png" alt="A blue paper sailboat and the Google Flow price check in Craft Flow. The account and price are examples." width="100%" />
 </p>
-<p align="center"><sub>Sign in to Google in your regular Chrome window, check exact Flow credit costs in Craft Flow, confirm once, and bring original images into layers and videos into your timeline.</sub></p>
+<p align="center"><sub>The paper boat was created in Google Flow. The account and credit quote shown here are examples.</sub></p>
 
 ## Why Craft Flow
 
-**Create images and videos in Antigravity with your own Google Flow credits.** Sign in to Google in your usual Chrome window. Write a prompt, check the price and confirm in Craft Flow. Imported images become layers and videos become timeline clips. No API key or Chrome extension is required for this workflow.
+**You and your AI assistant edit the same project.** Once you have a paper boat image and a video, try asking Antigravity for a rough cut.
 
-| | |
+> In Craft Flow, show the paper boat image for two seconds, then play the video with its original sound. Open the timeline for me and hold off on exporting.
+
+In **Scene Builder**, rearrange the shots and adjust the crossfade yourself, or ask the assistant to “skip the first second of the video.” Editing existing clips this way uses no Flow credits.
+
+To create new images or videos with **Google Flow credits**, sign in through regular Chrome. Check the price and confirm generation in the **Google Flow** panel. Imported images become layers and videos become timeline clips.
+
+| Feature | What you can do |
 | --- | --- |
-| 🎟️ **Spend your own Google Flow credits** | Connect directly to your regular Chrome window without an API key, Chrome extension, or cookie scraping. Generated originals auto-import straight into local layers and timeline clips. |
+| 💬 **Edit a design in chat** | Open an SVG poster with editable text and ask, “Change the headline to Paper Boat at Sea. Keep its size and position.” Double-click the headline on the canvas to keep editing. |
 | 🧾 **Check price first, recover safely** | Click **Check credits** to inspect the exact model, aspect ratio and credit quote before spending anything. Resume queued checks within 30 minutes or look for completed work for up to 7 days without resubmitting. |
 | 👤 **Multi-Gmail switching with isolated drafts** | Switch between Gmail accounts right inside the panel (remembers up to 10 recent accounts via masked address and hash). Each account keeps its own prompt draft. |
 | 🧊 **4-Layer RGBA 3D Explode &amp; Live SVG** | Arrange layers, inspect 3D exploded depth, double-click live `<text>` typography in layered SVGs, and trim timelines locally — or connect Gemini API / Vertex AI for automated extraction, 8K alpha upscale and AI edits. |
