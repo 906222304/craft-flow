@@ -451,11 +451,16 @@ const char *controlName(int type) {
   }
 }
 bool equalAny(const wstring &s, std::initializer_list<const wchar_t*> choices);
+// Chrome may expose an otherwise empty contenteditable with a trailing line break.
+bool ownSlash(const wstring &value) {
+  return !value.empty() && value[0] == L'/' && value.find_first_not_of(L"\r\n\u200b\ufeff", 1) == wstring::npos;
+}
 bool chatLabel(const wstring &label) {
   if (label == L"Describe your goal, @ to add media, / for direct prompting") return true;
   wstring text = label;
   text.erase(std::remove(text.begin(),text.end(),L' '),text.end());
   std::replace(text.begin(),text.end(),L',',L'，');
+  if (text == L"請說明目標，輸入@可新增媒體，輸入/可直接輸入提示詞") return true;
   auto at = text.find(L'@'), slash = text.find(L'/');
   return at != wstring::npos && slash > at && slash != wstring::npos &&
     equalAny(text.substr(0,at), {L"描述目标，",L"描述你的目标，",L"描述您的目标，",L"描述目标，输入",L"描述你的目标，输入",L"描述您的目标，输入",L"描述目标，使用",L"描述你的目标，使用",L"描述您的目标，使用"}) &&
@@ -464,10 +469,10 @@ bool chatLabel(const wstring &label) {
 }
 bool directLabel(const wstring &label) {
   if (label == L"Describe the image" || label == L"Describe the video") return true;
-  for (auto prefix : {L"描述", L"描述你", L"描述您"}) {
+  for (auto prefix : {L"描述", L"描述你", L"描述您", L"請說明", L"請說明你", L"請說明您"}) {
     for (auto suffix : {L"", L"想要生成的", L"想生成的", L"要生成的"}) {
       wstring start = wstring(prefix) + suffix;
-      if (label.compare(0,start.size(),start)==0 && equalAny(label.substr(start.size()),{L"图片",L"图像",L"视频"})) return true;
+      if (label.compare(0,start.size(),start)==0 && equalAny(label.substr(start.size()),{L"图片",L"图像",L"视频",L"圖片",L"圖像",L"影片"})) return true;
     }
   }
   return false;
@@ -487,7 +492,9 @@ bool promptLabel(const wstring &label) {
   if (label.size() < 2 || (label.back() != L'?' && label.back() != L'？')) return false;
   const wstring body = label.substr(0, label.size()-1);
   return body == L"你想创作什么" || body == L"您想创作什么" ||
-    body == L"你希望创作什么" || body == L"您希望创作什么";
+    body == L"你希望创作什么" || body == L"您希望创作什么" ||
+    body == L"你想創作什麼" || body == L"您想創作什麼" ||
+    body == L"你希望創作什麼" || body == L"您希望創作什麼";
 }
 template<class T> Com<T> pattern(Element *e, PATTERNID patternId, const IID &iid) {
   Com<T> result;
@@ -573,7 +580,7 @@ struct Node {
     // Never return chat contents or treat a chat as an editable generation prompt.
     if (chat() && promptValue(el.p, value))
       out += string(",\"empty\":") + boolean(value.find_first_not_of(L"\r\n\u200b\ufeff") == wstring::npos) +
-        ",\"slash\":" + boolean(value == L"/");
+        ",\"slash\":" + boolean(ownSlash(value));
     return out + "}";
   }
 };
@@ -624,7 +631,7 @@ struct Snapshot {
     Bstr caption;
     if (route(doc.url) == Route::Project && SUCCEEDED(doc.element->get_CurrentName(&caption.p))) {
       const auto title = caption.str();
-      if (title.size() <= 340 && title.compare(0, 14, L"Google Flow - ") == 0)
+      if (title.size() <= 340 && (title.compare(0, 14, L"Google Flow - ") == 0 || title.find(L"Google Flow：") == 0))
         out += "\"documentTitle\":" + quote(title) + ",";
     }
     out += "\"nodes\":[";
@@ -642,10 +649,10 @@ bool equalAny(const wstring &s, std::initializer_list<const wchar_t*> choices) {
   return false;
 }
 bool createButton(const wstring &name) {
-  return equalAny(name, {L"New project",L"新建项目",L"创建项目",L"新项目"});
+  return equalAny(name, {L"New project",L"新建项目",L"创建项目",L"新项目",L"新建專案",L"建立專案",L"新專案"});
 }
 bool generateButton(const wstring &name) {
-  return equalAny(name, {L"Start generation",L"开始生成"});
+  return equalAny(name, {L"Start generation",L"开始生成",L"開始生成"});
 }
 bool permittedPress(const Node &node, Route scope) {
   const auto type = node.type;
@@ -656,14 +663,14 @@ bool permittedPress(const Node &node, Route scope) {
   if (button && generateButton(name)) return true;
   if ((button || type == UIA_ComboBoxControlTypeId || role == L"combobox") &&
       equalAny(name, {L"Account details",L"账号详情",L"帳號詳細資料",L"帳戶詳細資料",
-        L"Close account panel",L"关闭账号面板",L"關閉帳號面板",L"關閉帳戶面板",
-        L"Settings trigger",L"生成设置",L"设置触发器"})) return true;
+        L"Close account panel",L"关闭账号面板",L"關閉帳號面板",L"關閉帳戶面板",L"選擇帳戶面板",
+        L"Settings trigger",L"生成设置",L"设置触发器",L"生成設定",L"設定觸發器"})) return true;
   if ((button || type == UIA_ComboBoxControlTypeId || role == L"combobox") &&
-      equalAny(name, {L"Select model family", L"选择模型系列", L"选择模型"})) return true;
+      equalAny(name, {L"Select model family", L"选择模型系列", L"选择模型",L"選擇模型系列",L"選擇模型"})) return true;
   if (type == UIA_RadioButtonControlTypeId || role == L"radio") {
     wstring count = name;
     count.erase(std::remove(count.begin(), count.end(), L' '), count.end());
-    return equalAny(name, {L"Video",L"视频",L"Image",L"图片",L"图像"}) ||
+    return equalAny(name, {L"Video",L"视频",L"影片",L"Image",L"图片",L"图像",L"圖片",L"圖像"}) ||
       equalAny(count, {L"x1",L"×1"});
   }
   if (type == UIA_MenuItemControlTypeId || type == UIA_ListItemControlTypeId || role == L"option" ||
@@ -672,9 +679,9 @@ bool permittedPress(const Node &node, Route scope) {
     if (family.compare(0, wcslen(L"🍌"), L"🍌") == 0) family.erase(0, family.find_first_not_of(L' ', wcslen(L"🍌")));
     if (equalAny(family, {L"Nano Banana 3",L"Nano Banana 2",L"Nano Banana Pro",L"Nano Banana",L"Imagen 4",
       L"Omni 1.2 Flash",L"Omni 1.2",L"Veo 3.1",L"Veo 3.1 Fast",L"Veo 3.1 Quality",
-      L"Veo 3.1 - Fast",L"Veo 3.1 - Quality",L"Veo 3.1 Lite"}) || equalAny(name, {L"Download",L"下载"})) return true;
+      L"Veo 3.1 - Fast",L"Veo 3.1 - Quality",L"Veo 3.1 Lite"}) || equalAny(name, {L"Download",L"下载",L"下載"})) return true;
     // The JS side additionally verifies the exact resolution/label grammar.
-    for (auto *label : {L"Original size",L"原始尺寸",L"原始大小",L"原始分辨率"}) {
+    for (auto *label : {L"Original size",L"原始尺寸",L"原始大小",L"原始分辨率",L"原始解析度"}) {
       auto at = name.find(label);
       if (at == wstring::npos) continue;
       const wstring rest = name.substr(0,at) + name.substr(at + wcslen(label));
@@ -839,7 +846,7 @@ struct Provider {
       check(toggle->Collapse(),"MENU");
       return;
     }
-    require((verb==L"musicExpand" && item && equalAny(name,{L"Download",L"下载"})) ||
+    require((verb==L"musicExpand" && item && equalAny(name,{L"Download",L"下载",L"下載"})) ||
             (verb==L"musicPress" && ((button && (musicSettings(name) || songOptions(name) ||
               equalAny(name,{L"Producer settings",L"制作人设置",L"製作人設定",L"Close",L"关闭",L"關閉"}))) ||
               (item && name==L"MP3"))),"CONTROL");
@@ -868,12 +875,12 @@ struct Provider {
       return;
     }
     if (verb == L"removeCommand") {
-      require(scope == Route::Project && inputId.empty() && equalAny(node.name,{L"Remove command",L"移除指令",L"移除命令",L"删除命令",L"删除指令"}) &&
+      require(scope == Route::Project && inputId.empty() && equalAny(node.name,{L"Remove command",L"移除指令",L"移除命令",L"删除命令",L"删除指令",L"刪除命令",L"刪除指令"}) &&
               (node.type == UIA_ButtonControlTypeId || node.aria == L"button"), "CONTROL");
       int found = 0;
       for (const auto &pair : fresh.nodes) {
         const auto &box = pair.second;
-        if (box.chat() || equalAny(box.name,{L"Clear prompt",L"清空提示词",L"清除提示词",L"清除提示"}) || (generateButton(box.name) && box.enabled)) fail("DRAFT");
+        if (box.chat() || equalAny(box.name,{L"Clear prompt",L"清空提示词",L"清除提示词",L"清除提示",L"清空提示詞",L"清除提示詞"}) || (generateButton(box.name) && box.enabled)) fail("DRAFT");
         if (!box.prompt()) continue;
         wstring current;
         require(directLabel(box.name) && promptValue(box.el.p,current) &&
@@ -897,7 +904,7 @@ struct Provider {
       wstring previous;
       require(value && SUCCEEDED(value->get_CurrentIsReadOnly(&readOnly)) && !readOnly &&
               promptValue(node.el.p, previous) &&
-              (opening ? previous.find_first_not_of(L"\r\n\u200b\ufeff") == wstring::npos : previous == L"/"), "DRAFT");
+              (opening ? previous.find_first_not_of(L"\r\n\u200b\ufeff") == wstring::npos : ownSlash(previous)), "DRAFT");
       verifyControl(node);
       Bstr entry;
       entry.p = SysAllocString(opening ? L"/" : L"");
@@ -912,10 +919,11 @@ struct Provider {
               fresh.nodes.count(node.parent) && equalAny(fresh.nodes.at(node.parent).name,{L"Commands",L"指令",L"命令"}) &&
               (node.type == UIA_ListItemControlTypeId || node.aria == L"option") &&
               equalAny(node.name, {L"/image Generate an image directly", L"/video Generate a video directly",
-                L"/image 直接生成图片",L"/image 直接生成图像",L"/image 直接生成一张图片",L"/image 直接生成一张图像",L"/video 直接生成视频",L"/video 直接生成一段视频"}), "CONTROL");
+                L"/image 直接生成图片",L"/image 直接生成图像",L"/image 直接生成一张图片",L"/image 直接生成一张图像",L"/video 直接生成视频",L"/video 直接生成一段视频",
+                L"/image 直接生成圖片",L"/image 直接生成圖像",L"/image 直接生成一張圖片",L"/image 直接生成一張圖像",L"/video 直接生成影片",L"/video 直接生成一段影片"}), "CONTROL");
       const auto &box = fresh.nodes.at(commandInput);
       wstring current;
-      require(box.chat() && promptValue(box.el.p,current) && current == L"/", "CHANGED");
+      require(box.chat() && promptValue(box.el.p,current) && ownSlash(current), "CHANGED");
       verifyControl(node);
       // Chrome may expose SelectionItem on an option but only highlight it.
       // Activate the verified command once. Keep the input binding solely
@@ -1049,6 +1057,16 @@ int main(int argc, char **argv) {
       return 0;
     }
     if (probe) {
+      const wstring id = L"01234567-89ab-cdef-0123-456789abcdef";
+      const wstring music = L"https://www.flowmusic.app/session/" + id;
+      require(route(music + L"?t=true") == Route::Music && route(music + L"/?t=true") == Route::Music &&
+              route(music + L"?T=TRUE") == Route::Other && route(music + L"?t=true&x=1") == Route::Other &&
+              route(L"https://flow.google.com/project/" + id + L"?t=true") == Route::Other, "PAGE");
+      require(chatLabel(L"請說明目標，輸入 @ 可新增媒體，輸入 / 可直接輸入提示詞") &&
+              !promptLabel(L"請說明目標，輸入 @ 可新增媒體，輸入 / 可直接輸入提示詞") &&
+              directLabel(L"描述影片") && promptLabel(L"請說明圖片") && promptLabel(L"您想創作什麼？") &&
+              generateButton(L"開始生成") && createButton(L"新建專案") &&
+              ownSlash(L"/\n") && !ownSlash(L"/draft"), "CONTROL");
       Automation automation;
       reply("{\"ok\":true}");
       return 0;

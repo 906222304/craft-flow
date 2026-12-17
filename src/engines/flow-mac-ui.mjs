@@ -74,9 +74,9 @@ function execute(q) {
     const bar=ax(app,"AXMenuBar"), choices=[];
     if(!bar)stop("WINDOW");
     for(const file of list(bar,"AXChildren")){
-      if(!/^(File|文件)$/.test(label(file)))continue;
+      if(!/^(File|文件|檔案)$/.test(label(file)))continue;
       for(const menu of list(file,"AXChildren"))for(const item of list(menu,"AXChildren")){
-        if(/^(New Window|打开新的窗口|新建窗口|新窗口)$/.test(label(item)))choices.push(item);
+        if(/^(New Window|打开新的窗口|新建窗口|新窗口|開新視窗)$/.test(label(item)))choices.push(item);
       }
     }
     const target=unique(choices,"WINDOW");
@@ -117,7 +117,7 @@ function execute(q) {
   }
   // A deliberate selection always means Chrome's front project. Only find
   // may look for a specific, previously chosen project behind that window.
-  function isFlowWindow(w){return /^Google Flow\s*[-–·]/.test(val(w,"AXTitle")||"");}
+  function isFlowWindow(w){return /^Google Flow\s*[-–·：]/.test(val(w,"AXTitle")||"");}
   // Only inspect the top-level document in the selected window. Never enter a
   // toolbar, other tab, sign-in form, cross-origin frame or non-project page.
   function topDocument(w) {
@@ -225,8 +225,8 @@ function execute(q) {
       const role=val(e,"AXRole");
       if(!role || ["AXWebArea","AXTextField","AXTextArea","AXStaticText","AXImage","AXLink"].includes(role))return;
       if(role==="AXButton"){
-        if(/^(Get started|开始使用|開始使用)$/i.test(label(e)))welcome=true;
-        if(/^(New project|新建项目|创建项目|新项目)$/i.test(label(e)) && val(e,"AXEnabled")===true)buttons.push(e);
+        if(${controls.welcome}.test(label(e)))welcome=true;
+        if(${controls.newProject}.test(label(e)) && val(e,"AXEnabled")===true)buttons.push(e);
         return;
       }
       if(role==="AXRadioButton" && /^(Projects|项目|專案)$/.test(label(e)))projects=true;
@@ -257,8 +257,13 @@ function execute(q) {
       if(!role||role==="AXWebArea"||role==="AXTextField")return;
       if(role==="AXStaticText"){
         const value=clean(val(e,"AXValue"));
+        // Chrome 159 also exposes the command itself as a direct static text child.
+        if(parent && parent.role==="AXList" && commandList.test(parent.name)){
+          const name=value || label(e);
+          if(option.test(name))nodes.push({role:role,name:name,e:e,parent:parent});
+        }
         text.push(value);
-        if(/^(?:Queued|In queue|排队中|正在排队|已排队)$/i.test(value)){
+        if(${controls.queued}.test(value)){
           const waiting=tile || {};
           waiting.queued=true;
           if(!pending.includes(waiting))pending.push(waiting);
@@ -272,16 +277,16 @@ function execute(q) {
       }
       const name=label(e);
       const node={role:role,name:name,e:e,parent:parent};
-      if(role==="AXGroup" && /^(Account settings|账号设置|帳戶設定|帳號設定)$/i.test(name)){
+      if(role==="AXGroup" && ${controls.account}.test(name)){
         panels.push(e);
         return;
       }
-      const movie=role==="AXGroup" && /^(Generated video|生成的视频)$/.test(name);
+      const movie=role==="AXGroup" && ${controls.movie}.test(name);
       if(movie && tile && !items.some(i=>key(i.element)===key(tile.e)))items.push({title:tile.name,mode:"video",element:tile.e});
       if(role==="AXGroup" && name && !movie)tile=node;
       if(role==="AXImage" && tile) {
-        const mode=/^(Generated video thumbnail|生成的视频缩略图)$/.test(name)?"video":
-          /^(Tile displaying a user's image|显示用户图片的图块)$/.test(name)?"image":null;
+        const mode=${controls.videoTile}.test(name)?"video":
+          ${controls.imageTile}.test(name)?"image":null;
         if(mode && !items.some(i=>key(i.element)===key(tile.e)))items.push({title:tile.name,mode:mode,element:tile.e});
       }
       if(role==="AXRadioButton" && val(e,"AXValue")===1)radio.push(name);
@@ -292,8 +297,8 @@ function execute(q) {
     for(const child of list(doc,"AXChildren"))visit(child,0,null);
     const find=(role,re)=>nodes.filter(n=>n.role===role && re.test(n.name));
     const get=(role,re)=>unique(find(role,re),"CONTROL").e;
-    if(q.op==="follow" && find("AXButton",/^(Get started|开始使用|開始使用)$/i).length &&
-       !find("AXButton",/^(Start generation|开始生成)$/i).length)return {welcome:true};
+    if(q.op==="follow" && find("AXButton",${controls.welcome}).length &&
+       !find("AXButton",${controls.start}).length)return {welcome:true};
     const headings=find("AXHeading",/.*/);
     const primary=headings.filter(n=>Number(val(n.e,"AXValue"))===1);
     const chats=find("AXLink",${controls.chats});
@@ -301,12 +306,12 @@ function execute(q) {
     const modern=!!(chats.length || chat.length || direct.length);
     let title,kind="classic";
     if(modern){
-      const caption=/^Google Flow - (.{1,160})$/.exec(val(doc,"AXTitle")||"");
+      const caption=/^Google Flow(?: - |： *)(.{1,160})$/.exec(val(doc,"AXTitle")||"");
       if(!caption || primary.length || chats.length!==1 || find("AXLink",${controls.media}).length!==1 ||
          headings.filter(n=>${controls.media}.test(n.name) && Number(val(n.e,"AXValue"))===2).length!==1 ||
          chat.length+direct.length!==1 || find("AXTextArea",prompt).length)stop("PAGE");
       title=caption[1].trim();
-      kind=chat.length?"chat":(/video$|视频$/.test(direct[0].name)?"video":"image");
+      kind=chat.length?"chat":(${controls.videoName}.test(direct[0].name)?"video":"image");
     }else{
       const heading=unique(primary.length ? primary : headings,"PAGE");
       const level=Number(val(heading.e,"AXValue"));
@@ -322,16 +327,16 @@ function execute(q) {
     if(siteNotice && (q.op==="quote" || q.op==="submit"))stop("SITE_ERROR");
     return {get:get,find:find,title:title,kind:kind,items:items,radio:radio,text:text,pending:pending,panels:panels,siteNotice:siteNotice};
   }
-  const trigger=/^(Settings trigger|生成设置|设置触发器)$/i;
-  const start=/^(Start generation|开始生成)$/i;
-  const prompt=/^(What do you want to create\?|[你您](?:想|希望)创作什么[？?])$/i;
-  const mode=q.mode==="video"?/^(Video|视频)$/i:/^(Image|图片|图像)$/i;
-  const one=/^[×x]\s*1$/i;
+  const trigger=${controls.trigger};
+  const start=${controls.start};
+  const prompt=${controls.prompt};
+  const mode=q.mode==="video"?${controls.videoMode}:${controls.imageMode};
+  const one=${controls.one};
   const selected=(s,re)=>s.radio.filter(x=>re.test(x)).length===1;
   function buttons(s,re){return s.find("AXButton",re).concat(s.find("AXPopUpButton",re));}
   function actionButton(s,re){return unique(buttons(s,re),"CONTROL").e;}
   function safeMode(s){
-    if(s.kind==="classic")return val(s.get("AXCheckBox",/^Flow (?:Agent|智能体)$/i),"AXValue")===0;
+    if(s.kind==="classic")return val(s.get("AXCheckBox",${controls.agent}),"AXValue")===0;
     return s.kind===q.mode && !buttons(s,agentMenu).length && buttons(s,removeCommand).length===1;
   }
   function editor(s,empty,allowSwitch) {
@@ -370,11 +375,11 @@ function execute(q) {
       }else if(role==="AXStaticText" && d===1){
         const email=clean(val(e,"AXValue"));
         if(/^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/.test(email) && email.length<=254)emails.push(email);
-      }else if(role==="AXButton" && /^(Close account panel|关闭账号面板|關閉帳號面板|關閉帳戶面板)$/i.test(label(e)))close.push(e);
+      }else if(role==="AXButton" && ${controls.close}.test(label(e)))close.push(e);
       else if(role==="AXLink"){
         const name=label(e);
-        if(d===1 && /^(Switch account|切换账号|切換帳戶|切換帳號)$/i.test(name))switches.push(e);
-        const match=/^(\d{1,3}(?:,\d{3})+|\d+)\s*(?:个\s*|個\s*)?Google Flow\s*(?:credits?|点数|點數|积分|積分)$/i.exec(name);
+        if(d===1 && ${controls.switch}.test(name))switches.push(e);
+        const match=${controls.balance}.exec(name);
         if(match)amounts.push(Number(match[1].replace(/,/g,"")));
       }
     }
@@ -387,7 +392,7 @@ function execute(q) {
   function verifyAccount(before){
     if(val(win,"AXMinimized") || before.panels.length || before.find("AXMenuItem",/.*/).length ||
        before.find("AXRadioButton",one).length)stop("MENU");
-    const button=unique(before.find("AXButton",/^(Account details|账号详情|帳號詳細資料|帳戶詳細資料)$/i),"ACCOUNT");
+    const button=unique(before.find("AXButton",${controls.details}),"ACCOUNT");
     press(button.e);
     let panel,account;
     for(let attempt=0;attempt<9;attempt++){
@@ -508,11 +513,11 @@ function execute(q) {
     if(first.find("AXMenuItem",/.*/).length || first.find("AXRadioButton",one).length)stop("MENU");
     const tile=target(first);
     press(tile.element,"AXShowMenu");
-    const menu=waitForControl(s=>s.find("AXMenuItem",/^(Download|下载)$/i).length,.35);
+    const menu=waitForControl(s=>s.find("AXMenuItem",${controls.download}).length,.35);
     if(q.expectedItems && (menu.pending.length || JSON.stringify(media(menu))!==JSON.stringify(q.expectedItems)))stop("ITEM");
     if(key(target(menu).element)!==key(tile.element))stop("ITEM");
-    press(menu.get("AXMenuItem",/^(Download|下载)$/i));
-    const exact=/^(?:(?:\d{3,4}p|[1248]K)\s*)?(?:Original size|原始尺寸|原始大小|原始分辨率)(?:\s*[（(](?:\d{3,4}p|[1248]K)[)）])?$/i;
+    press(menu.get("AXMenuItem",${controls.download}));
+    const exact=${controls.original};
     const submenu=waitForControl(s=>s.find("AXMenuItem",exact).length,.42);
     if(q.expectedItems && (submenu.pending.length || JSON.stringify(media(submenu))!==JSON.stringify(q.expectedItems)))stop("ITEM");
     if(key(target(submenu).element)!==key(tile.element))stop("ITEM");
@@ -530,9 +535,9 @@ function execute(q) {
   // as a message or overwrite text entered during the transition.
   function selectDirect(s){
     const manual=q.mode==="video"?"DIRECT_VIDEO":"DIRECT_IMAGE";
-    const clear=v=>{
+    const clear=(v,picking=false)=>{
       if(v.pending.length || v.panels.length || v.find("AXMenuItem",/.*/).length ||
-         v.find("AXRadioButton",one).length || buttons(v,clearPrompt).length)stop("DRAFT");
+         v.find("AXRadioButton",one).length || buttons(v,clearPrompt).length>(picking?1:0))stop("DRAFT");
     };
     clear(s);
     if(s.kind!=="chat"){
@@ -545,19 +550,26 @@ function execute(q) {
     const field=editor(s,false);
     if(val(field.submit,"AXEnabled")!==false || clean(val(field.input,"AXValue")))stop("DRAFT");
     const input=field.input;
-    if(val(input,"AXEnabled")!==true || val(input,"AXValue")!=="" ||
+    // Never treat an unreadable value, spaces or someone else's slash draft as ours.
+    const matchesInput=re=>{
+      const value=val(input,"AXValue");
+      return typeof value==="string" && re.test(value);
+    };
+    const empty=()=>matchesInput(/^[\r\n\u200b\ufeff]*$/);
+    const slash=()=>matchesInput(/^\/[\r\n\u200b\ufeff]*$/);
+    if(val(input,"AXEnabled")!==true || !empty() ||
        typeof $.AXUIElementIsAttributeSettable!=="function")stop(manual);
     const writable=Ref();
     if($.AXUIElementIsAttributeSettable(input,$("AXValue"),writable)!==0 || !writable[0])stop(manual);
     guard();
-    if(val(input,"AXValue")!=="" || val(field.submit,"AXEnabled")!==false)stop("DRAFT");
+    if(!empty() || val(field.submit,"AXEnabled")!==false)stop("DRAFT");
     if($.AXUIElementSetAttributeValue(input,$("AXValue"),$("/"))!==0)stop(manual);
-    const owned=v=>v.kind==="chat" && key(editor(v,false).input)===key(input) && val(input,"AXValue")==="/";
-    const choices=v=>v.find("AXListBoxOption",option).concat(v.find("AXRow",option),v.find("AXGroup",option),v.find("AXButton",option));
+    const owned=v=>v.kind==="chat" && key(editor(v,false).input)===key(input) && slash();
+    const choices=v=>v.find("AXListBoxOption",option).concat(v.find("AXRow",option),v.find("AXGroup",option),v.find("AXButton",option),v.find("AXStaticText",option));
     try{
       const picker=waitForControl(v=>choices(v).length,.25);
-      clear(picker);
       if(!owned(picker))stop(manual);
+      clear(picker,true);
       const menus=picker.find("AXList",commandList).concat(picker.find("AXGroup",commandList));
       const options=choices(picker);
       if(menus.length!==1 || options.length!==1 || options[0].parent!==menus[0])stop(manual);
@@ -570,7 +582,7 @@ function execute(q) {
       const current=snapshot();
       if(owned(current)){
         guard();
-        if(val(input,"AXValue")==="/")$.AXUIElementSetAttributeValue(input,$("AXValue"),$(""));
+        if(slash())$.AXUIElementSetAttributeValue(input,$("AXValue"),$(""));
       }
       if(err.code==="CONTROL")stop(manual);
       throw err;
@@ -589,12 +601,12 @@ function execute(q) {
   function price(s) {
     if(!modeSelected(s)||!selected(s,one)||s.find("AXMenuItem",/.*/).length ||
        s.radio.some(v=>/^[×x]\s*\d+$/i.test(v) && !one.test(v)) ||
-       (direct && s.find("AXRadioButton",/^(Image|Video|图片|图像|视频)$/i).length))stop("COST");
+       (direct && s.find("AXRadioButton",${controls.modes}).length))stop("COST");
     const link=unique(s.find("AXLink",${flowPriceLabel}),"COST");
     const credits=Number(link.name.replace(/[^\d]/g,""));
     if(!Number.isSafeInteger(credits))stop("COST");
     const settings=s.radio.filter(v=>!one.test(v)&&!mode.test(v));
-    const aspect=buttons(s,/^(Aspect ratio|宽高比|画幅)[：:]/i);
+    const aspect=buttons(s,${controls.aspect});
     if(aspect.length)settings.push(unique(aspect).name.split(/[：:]\s*/).slice(1).join(":"));
     if(settings.filter(v=>/^\d+:\d+$/.test(v)).length!==1)stop("COST");
     if(q.mode==="video"){
@@ -618,7 +630,7 @@ function execute(q) {
     if(!modeSelected(s))stop("COST");
     // Chrome exposes the picker with a generic title. Pick the advertised
     // family explicitly, including during the final pre-submit check.
-    press(actionButton(s,/^(Select model family|选择模型系列|选择模型)$/i));
+    press(actionButton(s,${controls.family}));
     const models=v=>v.find("AXMenuItem",/./).filter(x=>x.name.replace(/^🍌\s*/,"")===model);
     if(q.listModels && q.op==="quote"){
       const choices=waitForControl(v=>v.find("AXMenuItem",/./).length,.4);
@@ -627,7 +639,7 @@ function execute(q) {
         const matches=options.filter(x=>x.name.replace(/^🍌\s*/,"")===m);
         return matches.length===1 && val(matches[0].e,"AXEnabled")===true;
       });
-      press(actionButton(choices,/^(Select model family|选择模型系列|选择模型)$/i));
+      press(actionButton(choices,${controls.family}));
       if(waitForControl(v=>!v.find("AXMenuItem",/.*/).length,.4).find("AXMenuItem",/.*/).length)stop("MENU");
       if(!available.length)stop("MODEL");
       return {models:available,account:verified && verified.account};

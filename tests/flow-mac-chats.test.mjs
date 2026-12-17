@@ -4,7 +4,7 @@ import {macScript} from "../src/engines/flow-mac-ui.mjs";
 
 // Run the shipped JXA logic against an in-memory accessibility tree. No native
 // calls, browser access or network requests. The simulated app stays in front.
-function fixture({picker=false,zh=false}={}){
+function fixture({picker=false,zh=false,tw=false,chrome159=false}={}){
   const array=items=>({count:items.length,objectAtIndex:i=>items[i]});
   let next=0;
   const make=(role,name,props={})=>({id:++next,AXRole:role,AXTitle:name,AXEnabled:true,...props});
@@ -24,9 +24,15 @@ function fixture({picker=false,zh=false}={}){
     documents(...docs){win.AXChildren=array(docs);},
     windows(...wins){app.AXWindows=array(wins);},
     window:name=>make("AXWindow",name)};
+  if(tw){
+    doc.AXTitle=win.AXTitle="Google Flow："+title;
+    file.AXTitle="檔案";
+    newWindow.AXTitle="開新視窗";
+  }
+  if(chrome159)input.AXValue="\n";
   const tree=()=>{
     input.AXTitle=s.kind==="chat"?"Describe your goal, @ to add media, / for direct prompting":"Describe the "+s.kind;
-    start.AXEnabled=!!input.AXValue;
+    start.AXEnabled=!!input.AXValue?.trim();
     const controls=[make("AXLink","All media"),make("AXLink","Chats"),
       make("AXHeading","All media",{AXValue:2}),make("AXHeading","Yesterday",{AXValue:2}),input,start];
     if(s.notice)controls.push(make("AXStaticText","",{AXValue:s.notice}));
@@ -40,12 +46,23 @@ function fixture({picker=false,zh=false}={}){
       else controls.push(button("Aspect ratio: 16:9"),radio("2k"));
       if(s.menu){controls.push(make("AXMenuItem",video?"Omni 1.2 Flash":"🍌 Nano Banana 3")); for(const m of s.models||[])controls.push(make("AXMenuItem",m));}
     }
-    if(picker && s.kind==="chat" && input.AXValue==="/" && !s.noMenu){
-      const choices=[make("AXListBoxOption",zh?"/image 直接生成图片":"/image Generate an image directly"),
-        make("AXListBoxOption",zh?"/video 直接生成视频":"/video Generate a video directly")];
+    if(picker && s.kind==="chat" && input.AXValue?.trim()==="/" && !s.noMenu){
+      const option=(cmd,en,cn,trad)=>{
+        const text=cmd+" "+(tw?trad:zh?cn:en);
+        return chrome159?make("AXStaticText","",{AXValue:text}):make("AXListBoxOption",text);
+      };
+      const choices=[option("/image","Generate an image directly","直接生成图片","直接生成圖片"),
+        option("/video","Generate a video directly","直接生成视频","直接生成影片")];
       if(s.ambiguous)choices.push(choices[0]);
-      controls.push(make("AXList",zh?"指令":"Commands",{AXChildren:array(choices)}));
+      if(chrome159)controls.push(button(tw?"清除提示詞":"Clear prompt"));
+      if(s.outsideList)controls.push(...choices);
+      else controls.push(make("AXList",zh||tw?"指令":"Commands",{AXChildren:array(choices)}));
     }
+    if(tw)for(const c of controls)c.AXTitle=({"All media":"所有媒體","Chats":"對話",
+      "Describe your goal, @ to add media, / for direct prompting":"請說明目標，輸入 @ 可新增媒體，輸入 / 可直接輸入提示詞",
+      "Describe the image":"描述圖片","Describe the video":"請說明影片","Agent settings, Standard":"智慧代理設定",
+      "Remove command":"刪除指令","Settings trigger":"生成設定","Start generation":"開始生成",
+      "Select model family":"選擇模型系列","Aspect ratio: 16:9":"長寬比：16:9"})[c.AXTitle]||c.AXTitle;
     if(zh)for(const c of controls)c.AXTitle=({"All media":"所有媒体","Chats":"聊天",
       "Describe your goal, @ to add media, / for direct prompting":"描述目标，@ 添加媒体，/ 直接输入提示词",
       "Describe the image":"描述图片","Describe the video":"描述视频","Agent settings, Standard":"智能体设置，标准",
@@ -62,10 +79,13 @@ function fixture({picker=false,zh=false}={}){
       r[0]=value;return 0;
     },
     AXUIElementPerformAction(e){
-      s.events.push(e.AXTitle);
+      s.events.push(e.AXTitle||e.AXValue);
       if(e===newWindow)s.onOpen();
-      else if(e.AXRole==="AXListBoxOption"){s.kind=e.AXTitle.startsWith("/image")?"image":"video";input.AXValue="";}
-      else if(["Remove command","移除指令"].includes(e.AXTitle))s.kind="chat";
+      else if(e.AXRole==="AXListBoxOption" || e.AXRole==="AXStaticText"){
+        s.kind=(e.AXTitle||e.AXValue).startsWith("/image")?"image":"video";
+        input.AXValue=chrome159?"\n":"";
+      }
+      else if(["Remove command","移除指令","刪除指令"].includes(e.AXTitle))s.kind="chat";
       else if(e===settings)s.settings=!s.settings;
       else if(e===family)s.menu=!s.menu;
       else if(e.AXRole==="AXMenuItem")s.menu=false;
@@ -80,9 +100,9 @@ function fixture({picker=false,zh=false}={}){
       }
       assert.equal(e,input);
       if(picker && s.kind==="chat"){
-        assert.ok(str==="/" || (str==="" && input.AXValue==="/"));
+        assert.ok(str==="/" || (str==="" && input.AXValue.trim()==="/"));
         s.events.push("picker:"+str);
-        input[k]=str;
+        input[k]=chrome159?str+"\n":str;
         return 0;
       }
       assert.notEqual(s.kind,"chat");
@@ -284,4 +304,39 @@ test("Mac exposes a retry notice during observation but still blocks a new submi
   s.retry="重试";
   assert.equal(wait().siteNotice,true);
   assert.deepEqual(s.events,[]);
+});
+
+test("Mac zh-TW Chrome 159 opens the profile window and quotes static commands without submitting",()=>{
+  const {s,quote,execute,ref}=fixture({picker:true,tw:true,chrome159:true});
+  assert.equal(ref.title,"Paper boats");
+  for(const mode of ["image","video"]){
+    s.priceText=mode==="image"?"0 點":"15 點";
+    const result=quote(mode);
+    assert.equal(result.direct,mode);
+    assert.equal(result.credits,mode==="image"?0:15);
+    assert.ok(result.details.includes("16:9"));
+    assert.equal(s.input.AXValue,"\n");
+  }
+  assert.deepEqual(s.events.filter(v=>v.startsWith("/")),["/image 直接生成圖片","/video 直接生成影片"]);
+  assert.ok(!s.events.includes("開始生成") && !s.events.includes("write"));
+  const added=s.window("新分頁 - Google Chrome - 個人");
+  s.onOpen=()=>s.windows(added,s.win);
+  assert.equal(execute({op:"window"}).target.window,String(added.id));
+  assert.equal(s.events.at(-1),"開新視窗");
+});
+
+test("Mac Chrome 159 ignores static commands outside the picker and only undoes its own slash",()=>{
+  for(const flag of ["outsideList","ambiguous","noMenu"]){
+    const {s,quote}=fixture({picker:true,chrome159:true});
+    s[flag]=true;
+    assert.throws(()=>quote("image"),{code:"DIRECT_IMAGE"});
+    assert.deepEqual(s.events,["picker:/","picker:"]);
+  }
+  for(const draft of [undefined,"/"," \n","/new\n","保留草稿"]){
+    const {s,quote}=fixture({picker:true,chrome159:true});
+    s.input.AXValue=draft;
+    assert.throws(()=>quote("image"));
+    assert.equal(s.input.AXValue,draft);
+    assert.deepEqual(s.events,[]);
+  }
 });

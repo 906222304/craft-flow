@@ -2,6 +2,10 @@
 
 本清单供测试人员使用。首次安装请按照[快速上手](./WINDOWS_QUICKSTART.md)复制插件文件夹。两个 Windows 组件尚未签名。若 Windows 或单位策略阻止运行，请记录提示并停止，保持安全保护开启。
 
+## 0.5.2 预览版复测
+
+在 Chrome 159 繁体中文界面中，打开原项目的「所有媒體」，检查账号与余额。输入框留空，分别查看图片和视频报价，核对「點」与官网显示的数值。到报价为止，不提交生成。Flow Music 可在原对话链接自带 `?t=true` 时检查连接，无需发送。新控件已做模拟测试，仍待真实页面复测。
+
 ## 0.5.1 预览版验收
 
 Windows 11 已用 0.5.1 插件服务在已登录的 Chats 项目提交一张报价 0 积分的图片，约 52 秒后自动导入图层，重启服务后仍可读取。首次登录、付费生成及新视频和新音乐的自动回传仍待实测。 本次在隔离工程直接调用插件服务，未逐步点击面板。重开工程后，唯一的 2720 × 1530 图层与原图摘要相同，待取回任务为零。官网临时报错的恢复逻辑另用模拟测试覆盖。
@@ -38,9 +42,9 @@ Windows 11 已用 0.5.1 插件服务在已登录的 Chats 项目提交一张报�
 
 ## 音乐控件只读检查
 
-在常用 Chrome 里打开 [Flow Music 工作室](https://www.flowmusic.app/session)，按官网提示登录。确认原对话和曲库已加载，保持这个标签页选中，窗口未最小化。用 0.5.1 预览包里的 `.\verify-windows.ps1 -Music` 单独检查。Profile、Composer、Producer 和 Settings 各显示 1 表示四项控件可见。它不会打开设置、填写草稿、发送或下载。没有已登录的对话时可跳过此项。
+在常用 Chrome 里打开 [Flow Music 工作室](https://www.flowmusic.app/session)，按官网提示登录。确认原对话和曲库已加载，保持这个标签页选中，窗口未最小化。用 0.5.2 预览包里的 `.\verify-windows.ps1 -Music` 单独检查。Profile、Composer、Producer 和 Settings 各显示 1 表示四项控件可见。它不会打开设置、填写草稿、发送或下载。没有已登录的对话时可跳过此项。
 
-In the 0.5.1 preview, open the [studio](https://www.flowmusic.app/session) in regular Chrome, wait for the original chat and library to load and run `.\verify-windows.ps1 -Music`. A count of 1 for each control verifies visibility only. It never opens menus, writes a draft, sends or downloads.
+In the 0.5.2 preview, open the [studio](https://www.flowmusic.app/session) in regular Chrome, wait for the original chat and library to load and run `.\verify-windows.ps1 -Music`. A count of 1 for each control verifies visibility only. It never opens menus, writes a draft, sends or downloads.
 
 ## 可选诊断
 
@@ -69,6 +73,8 @@ In the 0.5.1 preview, open the [studio](https://www.flowmusic.app/session) in re
 请记录插件、Windows、Chrome、Antigravity 的版本，以及操作步骤、预期结果、实际结果、首次出错位置和是否扣点。请不要附带密码、验证码、Cookie、API Key、完整邮箱、项目链接或敏感作品。区分真实等待和人为延后检查。
 
 ## English
+
+**0.5.2 retest** · In Chrome 159 with Traditional Chinese controls, check the account balance and both single-output prices in All media. Leave the composer empty. Check Flow Music with a conversation URL ending in `?t=true`. Stop before sending anything. These changes have been tested with simulated controls and still need confirmation on live pages.
 
 On Windows 11, the 0.5.1 plugin service submitted one image quoted at zero credits in a signed-in Chats project. It imported the image as a layer in about 52 seconds and reopened it after a service restart. First sign-in, paid generation and automatic return of newly generated videos and music still need device testing. The service ran in isolation without panel clicks. After restart the project had one 2720 × 1530 layer with the original checksum and no pending tasks. A separate simulation covered temporary site errors after submission. Keep the original project open, check **Tasks** and avoid retrying during the 30-minute window.
 

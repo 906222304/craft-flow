@@ -204,7 +204,7 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
 
       if(page.pending.length)fail("BUSY");
       clearMenus(page);
-      const mode=q.mode==="video"?/^(Video|视频)$/i:/^(Image|图片|图像)$/i;
+      const mode=q.mode==="video"?labels.videoMode:labels.imageMode;
       const allowed=flowModels[q.mode];
       const model=q.model || allowed[0];
       if(!allowed.includes(model))fail("MODEL");

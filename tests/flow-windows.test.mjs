@@ -626,3 +626,48 @@ test("Windows Chats recovers a late image after Try again with a single submit a
   assert.equal(await send("macImport",args),"saved");
   assert.deepEqual(actions.filter(id=>["submit","retry","download","original"].includes(id)),["submit","download","original"]);
 });
+
+test("Windows zh-TW Chats distinguishes a 點 quote from a Google Flow balance and switches both modes",async t=>{
+  const {s,run,connect,actions}=fixture(t);
+  Object.assign(s,{chats:true,caption:"Google Flow：紙船",balance:"1,000 點 Google Flow 點數",
+    items:[{mode:"image",title:"Paper boat"},{mode:"video",title:"Sea"}]});
+  const names={
+    "Chats":"對話","All media":"全部媒體","Describe the video":"描述影片","Describe the image":"請說明圖片",
+    "Describe your goal, @ to add media, / for direct prompting":"請說明目標，輸入 @ 可新增媒體，輸入 / 可直接輸入提示詞",
+    "Remove command":"刪除命令","Agent settings, Standard":"智慧代理設定","Commands":"指令",
+    "/image Generate an image directly":"/image 直接生成圖片","/video Generate a video directly":"/video 直接生成影片",
+    "Settings trigger":"生成設定","Start generation":"開始生成","Select model family":"選擇模型系列",
+    "Account details":"帳戶詳細資料","Account settings":"帳戶設定","Switch account":"切換帳戶","Close account panel":"選擇帳戶面板",
+    "Generated video thumbnail":"產生的影片縮圖","Tile displaying a user's image":"顯示使用者圖片的圖塊",
+    "Aspect ratio: 16:9":"寬高比：16:9","8 Sec":"8 秒"
+  };
+  s.mutate=nodes=>nodes.map(n=>({...n,name:names[n.name]??n.name}));
+  const ref=await connect();
+  assert.equal(ref.title,"紙船");
+  assert.deepEqual((await run({op:"status",ref})).items,s.items);
+  for(const mode of ["image","video"]){
+    s.priceText=mode==="image"?"0 點":"15 點";
+    const result=await run({op:"quote",mode,ref,expectedEmail:email});
+    assert.equal(result.direct,mode);
+    assert.equal(result.account.credits,1000);
+    assert.equal(result.credits,mode==="image"?0:15);
+    assert.ok(result.details.includes("16:9"));
+  }
+  for(const price of ["1,000 點 Google Flow 點數","1,00 點","5–15 點","每月 15 點"]){
+    s.priceText=price;
+    await assert.rejects(run({op:"quote",mode:"video",ref,expectedEmail:email}),{macCode:"COST"});
+  }
+  assert.ok(!actions.includes("submit") && !actions.includes("input"));
+});
+
+test("Windows never substitutes sidebar Settings for generation or clears an existing zh-TW draft",async t=>{
+  const {s,connect,run,actions}=fixture(t);
+  Object.assign(s,{chats:true,direct:"image"});
+  const ref=await connect();
+  const request=()=>run({op:"quote",ref,mode:"video",expectedEmail:email});
+  s.mutate=nodes=>nodes.map(n=>n.id==="settings"?{...n,name:"設定"}:n);
+  await assert.rejects(request(),{macCode:"CONTROL"});
+  s.mutate=nodes=>nodes.concat({id:"clear",role:"Button",name:"清除提示詞",enabled:true});
+  await assert.rejects(request(),{macCode:"DRAFT"});
+  assert.ok(!actions.includes("remove") && !actions.includes("submit"));
+});

@@ -5,22 +5,8 @@ import {flowPriceLabel} from "./flow-price.mjs";
 // Localized labels have to identify a unique control. Unrecognized controls,
 // unloaded values or conflicting signals never select an arbitrary fallback.
 export const labels={
-  trigger:/^(Settings trigger|生成设置|设置触发器)$/i,
-  start:/^(Start generation|开始生成)$/i,
-  prompt:/^(What do you want to create\?|[你您](?:想|希望)创作什么[？?])$/i,
   ...controls,
-  agentSettings:/^(?:Agent settings|(?:智能体|Agent|代理)设置|智慧代理設定|智能體設定)(?:[，,：:]\s*(?:Standard|Deep thinking|标准|深度思考|深度思维))?$/i,
-  agent:/^Flow (?:Agent|智能体)$/i,
-  one:/^[×x]\s*1$/i,
-  details:/^(Account details|账号详情|帳號詳細資料|帳戶詳細資料)$/i,
-  account:/^(Account settings|账号设置|帳戶設定|帳號設定)$/i,
-  close:/^(Close account panel|关闭账号面板|關閉帳號面板|關閉帳戶面板)$/i,
-  switch:/^(Switch account|切换账号|切換帳號|切換帳戶)$/i,
-  family:/^(Select model family|选择模型系列|选择模型)$/i,
-  download:/^(Download|下载)$/i,
-  original:/^(?:(?:\d{3,4}p|[1248]K)\s*)?(?:Original size|原始尺寸|原始大小|原始分辨率)(?:\s*[（(](?:\d{3,4}p|[1248]K)[)）])?$/i,
-  newProject:/^(New project|新建项目|创建项目|新项目)$/i,
-  welcome:/^(Get started|开始使用|開始使用)$/i,
+  agentSettings:/^(?:Agent settings|(?:智能体|Agent|代理)设置|智慧代理設定|智能體設定)(?:[，,：:]\s*(?:Standard|Deep thinking|标准|標準|深入思考|深度思考|深度思维|深度思維))?$/i,
 };
 export const clean=value=>String(value??"").replace(/[\u200b\ufeff]/g,"").trim();
 export function unique(list,fail,code="CONTROL"){
@@ -36,7 +22,7 @@ export function projectIdentity(page,documentTitle,fail){
   const direct=page.find("Edit",labels.direct);
   const hasSidebar=page.find("Hyperlink",labels.chats).length>0;
   if(chat.length || direct.length || hasSidebar){
-    const title=typeof documentTitle==="string" ? /^Google Flow - (.{1,160})$/u.exec(documentTitle)?.[1] : undefined;
+    const title=typeof documentTitle==="string" ? /^Google Flow(?: - |： *)(.{1,160})$/u.exec(documentTitle)?.[1] : undefined;
     if(!title?.trim() || primary.length || page.find("Edit",labels.prompt).length ||
        headings.filter(n=>labels.media.test(n.name) && n.headingLevel===2).length!==1 ||
        page.find("Hyperlink",labels.media).length!==1 || page.find("Hyperlink",labels.chats).length!==1 ||
@@ -76,7 +62,7 @@ export function composer(page,fail){
   if(page.find(["Button","ComboBox"],labels.chatSettings).length)fail("CONTROL");
   const remove=page.get("Button",labels.remove);
   const input=direct[0];
-  return {kind:/video$|视频$/.test(input.name)?"video":"image",input,submit,remove,
+  return {kind:labels.videoName.test(input.name)?"video":"image",input,submit,remove,
     settings:page.get(["Button","ComboBox"],labels.trigger)};
 }
 const ariaRoles=new Map(Object.entries({
@@ -113,12 +99,12 @@ export function windowsPage(nodes,fail) {
       continue;
     }
     all.push(node);
-    const movie=/^(Generated video|生成的视频)$/.test(name);
+    const movie=labels.movie.test(name);
     const container=["Group","Custom","ListItem","Pane"].includes(role);
     const tile=container && name && !movie ? node : parent?.tile;
     node.tile=tile;
     if(role==="Text"){
-      if(/^(?:Queued|In queue|排队中|正在排队|已排队)$/i.test(name)){
+      if(labels.queued.test(name)){
         const item=tile||node;
         item.queued=true;
         pending.add(item);
@@ -130,8 +116,8 @@ export function windowsPage(nodes,fail) {
       if(tile)(tile.text??=[]).push(name);
     }
     let mode;
-    if((container && movie) || (role==="Image" && /^(Generated video thumbnail|生成的视频缩略图)$/.test(name)))mode="video";
-    if(role==="Image" && /^(Tile displaying a user's image|显示用户图片的图块)$/.test(name))mode="image";
+    if((container && movie) || (role==="Image" && labels.videoTile.test(name)))mode="video";
+    if(role==="Image" && labels.imageTile.test(name))mode="image";
     if(mode){
       if(!tile || (tiles.has(tile.id)&&tiles.get(tile.id)!==mode))fail("ITEM");
       if(!tiles.has(tile.id)){
@@ -156,7 +142,7 @@ export function inspectAccount(panel,fail) {
   const find=(role,re)=>panel.members.filter(n=>n.role===role && re.test(n.name));
   const close=unique(find("Button",labels.close),fail,"ACCOUNT");
   const emails=find("Text",/^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/);
-  const amounts=find("Hyperlink",/^(\d{1,3}(?:,\d{3})+|\d+)\s*(?:个\s*|個\s*)?Google Flow\s*(?:credits?|点数|點數|积分|積分)$/i);
+  const amounts=find("Hyperlink",labels.balance);
   const account={};
   if(emails.length===1 && find("Hyperlink",labels.switch).length===1)account.email=emails[0].name;
   if(amounts.length===1){
@@ -169,7 +155,7 @@ export function inspectAccount(panel,fail) {
 export function priceFor(page,mode,model,fail) {
   const selected=page.find("RadioButton").filter(n=>n.selected===true);
   const direct=page.layout==="chats";
-  const modes=page.find("RadioButton",/^(Image|Video|图片|图像|视频)$/i);
+  const modes=page.find("RadioButton",labels.modes);
   if(page.menu || (direct ? modes.length || composer(page,fail).kind!==(mode.test("Video")?"video":"image")
      : selected.filter(n=>mode.test(n.name)).length!==1) ||
      selected.filter(n=>labels.one.test(n.name)).length!==1 ||
@@ -177,7 +163,7 @@ export function priceFor(page,mode,model,fail) {
   const link=page.get("Hyperlink",flowPriceLabel,"COST");
   const credits=Number(link.name.replace(/\D/g,""));
   const settings=selected.map(n=>n.name).filter(v=>!mode.test(v)&&!labels.one.test(v));
-  const aspect=page.find(["Button","ComboBox"],/^(Aspect ratio|宽高比|画幅)[：:]/i);
+  const aspect=page.find(["Button","ComboBox"],labels.aspect);
   if(aspect.length)settings.push(unique(aspect,fail,"COST").name.split(/[：:]\s*/).slice(1).join(":"));
   if(!Number.isSafeInteger(credits) || settings.filter(v=>/^\d+:\d+$/.test(v)).length!==1)fail("COST");
   if(mode.test("Video")){

@@ -29,9 +29,9 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// ../../../node_modules/ajv/dist/compile/codegen/code.js
+// node_modules/ajv/dist/compile/codegen/code.js
 var require_code = __commonJS({
-  "../../../node_modules/ajv/dist/compile/codegen/code.js"(exports2) {
+  "node_modules/ajv/dist/compile/codegen/code.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.regexpCode = exports2.getEsmExportName = exports2.getProperty = exports2.safeStringify = exports2.stringify = exports2.strConcat = exports2.addCodeArg = exports2.str = exports2._ = exports2.nil = exports2._Code = exports2.Name = exports2.IDENTIFIER = exports2._CodeOrName = void 0;
@@ -183,9 +183,9 @@ var require_code = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/compile/codegen/scope.js
+// node_modules/ajv/dist/compile/codegen/scope.js
 var require_scope = __commonJS({
-  "../../../node_modules/ajv/dist/compile/codegen/scope.js"(exports2) {
+  "node_modules/ajv/dist/compile/codegen/scope.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ValueScope = exports2.ValueScopeName = exports2.Scope = exports2.varKinds = exports2.UsedValueState = void 0;
@@ -328,9 +328,9 @@ var require_scope = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/compile/codegen/index.js
+// node_modules/ajv/dist/compile/codegen/index.js
 var require_codegen = __commonJS({
-  "../../../node_modules/ajv/dist/compile/codegen/index.js"(exports2) {
+  "node_modules/ajv/dist/compile/codegen/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.or = exports2.and = exports2.not = exports2.CodeGen = exports2.operators = exports2.varKinds = exports2.ValueScopeName = exports2.ValueScope = exports2.Scope = exports2.Name = exports2.regexpCode = exports2.stringify = exports2.getProperty = exports2.nil = exports2.strConcat = exports2.str = exports2._ = void 0;
@@ -1048,9 +1048,9 @@ var require_codegen = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/compile/util.js
+// node_modules/ajv/dist/compile/util.js
 var require_util = __commonJS({
-  "../../../node_modules/ajv/dist/compile/util.js"(exports2) {
+  "node_modules/ajv/dist/compile/util.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.checkStrictMode = exports2.getErrorPath = exports2.Type = exports2.useFunc = exports2.setEvaluated = exports2.evaluatedPropsToName = exports2.mergeEvaluated = exports2.eachItem = exports2.unescapeJsonPointer = exports2.escapeJsonPointer = exports2.escapeFragment = exports2.unescapeFragment = exports2.schemaRefOrVal = exports2.schemaHasRulesButRef = exports2.schemaHasRules = exports2.checkUnknownRules = exports2.alwaysValidSchema = exports2.toHash = void 0;
@@ -1215,9 +1215,9 @@ var require_util = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/compile/names.js
+// node_modules/ajv/dist/compile/names.js
 var require_names = __commonJS({
-  "../../../node_modules/ajv/dist/compile/names.js"(exports2) {
+  "node_modules/ajv/dist/compile/names.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -1254,9 +1254,9 @@ var require_names = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/compile/errors.js
+// node_modules/ajv/dist/compile/errors.js
 var require_errors = __commonJS({
-  "../../../node_modules/ajv/dist/compile/errors.js"(exports2) {
+  "node_modules/ajv/dist/compile/errors.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.extendErrors = exports2.resetErrorsCount = exports2.reportExtraError = exports2.reportError = exports2.keyword$DataError = exports2.keywordError = void 0;
@@ -1376,9 +1376,9 @@ var require_errors = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/compile/validate/boolSchema.js
+// node_modules/ajv/dist/compile/validate/boolSchema.js
 var require_boolSchema = __commonJS({
-  "../../../node_modules/ajv/dist/compile/validate/boolSchema.js"(exports2) {
+  "node_modules/ajv/dist/compile/validate/boolSchema.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.boolOrEmptySchema = exports2.topBoolOrEmptySchema = void 0;
@@ -1427,9 +1427,9 @@ var require_boolSchema = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/compile/rules.js
+// node_modules/ajv/dist/compile/rules.js
 var require_rules = __commonJS({
-  "../../../node_modules/ajv/dist/compile/rules.js"(exports2) {
+  "node_modules/ajv/dist/compile/rules.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.getRules = exports2.isJSONType = void 0;
@@ -1458,9 +1458,9 @@ var require_rules = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/compile/validate/applicability.js
+// node_modules/ajv/dist/compile/validate/applicability.js
 var require_applicability = __commonJS({
-  "../../../node_modules/ajv/dist/compile/validate/applicability.js"(exports2) {
+  "node_modules/ajv/dist/compile/validate/applicability.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.shouldUseRule = exports2.shouldUseGroup = exports2.schemaHasRulesForType = void 0;
@@ -1481,9 +1481,9 @@ var require_applicability = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/compile/validate/dataType.js
+// node_modules/ajv/dist/compile/validate/dataType.js
 var require_dataType = __commonJS({
-  "../../../node_modules/ajv/dist/compile/validate/dataType.js"(exports2) {
+  "node_modules/ajv/dist/compile/validate/dataType.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.reportTypeError = exports2.checkDataTypes = exports2.checkDataType = exports2.coerceAndCheckDataType = exports2.getJSONTypes = exports2.getSchemaTypes = exports2.DataType = void 0;
@@ -1665,9 +1665,9 @@ var require_dataType = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/compile/validate/defaults.js
+// node_modules/ajv/dist/compile/validate/defaults.js
 var require_defaults = __commonJS({
-  "../../../node_modules/ajv/dist/compile/validate/defaults.js"(exports2) {
+  "node_modules/ajv/dist/compile/validate/defaults.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.assignDefaults = void 0;
@@ -1702,9 +1702,9 @@ var require_defaults = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/code.js
+// node_modules/ajv/dist/vocabularies/code.js
 var require_code2 = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/code.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/code.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.validateUnion = exports2.validateArray = exports2.usePattern = exports2.callValidateCode = exports2.schemaProperties = exports2.allSchemaProperties = exports2.noPropertyInData = exports2.propertyInData = exports2.isOwnProperty = exports2.hasPropFunc = exports2.reportMissingProp = exports2.checkMissingProp = exports2.checkReportMissingProp = void 0;
@@ -1835,9 +1835,9 @@ var require_code2 = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/compile/validate/keyword.js
+// node_modules/ajv/dist/compile/validate/keyword.js
 var require_keyword = __commonJS({
-  "../../../node_modules/ajv/dist/compile/validate/keyword.js"(exports2) {
+  "node_modules/ajv/dist/compile/validate/keyword.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.validateKeywordUsage = exports2.validSchemaType = exports2.funcKeywordCode = exports2.macroKeywordCode = void 0;
@@ -1953,9 +1953,9 @@ var require_keyword = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/compile/validate/subschema.js
+// node_modules/ajv/dist/compile/validate/subschema.js
 var require_subschema = __commonJS({
-  "../../../node_modules/ajv/dist/compile/validate/subschema.js"(exports2) {
+  "node_modules/ajv/dist/compile/validate/subschema.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.extendSubschemaMode = exports2.extendSubschemaData = exports2.getSubschema = void 0;
@@ -2036,9 +2036,9 @@ var require_subschema = __commonJS({
   }
 });
 
-// ../../../node_modules/fast-deep-equal/index.js
+// node_modules/fast-deep-equal/index.js
 var require_fast_deep_equal = __commonJS({
-  "../../../node_modules/fast-deep-equal/index.js"(exports2, module2) {
+  "node_modules/fast-deep-equal/index.js"(exports2, module2) {
     "use strict";
     module2.exports = function equal(a, b) {
       if (a === b) return true;
@@ -2071,9 +2071,9 @@ var require_fast_deep_equal = __commonJS({
   }
 });
 
-// ../../../node_modules/json-schema-traverse/index.js
+// node_modules/json-schema-traverse/index.js
 var require_json_schema_traverse = __commonJS({
-  "../../../node_modules/json-schema-traverse/index.js"(exports2, module2) {
+  "node_modules/json-schema-traverse/index.js"(exports2, module2) {
     "use strict";
     var traverse = module2.exports = function(schema, opts, cb) {
       if (typeof opts == "function") {
@@ -2159,9 +2159,9 @@ var require_json_schema_traverse = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/compile/resolve.js
+// node_modules/ajv/dist/compile/resolve.js
 var require_resolve = __commonJS({
-  "../../../node_modules/ajv/dist/compile/resolve.js"(exports2) {
+  "node_modules/ajv/dist/compile/resolve.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.getSchemaRefs = exports2.resolveUrl = exports2.normalizeId = exports2._getFullPath = exports2.getFullPath = exports2.inlineRef = void 0;
@@ -2315,9 +2315,9 @@ var require_resolve = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/compile/validate/index.js
+// node_modules/ajv/dist/compile/validate/index.js
 var require_validate = __commonJS({
-  "../../../node_modules/ajv/dist/compile/validate/index.js"(exports2) {
+  "node_modules/ajv/dist/compile/validate/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.getData = exports2.KeywordCxt = exports2.validateFunctionCode = void 0;
@@ -2823,9 +2823,9 @@ var require_validate = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/runtime/validation_error.js
+// node_modules/ajv/dist/runtime/validation_error.js
 var require_validation_error = __commonJS({
-  "../../../node_modules/ajv/dist/runtime/validation_error.js"(exports2) {
+  "node_modules/ajv/dist/runtime/validation_error.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var ValidationError = class extends Error {
@@ -2839,9 +2839,9 @@ var require_validation_error = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/compile/ref_error.js
+// node_modules/ajv/dist/compile/ref_error.js
 var require_ref_error = __commonJS({
-  "../../../node_modules/ajv/dist/compile/ref_error.js"(exports2) {
+  "node_modules/ajv/dist/compile/ref_error.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var resolve_1 = require_resolve();
@@ -2856,9 +2856,9 @@ var require_ref_error = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/compile/index.js
+// node_modules/ajv/dist/compile/index.js
 var require_compile = __commonJS({
-  "../../../node_modules/ajv/dist/compile/index.js"(exports2) {
+  "node_modules/ajv/dist/compile/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.resolveSchema = exports2.getCompilingSchema = exports2.resolveRef = exports2.compileSchema = exports2.SchemaEnv = void 0;
@@ -3080,9 +3080,9 @@ var require_compile = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/refs/data.json
+// node_modules/ajv/dist/refs/data.json
 var require_data = __commonJS({
-  "../../../node_modules/ajv/dist/refs/data.json"(exports2, module2) {
+  "node_modules/ajv/dist/refs/data.json"(exports2, module2) {
     module2.exports = {
       $id: "https://raw.githubusercontent.com/ajv-validator/ajv/master/lib/refs/data.json#",
       description: "Meta-schema for $data reference (JSON AnySchema extension proposal)",
@@ -3099,9 +3099,9 @@ var require_data = __commonJS({
   }
 });
 
-// ../../../node_modules/fast-uri/lib/utils.js
+// node_modules/fast-uri/lib/utils.js
 var require_utils = __commonJS({
-  "../../../node_modules/fast-uri/lib/utils.js"(exports2, module2) {
+  "node_modules/fast-uri/lib/utils.js"(exports2, module2) {
     "use strict";
     var isUUID = RegExp.prototype.test.bind(/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/iu);
     var isIPv4 = RegExp.prototype.test.bind(/^(?:(?:25[0-5]|2[0-4]\d|1\d{2}|[1-9]\d|\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d{2}|[1-9]\d|\d)$/u);
@@ -3633,9 +3633,9 @@ var require_utils = __commonJS({
   }
 });
 
-// ../../../node_modules/fast-uri/lib/schemes.js
+// node_modules/fast-uri/lib/schemes.js
 var require_schemes = __commonJS({
-  "../../../node_modules/fast-uri/lib/schemes.js"(exports2, module2) {
+  "node_modules/fast-uri/lib/schemes.js"(exports2, module2) {
     "use strict";
     var { isUUID } = require_utils();
     var URN_REG = /^([\da-z][\d\-a-z]{0,31}):((?:[\w!$'()*+,\-./:;=@]|%[\da-f]{2})+)$/iu;
@@ -3844,9 +3844,9 @@ var require_schemes = __commonJS({
   }
 });
 
-// ../../../node_modules/fast-uri/index.js
+// node_modules/fast-uri/index.js
 var require_fast_uri = __commonJS({
-  "../../../node_modules/fast-uri/index.js"(exports2, module2) {
+  "node_modules/fast-uri/index.js"(exports2, module2) {
     "use strict";
     var { normalizeIPv6, removeDotSegments, removeDotSegmentsRelative, recomposeAuthority, normalizePercentEncoding, normalizePathEncoding, serializePathEncoding, normalizeQueryFragmentEncoding, encodeQuery, encodeFragment, reescapeHostDelimiters, isIPv4, nonSimpleDomain } = require_utils();
     var { SCHEMES, getSchemeHandler } = require_schemes();
@@ -4274,9 +4274,9 @@ var require_fast_uri = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/runtime/uri.js
+// node_modules/ajv/dist/runtime/uri.js
 var require_uri = __commonJS({
-  "../../../node_modules/ajv/dist/runtime/uri.js"(exports2) {
+  "node_modules/ajv/dist/runtime/uri.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var uri = require_fast_uri();
@@ -4285,9 +4285,9 @@ var require_uri = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/core.js
+// node_modules/ajv/dist/core.js
 var require_core = __commonJS({
-  "../../../node_modules/ajv/dist/core.js"(exports2) {
+  "node_modules/ajv/dist/core.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.CodeGen = exports2.Name = exports2.nil = exports2.stringify = exports2.str = exports2._ = exports2.KeywordCxt = void 0;
@@ -4896,9 +4896,9 @@ var require_core = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/core/id.js
+// node_modules/ajv/dist/vocabularies/core/id.js
 var require_id = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/core/id.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/core/id.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var def = {
@@ -4911,9 +4911,9 @@ var require_id = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/core/ref.js
+// node_modules/ajv/dist/vocabularies/core/ref.js
 var require_ref = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/core/ref.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/core/ref.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.callRef = exports2.getValidate = void 0;
@@ -5033,9 +5033,9 @@ var require_ref = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/core/index.js
+// node_modules/ajv/dist/vocabularies/core/index.js
 var require_core2 = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/core/index.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/core/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var id_1 = require_id();
@@ -5054,9 +5054,9 @@ var require_core2 = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/validation/limitNumber.js
+// node_modules/ajv/dist/vocabularies/validation/limitNumber.js
 var require_limitNumber = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/validation/limitNumber.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/validation/limitNumber.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5086,9 +5086,9 @@ var require_limitNumber = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/validation/multipleOf.js
+// node_modules/ajv/dist/vocabularies/validation/multipleOf.js
 var require_multipleOf = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/validation/multipleOf.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/validation/multipleOf.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5114,9 +5114,9 @@ var require_multipleOf = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/runtime/ucs2length.js
+// node_modules/ajv/dist/runtime/ucs2length.js
 var require_ucs2length = __commonJS({
-  "../../../node_modules/ajv/dist/runtime/ucs2length.js"(exports2) {
+  "node_modules/ajv/dist/runtime/ucs2length.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     function ucs2length(str) {
@@ -5140,9 +5140,9 @@ var require_ucs2length = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/validation/limitLength.js
+// node_modules/ajv/dist/vocabularies/validation/limitLength.js
 var require_limitLength = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/validation/limitLength.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/validation/limitLength.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5172,9 +5172,9 @@ var require_limitLength = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/validation/pattern.js
+// node_modules/ajv/dist/vocabularies/validation/pattern.js
 var require_pattern = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/validation/pattern.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/validation/pattern.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -5209,9 +5209,9 @@ var require_pattern = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/validation/limitProperties.js
+// node_modules/ajv/dist/vocabularies/validation/limitProperties.js
 var require_limitProperties = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/validation/limitProperties.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/validation/limitProperties.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5238,9 +5238,9 @@ var require_limitProperties = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/validation/required.js
+// node_modules/ajv/dist/vocabularies/validation/required.js
 var require_required = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/validation/required.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/validation/required.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -5320,9 +5320,9 @@ var require_required = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/validation/limitItems.js
+// node_modules/ajv/dist/vocabularies/validation/limitItems.js
 var require_limitItems = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/validation/limitItems.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/validation/limitItems.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5349,9 +5349,9 @@ var require_limitItems = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/runtime/equal.js
+// node_modules/ajv/dist/runtime/equal.js
 var require_equal = __commonJS({
-  "../../../node_modules/ajv/dist/runtime/equal.js"(exports2) {
+  "node_modules/ajv/dist/runtime/equal.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var equal = require_fast_deep_equal();
@@ -5360,9 +5360,9 @@ var require_equal = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/validation/uniqueItems.js
+// node_modules/ajv/dist/vocabularies/validation/uniqueItems.js
 var require_uniqueItems = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/validation/uniqueItems.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/validation/uniqueItems.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var dataType_1 = require_dataType();
@@ -5427,9 +5427,9 @@ var require_uniqueItems = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/validation/const.js
+// node_modules/ajv/dist/vocabularies/validation/const.js
 var require_const = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/validation/const.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/validation/const.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5456,9 +5456,9 @@ var require_const = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/validation/enum.js
+// node_modules/ajv/dist/vocabularies/validation/enum.js
 var require_enum = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/validation/enum.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/validation/enum.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5505,9 +5505,9 @@ var require_enum = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/validation/index.js
+// node_modules/ajv/dist/vocabularies/validation/index.js
 var require_validation = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/validation/index.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/validation/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var limitNumber_1 = require_limitNumber();
@@ -5543,9 +5543,9 @@ var require_validation = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/applicator/additionalItems.js
+// node_modules/ajv/dist/vocabularies/applicator/additionalItems.js
 var require_additionalItems = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/applicator/additionalItems.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/applicator/additionalItems.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.validateAdditionalItems = void 0;
@@ -5596,9 +5596,9 @@ var require_additionalItems = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/applicator/items.js
+// node_modules/ajv/dist/vocabularies/applicator/items.js
 var require_items = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/applicator/items.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/applicator/items.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.validateTuple = void 0;
@@ -5653,9 +5653,9 @@ var require_items = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/applicator/prefixItems.js
+// node_modules/ajv/dist/vocabularies/applicator/prefixItems.js
 var require_prefixItems = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/applicator/prefixItems.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/applicator/prefixItems.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var items_1 = require_items();
@@ -5670,9 +5670,9 @@ var require_prefixItems = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/applicator/items2020.js
+// node_modules/ajv/dist/vocabularies/applicator/items2020.js
 var require_items2020 = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/applicator/items2020.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/applicator/items2020.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5705,9 +5705,9 @@ var require_items2020 = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/applicator/contains.js
+// node_modules/ajv/dist/vocabularies/applicator/contains.js
 var require_contains = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/applicator/contains.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/applicator/contains.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5799,9 +5799,9 @@ var require_contains = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/applicator/dependencies.js
+// node_modules/ajv/dist/vocabularies/applicator/dependencies.js
 var require_dependencies = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/applicator/dependencies.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/applicator/dependencies.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.validateSchemaDeps = exports2.validatePropertyDeps = exports2.error = void 0;
@@ -5893,9 +5893,9 @@ var require_dependencies = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/applicator/propertyNames.js
+// node_modules/ajv/dist/vocabularies/applicator/propertyNames.js
 var require_propertyNames = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/applicator/propertyNames.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/applicator/propertyNames.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5936,9 +5936,9 @@ var require_propertyNames = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js
+// node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js
 var require_additionalProperties = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -6042,9 +6042,9 @@ var require_additionalProperties = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/applicator/properties.js
+// node_modules/ajv/dist/vocabularies/applicator/properties.js
 var require_properties = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/applicator/properties.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/applicator/properties.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var validate_1 = require_validate();
@@ -6100,9 +6100,9 @@ var require_properties = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/applicator/patternProperties.js
+// node_modules/ajv/dist/vocabularies/applicator/patternProperties.js
 var require_patternProperties = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/applicator/patternProperties.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/applicator/patternProperties.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -6174,9 +6174,9 @@ var require_patternProperties = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/applicator/not.js
+// node_modules/ajv/dist/vocabularies/applicator/not.js
 var require_not = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/applicator/not.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/applicator/not.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var util_1 = require_util();
@@ -6205,9 +6205,9 @@ var require_not = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/applicator/anyOf.js
+// node_modules/ajv/dist/vocabularies/applicator/anyOf.js
 var require_anyOf = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/applicator/anyOf.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/applicator/anyOf.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -6222,9 +6222,9 @@ var require_anyOf = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/applicator/oneOf.js
+// node_modules/ajv/dist/vocabularies/applicator/oneOf.js
 var require_oneOf = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/applicator/oneOf.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/applicator/oneOf.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6280,9 +6280,9 @@ var require_oneOf = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/applicator/allOf.js
+// node_modules/ajv/dist/vocabularies/applicator/allOf.js
 var require_allOf = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/applicator/allOf.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/applicator/allOf.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var util_1 = require_util();
@@ -6307,9 +6307,9 @@ var require_allOf = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/applicator/if.js
+// node_modules/ajv/dist/vocabularies/applicator/if.js
 var require_if = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/applicator/if.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/applicator/if.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6376,9 +6376,9 @@ var require_if = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/applicator/thenElse.js
+// node_modules/ajv/dist/vocabularies/applicator/thenElse.js
 var require_thenElse = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/applicator/thenElse.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/applicator/thenElse.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var util_1 = require_util();
@@ -6394,9 +6394,9 @@ var require_thenElse = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/applicator/index.js
+// node_modules/ajv/dist/vocabularies/applicator/index.js
 var require_applicator = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/applicator/index.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/applicator/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var additionalItems_1 = require_additionalItems();
@@ -6442,9 +6442,9 @@ var require_applicator = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/format/format.js
+// node_modules/ajv/dist/vocabularies/format/format.js
 var require_format = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/format/format.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/format/format.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6532,9 +6532,9 @@ var require_format = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/format/index.js
+// node_modules/ajv/dist/vocabularies/format/index.js
 var require_format2 = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/format/index.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/format/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var format_1 = require_format();
@@ -6543,9 +6543,9 @@ var require_format2 = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/metadata.js
+// node_modules/ajv/dist/vocabularies/metadata.js
 var require_metadata = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/metadata.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/metadata.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.contentVocabulary = exports2.metadataVocabulary = void 0;
@@ -6566,9 +6566,9 @@ var require_metadata = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/draft7.js
+// node_modules/ajv/dist/vocabularies/draft7.js
 var require_draft7 = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/draft7.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/draft7.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var core_1 = require_core2();
@@ -6588,9 +6588,9 @@ var require_draft7 = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/discriminator/types.js
+// node_modules/ajv/dist/vocabularies/discriminator/types.js
 var require_types = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/discriminator/types.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/discriminator/types.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.DiscrError = void 0;
@@ -6602,9 +6602,9 @@ var require_types = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/vocabularies/discriminator/index.js
+// node_modules/ajv/dist/vocabularies/discriminator/index.js
 var require_discriminator = __commonJS({
-  "../../../node_modules/ajv/dist/vocabularies/discriminator/index.js"(exports2) {
+  "node_modules/ajv/dist/vocabularies/discriminator/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6707,9 +6707,9 @@ var require_discriminator = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/refs/json-schema-draft-07.json
+// node_modules/ajv/dist/refs/json-schema-draft-07.json
 var require_json_schema_draft_07 = __commonJS({
-  "../../../node_modules/ajv/dist/refs/json-schema-draft-07.json"(exports2, module2) {
+  "node_modules/ajv/dist/refs/json-schema-draft-07.json"(exports2, module2) {
     module2.exports = {
       $schema: "http://json-schema.org/draft-07/schema#",
       $id: "http://json-schema.org/draft-07/schema#",
@@ -6864,9 +6864,9 @@ var require_json_schema_draft_07 = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv/dist/ajv.js
+// node_modules/ajv/dist/ajv.js
 var require_ajv = __commonJS({
-  "../../../node_modules/ajv/dist/ajv.js"(exports2, module2) {
+  "node_modules/ajv/dist/ajv.js"(exports2, module2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.MissingRefError = exports2.ValidationError = exports2.CodeGen = exports2.Name = exports2.nil = exports2.stringify = exports2.str = exports2._ = exports2.KeywordCxt = exports2.Ajv = void 0;
@@ -6934,9 +6934,9 @@ var require_ajv = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv-formats/dist/formats.js
+// node_modules/ajv-formats/dist/formats.js
 var require_formats = __commonJS({
-  "../../../node_modules/ajv-formats/dist/formats.js"(exports2) {
+  "node_modules/ajv-formats/dist/formats.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.formatNames = exports2.fastFormats = exports2.fullFormats = void 0;
@@ -7137,9 +7137,9 @@ var require_formats = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv-formats/dist/limit.js
+// node_modules/ajv-formats/dist/limit.js
 var require_limit = __commonJS({
-  "../../../node_modules/ajv-formats/dist/limit.js"(exports2) {
+  "node_modules/ajv-formats/dist/limit.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.formatLimitDefinition = void 0;
@@ -7209,9 +7209,9 @@ var require_limit = __commonJS({
   }
 });
 
-// ../../../node_modules/ajv-formats/dist/index.js
+// node_modules/ajv-formats/dist/index.js
 var require_dist = __commonJS({
-  "../../../node_modules/ajv-formats/dist/index.js"(exports2, module2) {
+  "node_modules/ajv-formats/dist/index.js"(exports2, module2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var formats_1 = require_formats();
@@ -7251,9 +7251,9 @@ var require_dist = __commonJS({
   }
 });
 
-// ../../../node_modules/@xmldom/xmldom/lib/conventions.js
+// node_modules/@xmldom/xmldom/lib/conventions.js
 var require_conventions = __commonJS({
-  "../../../node_modules/@xmldom/xmldom/lib/conventions.js"(exports2) {
+  "node_modules/@xmldom/xmldom/lib/conventions.js"(exports2) {
     "use strict";
     function find(list, predicate, ac) {
       if (ac === void 0) {
@@ -7460,9 +7460,9 @@ var require_conventions = __commonJS({
   }
 });
 
-// ../../../node_modules/@xmldom/xmldom/lib/errors.js
+// node_modules/@xmldom/xmldom/lib/errors.js
 var require_errors2 = __commonJS({
-  "../../../node_modules/@xmldom/xmldom/lib/errors.js"(exports2) {
+  "node_modules/@xmldom/xmldom/lib/errors.js"(exports2) {
     "use strict";
     var conventions = require_conventions();
     function extendError(constructor, writableName) {
@@ -7619,9 +7619,9 @@ var require_errors2 = __commonJS({
   }
 });
 
-// ../../../node_modules/@xmldom/xmldom/lib/grammar.js
+// node_modules/@xmldom/xmldom/lib/grammar.js
 var require_grammar = __commonJS({
-  "../../../node_modules/@xmldom/xmldom/lib/grammar.js"(exports2) {
+  "node_modules/@xmldom/xmldom/lib/grammar.js"(exports2) {
     "use strict";
     function detectUnicodeSupport(RegExpImpl) {
       try {
@@ -7826,9 +7826,9 @@ var require_grammar = __commonJS({
   }
 });
 
-// ../../../node_modules/@xmldom/xmldom/lib/dom.js
+// node_modules/@xmldom/xmldom/lib/dom.js
 var require_dom = __commonJS({
-  "../../../node_modules/@xmldom/xmldom/lib/dom.js"(exports2) {
+  "node_modules/@xmldom/xmldom/lib/dom.js"(exports2) {
     "use strict";
     var conventions = require_conventions();
     var find = conventions.find;
@@ -10493,9 +10493,9 @@ var require_dom = __commonJS({
   }
 });
 
-// ../../../node_modules/@xmldom/xmldom/lib/entities.js
+// node_modules/@xmldom/xmldom/lib/entities.js
 var require_entities = __commonJS({
-  "../../../node_modules/@xmldom/xmldom/lib/entities.js"(exports2) {
+  "node_modules/@xmldom/xmldom/lib/entities.js"(exports2) {
     "use strict";
     var freeze = require_conventions().freeze;
     exports2.XML_ENTITIES = freeze({
@@ -12636,9 +12636,9 @@ var require_entities = __commonJS({
   }
 });
 
-// ../../../node_modules/@xmldom/xmldom/lib/sax.js
+// node_modules/@xmldom/xmldom/lib/sax.js
 var require_sax = __commonJS({
-  "../../../node_modules/@xmldom/xmldom/lib/sax.js"(exports2) {
+  "node_modules/@xmldom/xmldom/lib/sax.js"(exports2) {
     "use strict";
     var conventions = require_conventions();
     var g = require_grammar();
@@ -13418,9 +13418,9 @@ var require_sax = __commonJS({
   }
 });
 
-// ../../../node_modules/@xmldom/xmldom/lib/dom-parser.js
+// node_modules/@xmldom/xmldom/lib/dom-parser.js
 var require_dom_parser = __commonJS({
-  "../../../node_modules/@xmldom/xmldom/lib/dom-parser.js"(exports2) {
+  "node_modules/@xmldom/xmldom/lib/dom-parser.js"(exports2) {
     "use strict";
     var conventions = require_conventions();
     var dom = require_dom();
@@ -13686,9 +13686,9 @@ var require_dom_parser = __commonJS({
   }
 });
 
-// ../../../node_modules/@xmldom/xmldom/lib/index.js
+// node_modules/@xmldom/xmldom/lib/index.js
 var require_lib = __commonJS({
-  "../../../node_modules/@xmldom/xmldom/lib/index.js"(exports2) {
+  "node_modules/@xmldom/xmldom/lib/index.js"(exports2) {
     "use strict";
     var conventions = require_conventions();
     exports2.assign = conventions.assign;
@@ -13730,9 +13730,9 @@ var require_lib = __commonJS({
   }
 });
 
-// ../../../node_modules/pend/index.js
+// node_modules/pend/index.js
 var require_pend = __commonJS({
-  "../../../node_modules/pend/index.js"(exports2, module2) {
+  "node_modules/pend/index.js"(exports2, module2) {
     module2.exports = Pend;
     function Pend() {
       this.pending = 0;
@@ -13785,9 +13785,9 @@ var require_pend = __commonJS({
   }
 });
 
-// ../../../node_modules/yauzl/fd-slicer.js
+// node_modules/yauzl/fd-slicer.js
 var require_fd_slicer = __commonJS({
-  "../../../node_modules/yauzl/fd-slicer.js"(exports2) {
+  "node_modules/yauzl/fd-slicer.js"(exports2) {
     var fs26 = require("fs");
     var util = require("util");
     var stream = require("stream");
@@ -13942,9 +13942,9 @@ var require_fd_slicer = __commonJS({
   }
 });
 
-// ../../../node_modules/yauzl/crc32.js
+// node_modules/yauzl/crc32.js
 var require_crc32 = __commonJS({
-  "../../../node_modules/yauzl/crc32.js"(exports2, module2) {
+  "node_modules/yauzl/crc32.js"(exports2, module2) {
     var CRC_TABLE = new Int32Array([
       0,
       1996959894,
@@ -14214,9 +14214,9 @@ var require_crc32 = __commonJS({
   }
 });
 
-// ../../../node_modules/yauzl/index.js
+// node_modules/yauzl/index.js
 var require_yauzl = __commonJS({
-  "../../../node_modules/yauzl/index.js"(exports2) {
+  "node_modules/yauzl/index.js"(exports2) {
     var fs26 = require("fs");
     var zlib2 = require("zlib");
     var fd_slicer = require_fd_slicer();
@@ -15080,7 +15080,7 @@ var import_node_path27 = __toESM(require("node:path"), 1);
 var import_node_crypto19 = __toESM(require("node:crypto"), 1);
 var import_node_child_process14 = require("node:child_process");
 
-// ../../../node_modules/zod/v4/core/util.js
+// node_modules/zod/v4/core/util.js
 var util_exports = {};
 __export(util_exports, {
   BIGINT_FORMAT_RANGES: () => BIGINT_FORMAT_RANGES,
@@ -15936,7 +15936,7 @@ function constantCatch(value) {
   return fn;
 }
 
-// ../../../node_modules/zod/v4/core/core.js
+// node_modules/zod/v4/core/core.js
 var _a;
 var _zodDesc = { value: void 0, enumerable: false };
 var _E = "captureStackTrace" in Error ? Error : null;
@@ -16054,7 +16054,7 @@ function config(newConfig) {
   return globalConfig;
 }
 
-// ../../../node_modules/zod/v4/core/errors.js
+// node_modules/zod/v4/core/errors.js
 function _getMessage() {
   const internals = this._zod;
   internals.message ?? (internals.message = JSON.stringify(internals.def, jsonStringifyReplacer, 2));
@@ -16169,7 +16169,7 @@ function formatError(error2, mapper = (issue2) => issue2.message) {
   return fieldErrors;
 }
 
-// ../../../node_modules/zod/v4/core/parse.js
+// node_modules/zod/v4/core/parse.js
 function finalizeParams(callee, params) {
   return { callee: params?.callee ?? callee, Err: params?.Err };
 }
@@ -16318,7 +16318,7 @@ var _safeDecodeAsync = (_Err) => async (schema, value, _ctx) => {
   return _safeParseAsync(_Err)(schema, value, _ctx);
 };
 
-// ../../../node_modules/zod/v4/core/regexes.js
+// node_modules/zod/v4/core/regexes.js
 var cuid = /^[cC][0-9a-z]{6,}$/;
 var cuid2 = /^[0-9a-z]+$/;
 var ulid = /^[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}$/;
@@ -16377,7 +16377,7 @@ var _null = /^null$/i;
 var lowercase = /^[^A-Z]*$/;
 var uppercase = /^[^a-z]*$/;
 
-// ../../../node_modules/zod/v4/core/checks.js
+// node_modules/zod/v4/core/checks.js
 var $ZodCheck = /* @__PURE__ */ $constructor("$ZodCheck", (inst, def) => {
   var _a3;
   inst._zod ?? (inst._zod = {});
@@ -16697,7 +16697,7 @@ var $ZodCheckOverwrite = /* @__PURE__ */ $constructor("$ZodCheckOverwrite", (ins
   };
 });
 
-// ../../../node_modules/zod/v4/core/doc.js
+// node_modules/zod/v4/core/doc.js
 var Doc = class {
   constructor(args = [], closed = {}) {
     this.content = [];
@@ -16738,14 +16738,14 @@ ${content.join("\n")}
   }
 };
 
-// ../../../node_modules/zod/v4/core/versions.js
+// node_modules/zod/v4/core/versions.js
 var version = {
   major: 4,
   minor: 6,
   patch: 7
 };
 
-// ../../../node_modules/zod/v4/core/schemas.js
+// node_modules/zod/v4/core/schemas.js
 var $ZodType = /* @__PURE__ */ $constructor("$ZodType", (inst, def) => {
   var _a3;
   inst ?? (inst = {});
@@ -18412,7 +18412,7 @@ function handleRefineResult(result, payload, input, inst) {
   }
 }
 
-// ../../../node_modules/zod/v4/core/memoizer.js
+// node_modules/zod/v4/core/memoizer.js
 var $ZodCyclicError = class extends Error {
   constructor() {
     super(`Cannot parse a reference cycle that closes through a transform`);
@@ -18686,7 +18686,7 @@ function isBackEdge(ctx, value) {
   return backEdges !== void 0 && isRef(value) && backEdges.has(value);
 }
 
-// ../../../node_modules/zod/v4/locales/en.js
+// node_modules/zod/v4/locales/en.js
 var error = () => {
   const Sizable = {
     string: { unit: "characters", verb: "to have" },
@@ -18811,7 +18811,7 @@ function en_default() {
   };
 }
 
-// ../../../node_modules/zod/v4/core/registries.js
+// node_modules/zod/v4/core/registries.js
 var _a2;
 var $ZodRegistry = class {
   constructor() {
@@ -18859,7 +18859,7 @@ function registry() {
 (_a2 = globalThis).__zod_globalRegistry ?? (_a2.__zod_globalRegistry = registry());
 var globalRegistry = globalThis.__zod_globalRegistry;
 
-// ../../../node_modules/zod/v4/core/api.js
+// node_modules/zod/v4/core/api.js
 function snapshotChecks(def) {
   if (def.checks)
     def.checks = [...def.checks];
@@ -19386,7 +19386,7 @@ function _check(fn, params) {
   return ch;
 }
 
-// ../../../node_modules/zod/v4/core/to-json-schema.js
+// node_modules/zod/v4/core/to-json-schema.js
 function assignProps(target, ...sources) {
   for (const source of sources) {
     for (const key2 of Reflect.ownKeys(source)) {
@@ -19916,7 +19916,7 @@ var createStandardJSONSchemaMethod = (schema, io, processors = {}) => (params) =
   return finalize(ctx, schema);
 };
 
-// ../../../node_modules/zod/v4/core/json-schema-processors.js
+// node_modules/zod/v4/core/json-schema-processors.js
 var narrowMin = (agg, key2, value) => {
   if (agg[key2] === void 0 || value > agg[key2])
     agg[key2] = value;
@@ -20454,7 +20454,7 @@ var optionalProcessor = (schema, ctx, _json, params) => {
   seen.ref = def.innerType;
 };
 
-// ../../../node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-compat.js
+// node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-compat.js
 function isZ4Schema(s) {
   const schema = s;
   return !!schema._zod;
@@ -20517,7 +20517,7 @@ function getLiteralValue(schema) {
   return void 0;
 }
 
-// ../../../node_modules/zod/v4/classic/errors.js
+// node_modules/zod/v4/classic/errors.js
 var _installedErrorProtos = /* @__PURE__ */ new WeakSet([Object.prototype, Error.prototype]);
 function _lazyMethod(proto, key2, make) {
   Object.defineProperty(proto, key2, {
@@ -20562,7 +20562,7 @@ var ZodRealError = /* @__PURE__ */ $constructor("ZodError", initializer2, void 0
   Parent: Error
 });
 
-// ../../../node_modules/zod/v4/classic/parse.js
+// node_modules/zod/v4/classic/parse.js
 var parse2 = /* @__PURE__ */ _parse(ZodRealError);
 var parseAsync2 = /* @__PURE__ */ _parseAsync(ZodRealError);
 var safeParse3 = /* @__PURE__ */ _safeParse(ZodRealError);
@@ -20576,7 +20576,7 @@ var safeDecode2 = /* @__PURE__ */ _safeDecode(ZodRealError);
 var safeEncodeAsync2 = /* @__PURE__ */ _safeEncodeAsync(ZodRealError);
 var safeDecodeAsync2 = /* @__PURE__ */ _safeDecodeAsync(ZodRealError);
 
-// ../../../node_modules/zod/v4/classic/schemas.js
+// node_modules/zod/v4/classic/schemas.js
 function _ensureDefaultLocale() {
   if (!globalConfig.localeError)
     config(en_default());
@@ -21520,7 +21520,7 @@ function preprocess(fn, schema) {
   });
 }
 
-// ../../../node_modules/zod/v4/classic/iso.js
+// node_modules/zod/v4/classic/iso.js
 var iso_exports = {};
 __export(iso_exports, {
   ZodISODate: () => ZodISODate,
@@ -21545,7 +21545,7 @@ function duration2(params) {
   return _isoDuration(ZodISODuration, params);
 }
 
-// ../../../node_modules/@modelcontextprotocol/sdk/dist/esm/types.js
+// node_modules/@modelcontextprotocol/sdk/dist/esm/types.js
 var LATEST_PROTOCOL_VERSION = "2025-11-25";
 var SUPPORTED_PROTOCOL_VERSIONS = [LATEST_PROTOCOL_VERSION, "2025-06-18", "2025-03-26", "2024-11-05", "2024-10-07"];
 var RELATED_TASK_META_KEY = "io.modelcontextprotocol/related-task";
@@ -23064,18 +23064,18 @@ var UrlElicitationRequiredError = class extends McpError {
   }
 };
 
-// ../../../node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/interfaces.js
+// node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/interfaces.js
 function isTerminal(status) {
   return status === "completed" || status === "failed" || status === "cancelled";
 }
 
-// ../../../node_modules/zod-to-json-schema/dist/esm/Options.js
+// node_modules/zod-to-json-schema/dist/esm/Options.js
 var ignoreOverride = Symbol("Let zodToJsonSchema decide on which parser to use");
 
-// ../../../node_modules/zod-to-json-schema/dist/esm/parsers/string.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/string.js
 var ALPHA_NUMERIC = new Set("ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvxyz0123456789");
 
-// ../../../node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-json-schema-compat.js
+// node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-json-schema-compat.js
 function getMethodLiteral(schema) {
   const shape = getObjectShape(schema);
   const methodSchema = shape?.method;
@@ -23096,7 +23096,7 @@ function parseWithCompat(schema, data) {
   return result.data;
 }
 
-// ../../../node_modules/@modelcontextprotocol/sdk/dist/esm/shared/protocol.js
+// node_modules/@modelcontextprotocol/sdk/dist/esm/shared/protocol.js
 var DEFAULT_REQUEST_TIMEOUT_MSEC = 6e4;
 var Protocol = class {
   constructor(_options) {
@@ -24073,7 +24073,7 @@ function mergeCapabilities(base, additional) {
   return result;
 }
 
-// ../../../node_modules/@modelcontextprotocol/sdk/dist/esm/validation/ajv-provider.js
+// node_modules/@modelcontextprotocol/sdk/dist/esm/validation/ajv-provider.js
 var import_ajv = __toESM(require_ajv(), 1);
 var import_ajv_formats = __toESM(require_dist(), 1);
 function createDefaultAjvInstance() {
@@ -24141,7 +24141,7 @@ var AjvJsonSchemaValidator = class {
   }
 };
 
-// ../../../node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/server.js
+// node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/server.js
 var ExperimentalServerTasks = class {
   constructor(_server) {
     this._server = _server;
@@ -24354,7 +24354,7 @@ var ExperimentalServerTasks = class {
   }
 };
 
-// ../../../node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/helpers.js
+// node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/helpers.js
 function assertToolsCallTaskCapability(requests, method, entityName) {
   if (!requests) {
     throw new Error(`${entityName} does not support task creation (required for ${method})`);
@@ -24389,7 +24389,7 @@ function assertClientRequestTaskCapability(requests, method, entityName) {
   }
 }
 
-// ../../../node_modules/@modelcontextprotocol/sdk/dist/esm/server/index.js
+// node_modules/@modelcontextprotocol/sdk/dist/esm/server/index.js
 var Server = class extends Protocol {
   /**
    * Initializes this server with the given name and version information.
@@ -24760,10 +24760,10 @@ var Server = class extends Protocol {
   }
 };
 
-// ../../../node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
+// node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
 var import_node_process = __toESM(require("node:process"), 1);
 
-// ../../../node_modules/@modelcontextprotocol/sdk/dist/esm/shared/stdio.js
+// node_modules/@modelcontextprotocol/sdk/dist/esm/shared/stdio.js
 var STDIO_DEFAULT_MAX_BUFFER_SIZE = 10 * 1024 * 1024;
 var ReadBuffer = class {
   constructor(options2) {
@@ -24800,7 +24800,7 @@ function serializeMessage(message2) {
   return JSON.stringify(message2) + "\n";
 }
 
-// ../../../node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
+// node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
 var StdioServerTransport = class {
   constructor(_stdin = import_node_process.default.stdin, _stdout = import_node_process.default.stdout, options2) {
     this._stdin = _stdin;
@@ -35339,18 +35339,42 @@ var import_node_path19 = __toESM(require("node:path"), 1);
 
 // src/engines/flow-controls.mjs
 var controls = {
+  trigger: /^(Settings trigger|生成设置|生成設定|设置触发器|設定觸發器)$/i,
+  start: /^(Start generation|开始生成|開始生成)$/i,
+  prompt: /^(What do you want to create\?|[你您](?:想|希望)(?:创作什么|創作什麼)[？?])$/i,
+  agent: /^Flow (?:Agent|智能体|智慧代理|智能體)$/i,
+  one: /^[×x]\s*1$/i,
+  details: /^(Account details|账号详情|帳號詳細資料|帳戶詳細資料)$/i,
+  account: /^(Account settings|账号设置|帳戶設定|帳號設定)$/i,
+  close: /^(Close account panel|关闭账号面板|關閉帳號面板|關閉帳戶面板|選擇帳戶面板)$/i,
+  switch: /^(Switch account|切换账号|切換帳號|切換帳戶)$/i,
+  family: /^(Select model family|选择模型系列|选择模型|選擇模型系列|選擇模型)$/i,
+  download: /^(Download|下载|下載)$/i,
+  original: /^(?:(?:\d{3,4}p|[1248]K)\s*)?(?:Original size|原始尺寸|原始大小|原始分辨率|原始解析度)(?:\s*[（(](?:\d{3,4}p|[1248]K)[)）])?$/i,
+  newProject: /^(New project|新建项目|创建项目|新项目|新建專案|建立專案|新專案)$/i,
+  welcome: /^(Get started|开始使用|開始使用)$/i,
+  queued: /^(?:Queued|In queue|排队中|正在排队|已排队|排隊中|正在排隊|已排隊|傳送中)$/i,
+  movie: /^(Generated video|生成的视频|生成的影片|產生的影片)$/,
+  videoTile: /^(Generated video thumbnail|生成的视频缩略图|生成的影片縮圖|產生的影片縮圖)$/,
+  imageTile: /^(Tile displaying a user's image|显示用户图片的图块|顯示使用者圖片的圖塊)$/,
+  aspect: /^(Aspect ratio|宽高比|画幅|長寬比|寬高比|畫幅)[：:]/i,
+  modes: /^(Image|Video|图片|图像|视频|圖片|圖像|影片)$/i,
+  videoName: /(?:video|视频|影片)$/,
+  balance: /^(\d{1,3}(?:,\d{3})+|\d+)\s*(?:[个個點]\s*)?Google Flow\s*(?:credits?|点数|點數|积分|積分|點)$/i,
+  imageMode: /^(Image|图片|图像|圖片|圖像)$/i,
+  videoMode: /^(Video|视频|影片)$/i,
   siteError: /^(?:Something went wrong\. Please try again\.|出了点问题，请重试。|出错了，请重试。|发生错误，请重试。|發生錯誤，請再試一次。)$/i,
   retry: /^(?:Try again|重试|重試|再试一次|再試一次)$/i,
-  chat: /^(?:Describe your goal, @ to add media, \/ for direct prompting|描述(?:你|您)?的?目标[，,]\s*(?:输入|使用)?\s*@\s*添加(?:媒体|素材)[，,]\s*(?:输入|使用)?\s*\/\s*(?:以)?直接(?:输入提示词|提示|生成|输入提示))$/,
-  chatSettings: /^(?:Agent settings, (?:Standard|Deep thinking)|(?:智能体|Agent|代理)设置[，,：:]\s*(?:标准|深度思考|深度思维))$/,
-  direct: /^(?:Describe the (image|video)|描述(?:你|您)?(?:想要生成的|想生成的|要生成的)?(图片|图像|视频))$/,
-  remove: /^(?:Remove command|移除命令|移除指令|删除命令|删除指令)$/,
-  clear: /^(?:Clear prompt|清空提示词|清除提示词|清除提示)$/,
-  chats: /^(?:Chats|聊天|对话)$/,
-  media: /^(?:All media|所有媒体|全部媒体|所有素材|全部素材)$/,
+  chat: /^(?:Describe your goal, @ to add media, \/ for direct prompting|請說明目標[，,]\s*輸入\s*@\s*可新增媒體[，,]\s*輸入\s*\/\s*可直接輸入提示詞|描述(?:你|您)?的?目标[，,]\s*(?:输入|使用)?\s*@\s*添加(?:媒体|素材)[，,]\s*(?:输入|使用)?\s*\/\s*(?:以)?直接(?:输入提示词|提示|生成|输入提示))$/,
+  chatSettings: /^(?:Agent settings, (?:Standard|Deep thinking)|(?:智慧代理設定|智能體設定)(?:[，,：:]\s*(?:標準|深入思考|深度思考|深度思維))?|(?:智能体|Agent|代理)设置[，,：:]\s*(?:标准|標準|深入思考|深度思考|深度思维|深度思維))$/,
+  direct: /^(?:Describe the (image|video)|(?:描述|請說明)(?:你|您)?(?:想要生成的|想生成的|要生成的)?(图片|图像|视频|圖片|圖像|影片))$/,
+  remove: /^(?:Remove command|移除命令|移除指令|删除命令|删除指令|刪除命令|刪除指令)$/,
+  clear: /^(?:Clear prompt|清空提示词|清除提示词|清除提示|清空提示詞|清除提示詞)$/,
+  chats: /^(?:Chats|聊天|对话|對話)$/,
+  media: /^(?:All media|所有媒体|全部媒体|所有媒體|全部媒體|所有素材|全部素材)$/,
   commands: /^(?:Commands|命令|指令)$/,
-  image: /^\/image (?:Generate an image directly|直接生成图片|直接生成图像|直接生成一张图片|直接生成一张图像)$/,
-  video: /^\/video (?:Generate a video directly|直接生成视频|直接生成一段视频)$/
+  image: /^\/image (?:Generate an image directly|直接生成图片|直接生成图像|直接生成一张图片|直接生成一张图像|直接生成圖片|直接生成圖像|直接生成一張圖片|直接生成一張圖像)$/,
+  video: /^\/video (?:Generate a video directly|直接生成视频|直接生成一段视频|直接生成影片|直接生成一段影片)$/
 };
 var flowModels = {
   image: ["Nano Banana 3", "Nano Banana 2", "Nano Banana Pro", "Nano Banana", "Imagen 4"],
@@ -35358,7 +35382,7 @@ var flowModels = {
 };
 
 // src/engines/flow-price.mjs
-var flowPriceLabel = /^(?:\d{1,3}(?:,\d{3})+|\d+)\s*(?:(?:AI\s*)?credits?|(?:[个個]\s*)?(?:AI\s*)?(?:积分|積分|点数|點數))$/i;
+var flowPriceLabel = /^(?:\d{1,3}(?:,\d{3})+|\d+)\s*(?:(?:AI\s*)?credits?|(?:[个個]\s*)?(?:AI\s*)?(?:积分|積分|点数|點數)|點)$/i;
 
 // src/engines/flow-mac-ui.mjs
 var macScript = String.raw`// JavaScript for Automation. Sent as a constant to macOS osascript. The request
@@ -35434,9 +35458,9 @@ function execute(q) {
     const bar=ax(app,"AXMenuBar"), choices=[];
     if(!bar)stop("WINDOW");
     for(const file of list(bar,"AXChildren")){
-      if(!/^(File|文件)$/.test(label(file)))continue;
+      if(!/^(File|文件|檔案)$/.test(label(file)))continue;
       for(const menu of list(file,"AXChildren"))for(const item of list(menu,"AXChildren")){
-        if(/^(New Window|打开新的窗口|新建窗口|新窗口)$/.test(label(item)))choices.push(item);
+        if(/^(New Window|打开新的窗口|新建窗口|新窗口|開新視窗)$/.test(label(item)))choices.push(item);
       }
     }
     const target=unique(choices,"WINDOW");
@@ -35477,7 +35501,7 @@ function execute(q) {
   }
   // A deliberate selection always means Chrome's front project. Only find
   // may look for a specific, previously chosen project behind that window.
-  function isFlowWindow(w){return /^Google Flow\s*[-–·]/.test(val(w,"AXTitle")||"");}
+  function isFlowWindow(w){return /^Google Flow\s*[-–·：]/.test(val(w,"AXTitle")||"");}
   // Only inspect the top-level document in the selected window. Never enter a
   // toolbar, other tab, sign-in form, cross-origin frame or non-project page.
   function topDocument(w) {
@@ -35585,8 +35609,8 @@ function execute(q) {
       const role=val(e,"AXRole");
       if(!role || ["AXWebArea","AXTextField","AXTextArea","AXStaticText","AXImage","AXLink"].includes(role))return;
       if(role==="AXButton"){
-        if(/^(Get started|开始使用|開始使用)$/i.test(label(e)))welcome=true;
-        if(/^(New project|新建项目|创建项目|新项目)$/i.test(label(e)) && val(e,"AXEnabled")===true)buttons.push(e);
+        if(${controls.welcome}.test(label(e)))welcome=true;
+        if(${controls.newProject}.test(label(e)) && val(e,"AXEnabled")===true)buttons.push(e);
         return;
       }
       if(role==="AXRadioButton" && /^(Projects|项目|專案)$/.test(label(e)))projects=true;
@@ -35617,8 +35641,13 @@ function execute(q) {
       if(!role||role==="AXWebArea"||role==="AXTextField")return;
       if(role==="AXStaticText"){
         const value=clean(val(e,"AXValue"));
+        // Chrome 159 also exposes the command itself as a direct static text child.
+        if(parent && parent.role==="AXList" && commandList.test(parent.name)){
+          const name=value || label(e);
+          if(option.test(name))nodes.push({role:role,name:name,e:e,parent:parent});
+        }
         text.push(value);
-        if(/^(?:Queued|In queue|排队中|正在排队|已排队)$/i.test(value)){
+        if(${controls.queued}.test(value)){
           const waiting=tile || {};
           waiting.queued=true;
           if(!pending.includes(waiting))pending.push(waiting);
@@ -35632,16 +35661,16 @@ function execute(q) {
       }
       const name=label(e);
       const node={role:role,name:name,e:e,parent:parent};
-      if(role==="AXGroup" && /^(Account settings|账号设置|帳戶設定|帳號設定)$/i.test(name)){
+      if(role==="AXGroup" && ${controls.account}.test(name)){
         panels.push(e);
         return;
       }
-      const movie=role==="AXGroup" && /^(Generated video|生成的视频)$/.test(name);
+      const movie=role==="AXGroup" && ${controls.movie}.test(name);
       if(movie && tile && !items.some(i=>key(i.element)===key(tile.e)))items.push({title:tile.name,mode:"video",element:tile.e});
       if(role==="AXGroup" && name && !movie)tile=node;
       if(role==="AXImage" && tile) {
-        const mode=/^(Generated video thumbnail|生成的视频缩略图)$/.test(name)?"video":
-          /^(Tile displaying a user's image|显示用户图片的图块)$/.test(name)?"image":null;
+        const mode=${controls.videoTile}.test(name)?"video":
+          ${controls.imageTile}.test(name)?"image":null;
         if(mode && !items.some(i=>key(i.element)===key(tile.e)))items.push({title:tile.name,mode:mode,element:tile.e});
       }
       if(role==="AXRadioButton" && val(e,"AXValue")===1)radio.push(name);
@@ -35652,8 +35681,8 @@ function execute(q) {
     for(const child of list(doc,"AXChildren"))visit(child,0,null);
     const find=(role,re)=>nodes.filter(n=>n.role===role && re.test(n.name));
     const get=(role,re)=>unique(find(role,re),"CONTROL").e;
-    if(q.op==="follow" && find("AXButton",/^(Get started|开始使用|開始使用)$/i).length &&
-       !find("AXButton",/^(Start generation|开始生成)$/i).length)return {welcome:true};
+    if(q.op==="follow" && find("AXButton",${controls.welcome}).length &&
+       !find("AXButton",${controls.start}).length)return {welcome:true};
     const headings=find("AXHeading",/.*/);
     const primary=headings.filter(n=>Number(val(n.e,"AXValue"))===1);
     const chats=find("AXLink",${controls.chats});
@@ -35661,12 +35690,12 @@ function execute(q) {
     const modern=!!(chats.length || chat.length || direct.length);
     let title,kind="classic";
     if(modern){
-      const caption=/^Google Flow - (.{1,160})$/.exec(val(doc,"AXTitle")||"");
+      const caption=/^Google Flow(?: - |： *)(.{1,160})$/.exec(val(doc,"AXTitle")||"");
       if(!caption || primary.length || chats.length!==1 || find("AXLink",${controls.media}).length!==1 ||
          headings.filter(n=>${controls.media}.test(n.name) && Number(val(n.e,"AXValue"))===2).length!==1 ||
          chat.length+direct.length!==1 || find("AXTextArea",prompt).length)stop("PAGE");
       title=caption[1].trim();
-      kind=chat.length?"chat":(/video$|视频$/.test(direct[0].name)?"video":"image");
+      kind=chat.length?"chat":(${controls.videoName}.test(direct[0].name)?"video":"image");
     }else{
       const heading=unique(primary.length ? primary : headings,"PAGE");
       const level=Number(val(heading.e,"AXValue"));
@@ -35682,16 +35711,16 @@ function execute(q) {
     if(siteNotice && (q.op==="quote" || q.op==="submit"))stop("SITE_ERROR");
     return {get:get,find:find,title:title,kind:kind,items:items,radio:radio,text:text,pending:pending,panels:panels,siteNotice:siteNotice};
   }
-  const trigger=/^(Settings trigger|生成设置|设置触发器)$/i;
-  const start=/^(Start generation|开始生成)$/i;
-  const prompt=/^(What do you want to create\?|[你您](?:想|希望)创作什么[？?])$/i;
-  const mode=q.mode==="video"?/^(Video|视频)$/i:/^(Image|图片|图像)$/i;
-  const one=/^[×x]\s*1$/i;
+  const trigger=${controls.trigger};
+  const start=${controls.start};
+  const prompt=${controls.prompt};
+  const mode=q.mode==="video"?${controls.videoMode}:${controls.imageMode};
+  const one=${controls.one};
   const selected=(s,re)=>s.radio.filter(x=>re.test(x)).length===1;
   function buttons(s,re){return s.find("AXButton",re).concat(s.find("AXPopUpButton",re));}
   function actionButton(s,re){return unique(buttons(s,re),"CONTROL").e;}
   function safeMode(s){
-    if(s.kind==="classic")return val(s.get("AXCheckBox",/^Flow (?:Agent|智能体)$/i),"AXValue")===0;
+    if(s.kind==="classic")return val(s.get("AXCheckBox",${controls.agent}),"AXValue")===0;
     return s.kind===q.mode && !buttons(s,agentMenu).length && buttons(s,removeCommand).length===1;
   }
   function editor(s,empty,allowSwitch) {
@@ -35730,11 +35759,11 @@ function execute(q) {
       }else if(role==="AXStaticText" && d===1){
         const email=clean(val(e,"AXValue"));
         if(/^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/.test(email) && email.length<=254)emails.push(email);
-      }else if(role==="AXButton" && /^(Close account panel|关闭账号面板|關閉帳號面板|關閉帳戶面板)$/i.test(label(e)))close.push(e);
+      }else if(role==="AXButton" && ${controls.close}.test(label(e)))close.push(e);
       else if(role==="AXLink"){
         const name=label(e);
-        if(d===1 && /^(Switch account|切换账号|切換帳戶|切換帳號)$/i.test(name))switches.push(e);
-        const match=/^(\d{1,3}(?:,\d{3})+|\d+)\s*(?:个\s*|個\s*)?Google Flow\s*(?:credits?|点数|點數|积分|積分)$/i.exec(name);
+        if(d===1 && ${controls.switch}.test(name))switches.push(e);
+        const match=${controls.balance}.exec(name);
         if(match)amounts.push(Number(match[1].replace(/,/g,"")));
       }
     }
@@ -35747,7 +35776,7 @@ function execute(q) {
   function verifyAccount(before){
     if(val(win,"AXMinimized") || before.panels.length || before.find("AXMenuItem",/.*/).length ||
        before.find("AXRadioButton",one).length)stop("MENU");
-    const button=unique(before.find("AXButton",/^(Account details|账号详情|帳號詳細資料|帳戶詳細資料)$/i),"ACCOUNT");
+    const button=unique(before.find("AXButton",${controls.details}),"ACCOUNT");
     press(button.e);
     let panel,account;
     for(let attempt=0;attempt<9;attempt++){
@@ -35868,11 +35897,11 @@ function execute(q) {
     if(first.find("AXMenuItem",/.*/).length || first.find("AXRadioButton",one).length)stop("MENU");
     const tile=target(first);
     press(tile.element,"AXShowMenu");
-    const menu=waitForControl(s=>s.find("AXMenuItem",/^(Download|下载)$/i).length,.35);
+    const menu=waitForControl(s=>s.find("AXMenuItem",${controls.download}).length,.35);
     if(q.expectedItems && (menu.pending.length || JSON.stringify(media(menu))!==JSON.stringify(q.expectedItems)))stop("ITEM");
     if(key(target(menu).element)!==key(tile.element))stop("ITEM");
-    press(menu.get("AXMenuItem",/^(Download|下载)$/i));
-    const exact=/^(?:(?:\d{3,4}p|[1248]K)\s*)?(?:Original size|原始尺寸|原始大小|原始分辨率)(?:\s*[（(](?:\d{3,4}p|[1248]K)[)）])?$/i;
+    press(menu.get("AXMenuItem",${controls.download}));
+    const exact=${controls.original};
     const submenu=waitForControl(s=>s.find("AXMenuItem",exact).length,.42);
     if(q.expectedItems && (submenu.pending.length || JSON.stringify(media(submenu))!==JSON.stringify(q.expectedItems)))stop("ITEM");
     if(key(target(submenu).element)!==key(tile.element))stop("ITEM");
@@ -35890,9 +35919,9 @@ function execute(q) {
   // as a message or overwrite text entered during the transition.
   function selectDirect(s){
     const manual=q.mode==="video"?"DIRECT_VIDEO":"DIRECT_IMAGE";
-    const clear=v=>{
+    const clear=(v,picking=false)=>{
       if(v.pending.length || v.panels.length || v.find("AXMenuItem",/.*/).length ||
-         v.find("AXRadioButton",one).length || buttons(v,clearPrompt).length)stop("DRAFT");
+         v.find("AXRadioButton",one).length || buttons(v,clearPrompt).length>(picking?1:0))stop("DRAFT");
     };
     clear(s);
     if(s.kind!=="chat"){
@@ -35905,19 +35934,26 @@ function execute(q) {
     const field=editor(s,false);
     if(val(field.submit,"AXEnabled")!==false || clean(val(field.input,"AXValue")))stop("DRAFT");
     const input=field.input;
-    if(val(input,"AXEnabled")!==true || val(input,"AXValue")!=="" ||
+    // Never treat an unreadable value, spaces or someone else's slash draft as ours.
+    const matchesInput=re=>{
+      const value=val(input,"AXValue");
+      return typeof value==="string" && re.test(value);
+    };
+    const empty=()=>matchesInput(/^[\r\n\u200b\ufeff]*$/);
+    const slash=()=>matchesInput(/^\/[\r\n\u200b\ufeff]*$/);
+    if(val(input,"AXEnabled")!==true || !empty() ||
        typeof $.AXUIElementIsAttributeSettable!=="function")stop(manual);
     const writable=Ref();
     if($.AXUIElementIsAttributeSettable(input,$("AXValue"),writable)!==0 || !writable[0])stop(manual);
     guard();
-    if(val(input,"AXValue")!=="" || val(field.submit,"AXEnabled")!==false)stop("DRAFT");
+    if(!empty() || val(field.submit,"AXEnabled")!==false)stop("DRAFT");
     if($.AXUIElementSetAttributeValue(input,$("AXValue"),$("/"))!==0)stop(manual);
-    const owned=v=>v.kind==="chat" && key(editor(v,false).input)===key(input) && val(input,"AXValue")==="/";
-    const choices=v=>v.find("AXListBoxOption",option).concat(v.find("AXRow",option),v.find("AXGroup",option),v.find("AXButton",option));
+    const owned=v=>v.kind==="chat" && key(editor(v,false).input)===key(input) && slash();
+    const choices=v=>v.find("AXListBoxOption",option).concat(v.find("AXRow",option),v.find("AXGroup",option),v.find("AXButton",option),v.find("AXStaticText",option));
     try{
       const picker=waitForControl(v=>choices(v).length,.25);
-      clear(picker);
       if(!owned(picker))stop(manual);
+      clear(picker,true);
       const menus=picker.find("AXList",commandList).concat(picker.find("AXGroup",commandList));
       const options=choices(picker);
       if(menus.length!==1 || options.length!==1 || options[0].parent!==menus[0])stop(manual);
@@ -35930,7 +35966,7 @@ function execute(q) {
       const current=snapshot();
       if(owned(current)){
         guard();
-        if(val(input,"AXValue")==="/")$.AXUIElementSetAttributeValue(input,$("AXValue"),$(""));
+        if(slash())$.AXUIElementSetAttributeValue(input,$("AXValue"),$(""));
       }
       if(err.code==="CONTROL")stop(manual);
       throw err;
@@ -35949,12 +35985,12 @@ function execute(q) {
   function price(s) {
     if(!modeSelected(s)||!selected(s,one)||s.find("AXMenuItem",/.*/).length ||
        s.radio.some(v=>/^[×x]\s*\d+$/i.test(v) && !one.test(v)) ||
-       (direct && s.find("AXRadioButton",/^(Image|Video|图片|图像|视频)$/i).length))stop("COST");
+       (direct && s.find("AXRadioButton",${controls.modes}).length))stop("COST");
     const link=unique(s.find("AXLink",${flowPriceLabel}),"COST");
     const credits=Number(link.name.replace(/[^\d]/g,""));
     if(!Number.isSafeInteger(credits))stop("COST");
     const settings=s.radio.filter(v=>!one.test(v)&&!mode.test(v));
-    const aspect=buttons(s,/^(Aspect ratio|宽高比|画幅)[：:]/i);
+    const aspect=buttons(s,${controls.aspect});
     if(aspect.length)settings.push(unique(aspect).name.split(/[：:]\s*/).slice(1).join(":"));
     if(settings.filter(v=>/^\d+:\d+$/.test(v)).length!==1)stop("COST");
     if(q.mode==="video"){
@@ -35978,7 +36014,7 @@ function execute(q) {
     if(!modeSelected(s))stop("COST");
     // Chrome exposes the picker with a generic title. Pick the advertised
     // family explicitly, including during the final pre-submit check.
-    press(actionButton(s,/^(Select model family|选择模型系列|选择模型)$/i));
+    press(actionButton(s,${controls.family}));
     const models=v=>v.find("AXMenuItem",/./).filter(x=>x.name.replace(/^🍌\s*/,"")===model);
     if(q.listModels && q.op==="quote"){
       const choices=waitForControl(v=>v.find("AXMenuItem",/./).length,.4);
@@ -35987,7 +36023,7 @@ function execute(q) {
         const matches=options.filter(x=>x.name.replace(/^🍌\s*/,"")===m);
         return matches.length===1 && val(matches[0].e,"AXEnabled")===true;
       });
-      press(actionButton(choices,/^(Select model family|选择模型系列|选择模型)$/i));
+      press(actionButton(choices,${controls.family}));
       if(waitForControl(v=>!v.find("AXMenuItem",/.*/).length,.4).find("AXMenuItem",/.*/).length)stop("MENU");
       if(!available.length)stop("MODEL");
       return {models:available,account:verified && verified.account};
@@ -37602,22 +37638,8 @@ var import_promises2 = require("node:timers/promises");
 
 // src/engines/flow-windows-page.mjs
 var labels = {
-  trigger: /^(Settings trigger|生成设置|设置触发器)$/i,
-  start: /^(Start generation|开始生成)$/i,
-  prompt: /^(What do you want to create\?|[你您](?:想|希望)创作什么[？?])$/i,
   ...controls,
-  agentSettings: /^(?:Agent settings|(?:智能体|Agent|代理)设置|智慧代理設定|智能體設定)(?:[，,：:]\s*(?:Standard|Deep thinking|标准|深度思考|深度思维))?$/i,
-  agent: /^Flow (?:Agent|智能体)$/i,
-  one: /^[×x]\s*1$/i,
-  details: /^(Account details|账号详情|帳號詳細資料|帳戶詳細資料)$/i,
-  account: /^(Account settings|账号设置|帳戶設定|帳號設定)$/i,
-  close: /^(Close account panel|关闭账号面板|關閉帳號面板|關閉帳戶面板)$/i,
-  switch: /^(Switch account|切换账号|切換帳號|切換帳戶)$/i,
-  family: /^(Select model family|选择模型系列|选择模型)$/i,
-  download: /^(Download|下载)$/i,
-  original: /^(?:(?:\d{3,4}p|[1248]K)\s*)?(?:Original size|原始尺寸|原始大小|原始分辨率)(?:\s*[（(](?:\d{3,4}p|[1248]K)[)）])?$/i,
-  newProject: /^(New project|新建项目|创建项目|新项目)$/i,
-  welcome: /^(Get started|开始使用|開始使用)$/i
+  agentSettings: /^(?:Agent settings|(?:智能体|Agent|代理)设置|智慧代理設定|智能體設定)(?:[，,：:]\s*(?:Standard|Deep thinking|标准|標準|深入思考|深度思考|深度思维|深度思維))?$/i
 };
 var clean = (value) => String(value ?? "").replace(/[\u200b\ufeff]/g, "").trim();
 function unique(list, fail4, code = "CONTROL") {
@@ -37631,7 +37653,7 @@ function projectIdentity(page, documentTitle, fail4) {
   const direct = page.find("Edit", labels.direct);
   const hasSidebar = page.find("Hyperlink", labels.chats).length > 0;
   if (chat.length || direct.length || hasSidebar) {
-    const title = typeof documentTitle === "string" ? /^Google Flow - (.{1,160})$/u.exec(documentTitle)?.[1] : void 0;
+    const title = typeof documentTitle === "string" ? /^Google Flow(?: - |： *)(.{1,160})$/u.exec(documentTitle)?.[1] : void 0;
     if (!title?.trim() || primary.length || page.find("Edit", labels.prompt).length || headings.filter((n) => labels.media.test(n.name) && n.headingLevel === 2).length !== 1 || page.find("Hyperlink", labels.media).length !== 1 || page.find("Hyperlink", labels.chats).length !== 1 || chat.length + direct.length !== 1) fail4("PAGE");
     return { title: title.trim(), layout: "chats" };
   }
@@ -37664,7 +37686,7 @@ function composer(page, fail4) {
   const remove = page.get("Button", labels.remove);
   const input = direct[0];
   return {
-    kind: /video$|视频$/.test(input.name) ? "video" : "image",
+    kind: labels.videoName.test(input.name) ? "video" : "image",
     input,
     submit,
     remove,
@@ -37717,12 +37739,12 @@ function windowsPage(nodes, fail4) {
       continue;
     }
     all.push(node2);
-    const movie = /^(Generated video|生成的视频)$/.test(name);
+    const movie = labels.movie.test(name);
     const container = ["Group", "Custom", "ListItem", "Pane"].includes(role);
     const tile = container && name && !movie ? node2 : parent?.tile;
     node2.tile = tile;
     if (role === "Text") {
-      if (/^(?:Queued|In queue|排队中|正在排队|已排队)$/i.test(name)) {
+      if (labels.queued.test(name)) {
         const item = tile || node2;
         item.queued = true;
         pending.add(item);
@@ -37734,8 +37756,8 @@ function windowsPage(nodes, fail4) {
       if (tile) (tile.text ??= []).push(name);
     }
     let mode;
-    if (container && movie || role === "Image" && /^(Generated video thumbnail|生成的视频缩略图)$/.test(name)) mode = "video";
-    if (role === "Image" && /^(Tile displaying a user's image|显示用户图片的图块)$/.test(name)) mode = "image";
+    if (container && movie || role === "Image" && labels.videoTile.test(name)) mode = "video";
+    if (role === "Image" && labels.imageTile.test(name)) mode = "image";
     if (mode) {
       if (!tile || tiles.has(tile.id) && tiles.get(tile.id) !== mode) fail4("ITEM");
       if (!tiles.has(tile.id)) {
@@ -37766,7 +37788,7 @@ function inspectAccount(panel, fail4) {
   const find = (role, re) => panel.members.filter((n) => n.role === role && re.test(n.name));
   const close = unique(find("Button", labels.close), fail4, "ACCOUNT");
   const emails = find("Text", /^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/);
-  const amounts = find("Hyperlink", /^(\d{1,3}(?:,\d{3})+|\d+)\s*(?:个\s*|個\s*)?Google Flow\s*(?:credits?|点数|點數|积分|積分)$/i);
+  const amounts = find("Hyperlink", labels.balance);
   const account = {};
   if (emails.length === 1 && find("Hyperlink", labels.switch).length === 1) account.email = emails[0].name;
   if (amounts.length === 1) {
@@ -37778,12 +37800,12 @@ function inspectAccount(panel, fail4) {
 function priceFor(page, mode, model, fail4) {
   const selected = page.find("RadioButton").filter((n) => n.selected === true);
   const direct = page.layout === "chats";
-  const modes2 = page.find("RadioButton", /^(Image|Video|图片|图像|视频)$/i);
+  const modes2 = page.find("RadioButton", labels.modes);
   if (page.menu || (direct ? modes2.length || composer(page, fail4).kind !== (mode.test("Video") ? "video" : "image") : selected.filter((n) => mode.test(n.name)).length !== 1) || selected.filter((n) => labels.one.test(n.name)).length !== 1 || selected.some((n) => /^[×x]\s*\d+$/i.test(n.name) && !labels.one.test(n.name))) fail4("COST");
   const link = page.get("Hyperlink", flowPriceLabel, "COST");
   const credits = Number(link.name.replace(/\D/g, ""));
   const settings = selected.map((n) => n.name).filter((v) => !mode.test(v) && !labels.one.test(v));
-  const aspect = page.find(["Button", "ComboBox"], /^(Aspect ratio|宽高比|画幅)[：:]/i);
+  const aspect = page.find(["Button", "ComboBox"], labels.aspect);
   if (aspect.length) settings.push(unique(aspect, fail4, "COST").name.split(/[：:]\s*/).slice(1).join(":"));
   if (!Number.isSafeInteger(credits) || settings.filter((v) => /^\d+:\d+$/.test(v)).length !== 1) fail4("COST");
   if (mode.test("Video")) {
@@ -37987,7 +38009,7 @@ function createWindowsFlowDriver({ withClient = windowsClient(), sleep: sleep2 =
         if (q.op === "account") return { ...view3(page), account };
         if (page.pending.length) fail2("BUSY");
         clearMenus(page);
-        const mode = q.mode === "video" ? /^(Video|视频)$/i : /^(Image|图片|图像)$/i;
+        const mode = q.mode === "video" ? labels.videoMode : labels.imageMode;
         const allowed = flowModels[q.mode];
         const model = q.model || allowed[0];
         if (!allowed.includes(model)) fail2("MODEL");
@@ -38171,7 +38193,8 @@ function musicSession(q, ui) {
       if (typeof q.prompt !== "string" || !q.prompt.trim() || q.prompt !== q.prompt.trim()) stop("PROMPT");
     }
     if (confirming) consent();
-    const session2 = /^https:\/\/www\.flowmusic\.app\/session\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/?$/i;
+    const session2 = /^https:\/\/www\.flowmusic\.app\/session\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/?(?:\?t=true)?$/i;
+    const validSession = (value) => typeof value === "string" && session2.test(value) && (!value.includes("?") || value.endsWith("?t=true"));
     const producer = /^(?:Producer settings|制作人设置|製作人設定)$/i;
     const settings = /^(?:Settings menu|设置菜单|設定選單)$/i;
     const close = /^(?:Close|关闭|關閉)$/i;
@@ -38183,7 +38206,7 @@ function musicSession(q, ui) {
     const voice = /^(?:Voice mode|语音模式|語音模式)$/i;
     const modelName = /^(?:Music model|音乐模型|音樂模型)\s*[,，:：]\s*Lyria\s+(4|3\.5)$/i;
     const start = ui.front();
-    if (!session2.test(start.ref.url)) stop("CONNECT");
+    if (!validSession(start.ref.url)) stop("CONNECT");
     const ref = start.ref;
     function same3(a, b) {
       return a && b && a.pid === b.pid && a.window === b.window && a.doc === b.doc && a.url === b.url;
@@ -38510,7 +38533,8 @@ function musicSession(q, ui) {
     skipDuplicate(after);
     const ready = editor(after, draft);
     const remounted = before.wrapped && ready.wrapped && attr(before.input, "AXRole") === null;
-    if (!remounted && key2(ready.input) !== key2(before.input) || key2(ready.sender) !== key2(before.sender) || ready.placeholder !== before.placeholder) stop("CHANGED");
+    const senderRemounted = remounted && attr(before.sender, "AXRole") === null;
+    if (!remounted && key2(ready.input) !== key2(before.input) || !senderRemounted && key2(ready.sender) !== key2(before.sender) || ready.placeholder !== before.placeholder) stop("CHANGED");
     guard();
     if (confirming) {
       if (attr(ready.sender, "AXRole") !== "AXButton" || !send.test(name(ready.sender)) || attr(ready.sender, "AXEnabled") !== true || attr(ready.input, "AXValue") !== q.prompt) stop("INPUT");
@@ -38698,7 +38722,7 @@ function runMac2(request, signal, arm) {
 }
 function binding(ref) {
   const id = (value) => typeof value === "string" && /^[a-z0-9_.-]{1,80}$/i.test(value);
-  if (!Number.isSafeInteger(ref?.pid) || ref.pid < 1 || !id(ref.window) || !id(ref.doc) || typeof ref.url !== "string" || !/^https:\/\/www\.flowmusic\.app\/session\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/?$/i.test(ref.url))
+  if (!Number.isSafeInteger(ref?.pid) || ref.pid < 1 || !id(ref.window) || !id(ref.doc) || typeof ref.url !== "string" || !/^https:\/\/www\.flowmusic\.app\/session\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/?(?:\?t=true)?$/i.test(ref.url) || ref.url.includes("?") && !ref.url.endsWith("?t=true"))
     fail3("CHANGED");
   return { pid: ref.pid, window: ref.window, doc: ref.doc, url: ref.url };
 }
@@ -38822,7 +38846,7 @@ function musicDriver(execute, available = true) {
 }
 
 // src/engines/flow-music-windows.mjs
-var session = /^https:\/\/www\.flowmusic\.app\/session\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/?$/;
+var session = /^https:\/\/www\.flowmusic\.app\/session\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/?(?:\?t=true)?$/;
 var roles = new Map(Object.entries({
   button: "AXButton",
   link: "AXLink",
@@ -39278,7 +39302,7 @@ var import_node_fs23 = __toESM(require("node:fs"), 1);
 var import_node_http2 = __toESM(require("node:http"), 1);
 var import_node_path24 = __toESM(require("node:path"), 1);
 
-// ../../../node_modules/jose/dist/webapi/lib/buffer_utils.js
+// node_modules/jose/dist/webapi/lib/buffer_utils.js
 var encoder = new TextEncoder();
 var decoder = new TextDecoder();
 var strictDecoder = new TextDecoder("utf-8", { fatal: true });
@@ -39320,7 +39344,7 @@ function decodeBase64(encoded, url = false) {
   return bytes;
 }
 
-// ../../../node_modules/jose/dist/webapi/util/errors.js
+// node_modules/jose/dist/webapi/util/errors.js
 var JOSEError = class extends Error {
   static code = "ERR_JOSE_GENERIC";
   code = "ERR_JOSE_GENERIC";
@@ -39392,7 +39416,7 @@ var JWSSignatureVerificationFailed = class extends JOSEError {
   }
 };
 
-// ../../../node_modules/jose/dist/webapi/util/base64url.js
+// node_modules/jose/dist/webapi/util/base64url.js
 var invalid2 = "The input to be decoded is not correctly encoded.";
 function decode3(input) {
   try {
@@ -39402,7 +39426,7 @@ function decode3(input) {
   }
 }
 
-// ../../../node_modules/jose/dist/webapi/lib/validate.js
+// node_modules/jose/dist/webapi/lib/validate.js
 function isObject2(input) {
   if (typeof input != "object" || input === null || Object.prototype.toString.call(input) !== "[object Object]")
     return false;
@@ -39482,7 +39506,7 @@ function validateB64(protectedHeader, extensions) {
   return true;
 }
 
-// ../../../node_modules/jose/dist/webapi/lib/key.js
+// node_modules/jose/dist/webapi/lib/key.js
 var tag = (key2) => key2[Symbol.toStringTag];
 var jwkMatchesOp = (entry, key2, usage) => {
   const { alg } = entry;
@@ -39615,7 +39639,7 @@ async function rawKey(key2, expected, usage, extractable = false) {
   return key2 instanceof Uint8Array && (key2 = await crypto.subtle.importKey("raw", key2, expected, extractable, [usage])), checkCryptoKey(key2, expected, usage), key2;
 }
 
-// ../../../node_modules/jose/dist/webapi/lib/key_descriptor.js
+// node_modules/jose/dist/webapi/lib/key_descriptor.js
 function table(entries) {
   const out = { __proto__: null };
   for (const alg in entries)
@@ -39623,7 +39647,7 @@ function table(entries) {
   return out;
 }
 
-// ../../../node_modules/jose/dist/webapi/lib/jws_algorithms.js
+// node_modules/jose/dist/webapi/lib/jws_algorithms.js
 var sig = [["verify"], ["sign"]];
 function hmac(bits) {
   const subtle = { name: "HMAC", hash: `SHA-${bits}` };
@@ -39696,7 +39720,7 @@ function jwsAlgorithm(alg) {
   return entry;
 }
 
-// ../../../node_modules/jose/dist/webapi/lib/jws_verify.js
+// node_modules/jose/dist/webapi/lib/jws_verify.js
 function prepareVerify(options2) {
   return [options2 && validateAlgorithms("algorithms", options2.algorithms), options2?.crit];
 }
@@ -39751,7 +39775,7 @@ async function verifyCompact(jws, shared, key2) {
   return verifySignature({ payload, protected: protectedHeader, signature }, shared, key2, encodeCompactUnencodedPayload);
 }
 
-// ../../../node_modules/jose/dist/webapi/lib/jwt_claims_set.js
+// node_modules/jose/dist/webapi/lib/jwt_claims_set.js
 var epoch = (date3) => Math.floor(date3.getTime() / 1e3);
 var multipliers = {
   s: 1,
@@ -39847,7 +39871,7 @@ function validateClaimsSet(protectedHeader, claimsSetBytes, options2 = {}) {
   return claimsSet;
 }
 
-// ../../../node_modules/jose/dist/webapi/jwt/verify.js
+// node_modules/jose/dist/webapi/jwt/verify.js
 async function jwtVerify(jwt, key2, options2) {
   const [verified, b64] = await verifyCompact(jwt, prepareVerify(options2), key2);
   if (!b64)
@@ -39856,7 +39880,7 @@ async function jwtVerify(jwt, key2, options2) {
   return { ...verified, payload };
 }
 
-// ../../../node_modules/jose/dist/webapi/jwks/local.js
+// node_modules/jose/dist/webapi/jwks/local.js
 function isUsableJWK(jwk, entry, alg, kid) {
   const { kty, key_ops: keyOps, ext, kid: jwkKid, alg: jwkAlg, use, crv } = jwk;
   return (ext === void 0 || typeof ext == "boolean") && (keyOps === void 0 || Array.isArray(keyOps) && keyOps.every((operation, index) => typeof operation == "string" && keyOps.indexOf(operation) === index) && keyOps.includes("verify")) && entry.kty.includes(kty) && (kid === void 0 || typeof kid == "string" && kid === jwkKid) && (jwkAlg === void 0 ? kty !== "AKP" : alg === jwkAlg) && (use === void 0 || use === "sig") && (!entry.crv || crv === entry.crv);
@@ -40606,7 +40630,7 @@ function musicProject(projectId) {
 }
 var mediaMonitor = resultMonitor();
 var musicMonitor = resultMonitor();
-var pluginInfo = { name: "craft-flow", version: "0.5.1" };
+var pluginInfo = { name: "craft-flow", version: "0.5.2" };
 var activeCalls = 0;
 var updatePlugin = createUpdater({
   root: import_node_path27.default.resolve(typeof __dirname === "string" ? __dirname : import_node_path27.default.dirname(process.argv[1]), ".."),
