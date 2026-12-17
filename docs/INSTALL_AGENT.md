@@ -6,8 +6,7 @@
 
 | Platform | Setup |
 | --- | --- |
-| [macOS 0.3.6](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.3.6) | [Mac 安装与使用 · Mac quick start](FLOW_QUICKSTART.md). The user must grant Antigravity Accessibility access to control Chrome. Manual import remains available without it. |
-| [macOS 0.4.8 preview](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.8-preview) | Offer this preview for multiple Chrome profiles, English or Chinese Chats, model selection, background checks or Flow Music. Otherwise choose 0.3.6 on Mac. Both use the same plugin folder. Automatic MP3 retrieval is experimental. |
+| [macOS 0.5.0](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.5.0) | [Mac 安装与使用 · Mac quick start](FLOW_QUICKSTART.md). The user must grant Antigravity Accessibility access to control Chrome. Manual import remains available without it. |
 | [Windows x64 preview 0.4.8](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.8-windows-preview) | [Windows 安装与使用 · Windows quick start](WINDOWS_QUICKSTART.md) and [device checks](WINDOWS_VERIFY.md). Use the Windows ZIP under a standard user account. Its native helpers are unsigned. On Windows 11, we verified recovery of an existing image, clip and song. First sign-in, paid generation and unattended return of new work still need testing. |
 
 Use the [release assets](https://github.com/ZSeven-W/craft-flow/releases) for the intended version and platform. Check the asset name and published checksum, when available. Skip the automatically generated source archives for a normal install. If the matching package is missing, report that and keep the current installation intact.
@@ -20,10 +19,12 @@ Use the [release assets](https://github.com/ZSeven-W/craft-flow/releases) for th
 
 ## Install and verify the ZIP
 
+On Mac, switch from 0.3.6 or a 0.4.x preview to 0.5.0 with one manual ZIP install. The updater stays on the channel of the installed package.
+
 1. Confirm the target platform. For upgrades, wait for active downloads to finish and back up the previous plugin outside the discovery directory. Keep project data and pending recovery records intact. For a title that previously failed to import, use **Find completed work** in the original project within 7 days of submission.
 2. Extract the package. Copy the complete `craft-flow` folder, with `plugin.json` directly inside, to the [global plugins directory](https://antigravity.google/docs/plugins/). Use `~/.gemini/config/plugins/` on Mac or `%USERPROFILE%\.gemini\config\plugins\` on Windows. Do not merge old and new copies.
 3. In **Customizations → Installed**, check that Craft Flow is enabled. Reopen any old Craft Flow tab. After a server update, restart only the **studio** service under **Craft Flow → MCP** when idle. If a new install is missing, check for duplicate nesting before considering an app restart.
-4. Open **Craft Flow** and choose **Sign in to Google Flow** in the preview or **Google Flow** for a recognized project or the stable release. Verify that image, video and import controls appear. Leave permissions, login, verification, project creation, site terms and generation confirmations to the user. Never request a password, verification code or API key in chat. Do not generate or submit a paid request during installation.
+4. Open **Craft Flow** and choose **Sign in to Google Flow** or **Google Flow** for a recognized project. Verify that image, video and import controls appear. Leave permissions, login, verification, project creation, site terms and generation confirmations to the user. Never request a password, verification code or API key in chat. Do not generate or submit a paid request during installation.
 5. Report what actually ran. A successful package check does not establish that the user's account can sign in or that a generated image or video was imported.
 
 With the optional Antigravity CLI, validate the extracted plugin from its parent directory.
@@ -97,11 +98,11 @@ On the Mac build host, install the locked dependencies with `npm ci`. The Mac pa
 ```bash
 npm run build
 CRAFT_FLOW_REQUIRE_BUNDLED_NODE=1 npm test
-CRAFT_FLOW_REQUIRE_BUNDLED_NODE=1 npm run package:release -- --preview .tmp/release
+CRAFT_FLOW_REQUIRE_BUNDLED_NODE=1 npm run package:release -- .tmp/release sample.jpg sample.mp4
 (cd .tmp/release && shasum -a 256 -c SHA256.txt)
 ```
 
-The preview build writes only the Mac preview ZIP and SHA256.txt. On a stable checkout, replace `--preview .tmp/release` with `.tmp/release sample.jpg sample.mp4` to include the offline demo.
+The stable build requires both demo samples. On a Mac preview checkout, use `--preview .tmp/release` instead of the directory and samples to build a ZIP and SHA256.txt only.
 
 The sample arguments refer to the approved 2720 × 1530 paper boat JPEG and the separate 640 × 360 eight-second MP4 with sound. Use only material cleared for distribution. The demo embeds the original samples and the complete Mac ZIP. To reuse those samples from a previous local demo page, extract the JPEG and MP4 data URLs without executing its scripts. If you change either sample, update the demo captions, dimensions and price examples accordingly. To regenerate the bilingual cover art from the offline panel, use `python3 scripts/render-readme.py sample.jpg`.
 

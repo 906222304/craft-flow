@@ -40371,7 +40371,7 @@ function musicProject(projectId) {
 }
 var mediaMonitor = resultMonitor();
 var musicMonitor = resultMonitor();
-var pluginInfo = { name: "craft-flow", version: "0.4.8" };
+var pluginInfo = { name: "craft-flow", version: "0.5.0" };
 var activeCalls = 0;
 var updatePlugin = createUpdater({
   root: import_node_path26.default.resolve(typeof __dirname === "string" ? __dirname : import_node_path26.default.dirname(process.argv[1]), ".."),

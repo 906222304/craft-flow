@@ -1,6 +1,6 @@
 # Craft Flow · Mac 版快速上手
 
-**0.4.8 预览版**　第一次使用时，在常用 Chrome 里亲自选账号、处理官网提示，打开项目的「所有媒体」。提交前请核对 **Chrome 设置 → 下载内容 → 位置** 和插件接收位置，请区分同名的本机和外置卷文件夹。插件只检查目录能否访问，无法自动判断 Chrome 保存在哪个目录。
+**0.5.0 正式版**　第一次使用时，在常用 Chrome 里亲自选账号、处理官网提示，打开项目的「所有媒体」。提交前请核对 **Chrome 设置 → 下载内容 → 位置** 和插件接收位置，请区分同名的本机和外置卷文件夹。插件只检查目录能否访问，无法自动判断 Chrome 保存在哪个目录。
 
 - **长时间排队**　30 分钟自动检查结束后，仍可在提交后 7 天内从原账号、原工程点「查找已生成的作品」。先核对作品和已下载的原件，不要重新提交。
 - **已有配乐**　在 Chrome 选中原对话，在音轨工坊点「查找对话里的成曲」。最后一条请求只有一首可核对的歌曲时，确认账号、标题和时长，再点「取回这首 MP3」。已有背景音乐会保留。取回无需发送新请求。
@@ -8,9 +8,9 @@
 
 **取回提示**　如果下载目录不可用，点「选择文件夹」选中 Chrome 实际下载位置，再点「查找已生成的作品」。若 60 秒后仍未匹配到原件，先检查工程和下载目录。已有原件可直接拖入，无需重新生成。
 
-**插件内更新**　0.4.5 及更早版本需手动安装一次 0.4.8。已用 0.4.6 或 0.4.7 预览版可直接点顶栏的「设置」（也可能显示 API 或 Vertex AI）→「检查更新」。打开面板会从 GitHub 检查同平台、同渠道的版本，不发送账号、工程或密钥。确认后才下载。中断时会重试未完成的分段。仍失败时可选「选择 ZIP」，用同版 GitHub 安装包，插件会核对官方摘要。请先保存，等生成和取回结束。安装完成后在 Antigravity 里仅重启 Craft Flow 服务，再打开面板核对版本。旧版保存在用户主目录下的 `.gemini/config/craft-flow-backups/`，工程和设置仍在原处。
+**Mac 升级到 0.5.0**　从 0.3.6 或 0.4.x 预览版升级，请手动安装一次正式版 ZIP。旧预览版只检查预览渠道。保存工程，等生成和取回完成，将旧的 `craft-flow` 文件夹移到插件目录外备份，再放入新版。保留插件数据目录，勿合并文件夹。只重启 Craft Flow 的 **studio** 服务，重新打开面板。以后可在「设置 → 检查更新」获取 Mac 正式版。
 
-> **预览版使用提示**
+> **使用提示**
 >
 > - **模型**　新版 Chats 展开「所有媒体」或 All media。输入框为空时，插件会尝试切到生图或生视频。点「查看可用模型」，选择官网当前可识别的模型。查价后切换模型要重新查价。已有草稿请先自行处理。
 > - **取回**　在原工程点「选择文件夹」，选择 Chrome 实际下载目录。图片、视频和音乐共用这一设置。插件不修改 Chrome。需要重置时点「恢复默认」。
@@ -26,7 +26,7 @@ English instructions are in the “English · Mac quick start” section below.
 
 ## 安装一次
 
-日常使用推荐 [Mac 正式版 0.3.6](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.3.6)。使用多个 Chrome 个人资料、新版中英文 Chats 界面，或想试用 Flow Music 和 Lyria 4，请选 [Mac 0.4.8 预览版](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.8-preview)。两版使用同一插件目录，请只安装一个版本。
+下载 [Mac 正式版 0.5.0](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.5.0)，选择文件名以 `-Mac.zip` 结尾的安装包。
 
 升级前请等正在下载的文件完成，把旧的 craft-flow 文件夹移到插件目录外备份，保留数据和本机恢复记录。请勿合并两个版本。
 
@@ -39,7 +39,7 @@ English instructions are in the “English · Mac quick start” section below.
 
        ~/.gemini/config/plugins/craft-flow/plugin.json
 
-4. 打开 Antigravity 左侧的 Plugins，选择 Craft Flow。预览版点顶部的「登录 Google Flow」，正式版点「Google Flow」。预览版识别到已连接或已保存的项目后，按钮也会显示「Google Flow」。找不到插件时，先确认没有多套一层文件夹。仍未显示时，保存工作，等其他任务完成后再重新打开 Antigravity。
+4. 打开 Antigravity 左侧的 Plugins，选择 Craft Flow。点顶部的「登录 Google Flow」。识别到已连接或已保存的项目后，按钮显示「Google Flow」。找不到插件时，先确认没有多套一层文件夹。仍未显示时，保存工作，等其他任务完成后再重新打开 Antigravity。
 
 升级后，请等当前任务结束，在 Customizations → Installed → Craft Flow → MCP 中重启 **studio**，关闭旧面板再打开。无需重启其他插件。
 
@@ -59,18 +59,18 @@ macOS 的「辅助功能」允许 Antigravity 控制其他应用。Craft Flow �
 
 ## 第一次先查价，不花积分
 
-**新版 Chats 界面（0.4.8 预览版）**　展开侧栏，选中「所有媒体」或 **All media**。查价时插件会尝试在空白输入框里切换模式。若提示手动选择，请在空白框键入 `/` 并点选 `/image` 或 `/video`，回插件重新查价。无需发送聊天消息。
+**新版 Chats 界面（0.5.0 正式版）**　展开侧栏，选中「所有媒体」或 **All media**。查价时插件会尝试在空白输入框里切换模式。若提示手动选择，请在空白框键入 `/` 并点选 `/image` 或 `/video`，回插件重新查价。无需发送聊天消息。
 
 1. 选「生图」或「生视频」，输入想法，比如「清晨的湖面上漂着一只薄荷色纸船」。
 2. 点「查看所需积分」。查价会选定模型和单份输出，但不会提交任务。只想测试连接，到这里就可以停下。
 3. 准备生成时，请核对账号、项目、参数和积分，在两分钟内点一次「确认生成」。实际扣点由 Google Flow 结算。提交期间请勿同时编辑官网项目。
-4. 保持 Chrome 项目页选中。看到后台查收提示后即可关闭面板。默认从系统「下载」取回，预览版可选其他下载目录。系统若询问下载或文件访问权限，请自行确认。面板约每 6 秒检查一次进度，最多检查 30 分钟。插件会尝试把原图加入图层，把 MP4 加入时间线。
+4. 保持 Chrome 项目页选中。看到后台查收提示后即可关闭面板。默认从系统「下载」取回，也可选择 Chrome 实际使用的其他目录。系统若询问下载或文件访问权限，请自行确认。面板约每 6 秒检查一次进度，最多检查 30 分钟。插件会尝试把原图加入图层，把 MP4 加入时间线。
 
 **哪些功能另收费？** Google Flow 面板使用当前连接账号的积分。自动拆层、Omni API 和部分工作流使用另行配置的服务，按该服务计费。聊天里的视频工具不使用 Flow 积分。剪辑和导出可能需要 FFmpeg。
 
-## 给短片配乐 · Mac 0.4.8 音乐预览版
+## 给短片配乐 · Mac 0.5.0
 
-**以下 Lyria 4 功能适用于 Mac 0.4.8 音乐预览版。正式版 0.3.6 仍使用 Lyria 3.5。** 在左侧点 **配音乐** 打开 **音轨工坊**，任选一种方式。
+**以下 Lyria 4 功能适用于 Mac 0.5.0。通过 Chrome 连接 Flow Music 是实验功能。** 在左侧点 **配音乐** 打开 **音轨工坊**，任选一种方式。
 
 ### Flow Music · 免 Key
 
@@ -100,7 +100,7 @@ Mac 已在独立工程中实测一次音乐生成、取回和自动入轨。关�
 以下步骤适用于生图、生视频。配乐请用音轨工坊的 **检查作品**。请先看原工程、官网项目和所选下载目录文件夹。**不要为了取回作品重复生成。**
 
 - **提交后 30 分钟内**　点「暂停检查」可暂停查收。看到后台查收提示后，关闭面板也会继续检查。回到同一个本地工程，打开 Google Flow。若看到「继续检查并自动取回」，点它即可继续。
-- **0.4.8 预览版**　若旧版漏掉了带「。」等标点的作品，保留本机记录，升级后在原工程点「查找已生成的作品」。若提示同名，请点「打开原项目」，按画面核对后下载原件，再点「导入作品」。无需重新生成。
+- **0.5.0 正式版**　若旧版漏掉了带「。」等标点的作品，保留本机记录，升级后在原工程点「查找已生成的作品」。若提示同名，请点「打开原项目」，按画面核对后下载原件，再点「导入作品」。无需重新生成。
 - **提交后 7 天内**　暂停、自动检查到期、插件服务重启或取回失败后，可在原工程点「查找已生成的作品」。需要能访问原账号和原项目。查找不扣积分，不会重新生成或自动下载。
 - **找回原件**　若还在排队，可稍后再查。项目已关闭时，点「打开原项目」，等素材库加载后回插件点「刷新作品」。核对标题和类型，选中要取回的结果，再点「取回原图」或「取回原片」。
 - **手动导入**　官网界面变化、标题重名、下载位置不同或超过 7 天，都可能影响取回。可从官网下载原件，拖入面板或点「导入作品」。支持 PNG、JPEG、WebP 图片（最大 6 MB）和 MP4 视频（最大 128 MB）。
@@ -131,7 +131,7 @@ Google 登录和验证由你在 Chrome 完成。插件从 Flow 网页读取当�
 
 ## English · Mac quick start
 
-**0.4.8 preview** · Choose your account in regular Chrome, complete any welcome prompts and open All media in the project. Compare **Chrome Settings → Downloads → Location** with the import folder before confirming. Check the volume as well as the folder name. The plugin checks folder access. It cannot determine where Chrome actually saves files.
+**0.5.0 stable** · Choose your account in regular Chrome, complete any welcome prompts and open All media in the project. Compare **Chrome Settings → Downloads → Location** with the import folder before confirming. Check the volume as well as the folder name. The plugin checks folder access. It cannot determine where Chrome actually saves files.
 
 - **Delayed results** · Automatic checks stop after 30 minutes. Use the same account and project to find completed work for 7 days after submission. Check existing downloads before trying another import.
 - **Existing music** · Select the original chat in Chrome. Use **Find existing track** in the audio panel. If the last request has one identifiable song, check its profile, title and duration, then choose **Import this MP3**. This preserves existing background music and submits no generation request.
@@ -140,9 +140,9 @@ Google 登录和验证由你在 Chrome 完成。插件从 Flow 网页读取当�
 
 **Recover a download** · If the folder is unavailable, use **Choose folder** to select Chrome’s actual download location, then **Find completed work**. If no match arrives within 60 seconds, check the project and the folder. Drop an existing original into the panel without generating again.
 
-**In-panel updates** · If you have 0.4.5 or earlier, install this preview manually. From the 0.4.6 or 0.4.7 preview, use **Settings** (also labeled **API** or **Vertex AI**) → **Check for updates**. Opening the panel checks GitHub for your platform and channel without sending accounts, projects or keys. Save changes and wait for generation and imports to finish. Confirm to download and verify the package. Interrupted downloads retry missing parts. Use **Choose ZIP** with the matching GitHub package if needed. Its digest must match the release. Restart just the Craft Flow service in Antigravity and reopen the panel to verify the version. The previous folder stays under `.gemini/config/craft-flow-backups/` in your home directory. Projects and settings stay in place.
+**Upgrading to Mac 0.5.0** · Install the stable ZIP manually once from 0.3.6 or a 0.4.x preview. Earlier previews only check the preview channel. Save your project and finish active jobs. Move the old `craft-flow` folder outside the plugins directory as a backup, then copy in the new folder. Keep the data directory intact. Restart only the Craft Flow **studio** service and reopen the panel. Use **Settings → Check for updates** for future stable releases.
 
-> **Preview tips** · Keep All media open and the composer empty. Use **Check available models** and request a new quote whenever you change models. **Choose folder** sets the Chrome download location Craft Flow monitors for images, videos and music. It leaves Chrome settings untouched.
+> **Tips** · Keep All media open and the composer empty. Use **Check available models** and request a new quote whenever you change models. **Choose folder** sets the Chrome download location Craft Flow monitors for images, videos and music. It leaves Chrome settings untouched.
 >
 > When the panel says it is safe to close, checks can continue in the original project for up to 30 minutes after submission. Keep the plugin service running and the original Chrome tab selected. For images and video, choose **Pause checks** to stop. After a restart, resume in the original project.
 >
@@ -155,7 +155,7 @@ Use your own Google Flow credits to create images and videos in Craft Flow. You�
 
 ### Install once
 
-Choose [Mac 0.3.6 stable](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.3.6) for everyday use or the [Mac 0.4.8 preview](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.8-preview) for multiple Chrome profiles, the new English Chats layout, Flow Music or Lyria 4. Both use the same folder. Install only one version at a time.
+Download [Mac 0.5.0 stable](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.5.0). Choose the file ending in `-Mac.zip`.
 
 Wait for active downloads to finish. Back up the old craft-flow folder outside the plugins directory and keep your data and recovery records. Keep the two versions separate.
 
@@ -168,7 +168,7 @@ Wait for active downloads to finish. Back up the old craft-flow folder outside t
 
        ~/.gemini/config/plugins/craft-flow/plugin.json
 
-4. Open Plugins → Craft Flow in Antigravity. Choose **Sign in to Google Flow** in the preview or **Google Flow** in the stable version. The preview also shows **Google Flow** once it recognizes your project. If the plugin is missing, check for an extra nested folder. If necessary, save your work and let running tasks finish before reopening Antigravity.
+4. Open Plugins → Craft Flow in Antigravity. Choose **Sign in to Google Flow**. The button reads **Google Flow** once Craft Flow recognizes a saved or connected project. If the plugin is missing, check for an extra nested folder. If necessary, save your work and let running tasks finish before reopening Antigravity.
 
 After upgrading, wait for active jobs to finish. Restart **studio** under Customizations → Installed → Craft Flow → MCP and reopen the panel. For best results, use Chrome and Flow in English or Simplified Chinese. Controls in other languages may go unrecognized.
 
@@ -186,18 +186,18 @@ Check your email, project and balance. If the balance is missing, choose **Check
 
 ### Start with a free price check
 
-**Chats layout (0.4.8 preview)** · Keep the sidebar on **All media** in English or Simplified Chinese. Craft Flow tries to select the requested mode in an empty composer. If prompted, type `/`, click `/image` or `/video` and return to Craft Flow to check the price. Leave existing drafts intact.
+**Chats layout (0.5.0 stable)** · Keep the sidebar on **All media** in English or Simplified Chinese. Craft Flow tries to select the requested mode in an empty composer. If prompted, type `/`, click `/image` or `/video` and return to Craft Flow to check the price. Leave existing drafts intact.
 
 1. Select **Image** or **Video** and enter a prompt such as “A mint-green paper boat drifting on a lake at dawn.”
 2. Choose **Check credits**. This selects the model and a single output. You can stop here without submitting a job or spending credits.
 3. To generate, review the account, project, settings and cost. Choose **Confirm generation** once within two minutes. Google Flow charges the credits. Avoid editing the online project during submission.
-4. Leave the Chrome project selected and wait for background confirmation before closing the panel. The preview lets you choose a different download folder. Review any permission prompts. Craft Flow checks progress about every 6 seconds for up to 30 minutes. It tries to import the original image as a layer or the MP4 as a timeline clip.
+4. Leave the Chrome project selected and wait for background confirmation before closing the panel. You can choose a different download folder. Review any permission prompts. Craft Flow checks progress about every 6 seconds for up to 30 minutes. It tries to import the original image as a layer or the MP4 as a timeline clip.
 
 **Other costs** — Automated layer extraction, Omni API and some workflows use separately billed services. The chat video tool does not use Flow credits. Editing or exporting may require FFmpeg.
 
-### Add a soundtrack · Mac 0.4.8 music preview
+### Add a soundtrack · Mac 0.5.0
 
-**The Lyria 4 controls below are in the Mac 0.4.8 music preview. The stable 0.3.6 release uses Lyria 3.5.** Select **Audio** to open **Audio Studio**.
+**The Lyria 4 controls below are in the Mac 0.5.0. Flow Music integration in Chrome is experimental.** Select **Audio** to open **Audio Studio**.
 
 #### Flow Music · no API key
 
@@ -225,7 +225,7 @@ Finish any pending import first. Choose **Switch account**. Keep each account’
 These steps apply to images and videos. For music, use **Check track** in Audio Studio. Check your local project, the Flow website and the selected download folder first. **Never generate again to recover a download.**
 
 - **Within 30 minutes of submission**, return to the same local project and choose **Resume and import** if offered. Choose **Pause checks** to stop tracking. Wait for background confirmation before closing the panel.
-- **0.4.8 preview** · If an earlier version missed a title containing punctuation, keep the local record and choose **Find completed work** in the original project after upgrading. For duplicate names, choose **Open original project**, check the preview, download the right original and choose **Import media**. No need to generate again.
+- **0.5.0 stable** · If an earlier version missed a title containing punctuation, keep the local record and choose **Find completed work** in the original project after upgrading. For duplicate names, choose **Open original project**, check the preview, download the right original and choose **Import media**. No need to generate again.
 - **Within 7 days of submission**, choose **Find completed work** after a pause, timeout, service restart or failed import. You need the original account and project. Searching spends no credits and never submits or downloads anything.
 - **To retrieve an original**, choose **Open original project** if it is closed. Once the library loads, select **Refresh results**. If still queued, check later. Verify the title and type, select the result and choose **Import original image** or **Import original video**.
 - **For manual import**, download from Flow and drag into the panel or choose **Import media**. This also works after 7 days or if site changes, duplicate titles or a custom download folder prevent retrieval. PNG, JPEG and WebP files up to 6 MB and MP4 files up to 128 MB are supported.

@@ -98,20 +98,27 @@ test("Mac release serves its tools and UI using only Antigravity's Node runtime"
   assert.ok(!fs.existsSync(path.join(home,".gemini")));
 });
 
-test("Music preview ships only a named Mac ZIP and its checksum, with no stable demo", {skip:!supported},t=>{
-  const dest=fs.mkdtempSync(path.join(os.tmpdir(),"craft-preview-"));
+test("Mac stable publishes matching ZIP, offline demo and both checksums, and refuses preview flags", {skip:!supported},t=>{
+  const dest=fs.mkdtempSync(path.join(os.tmpdir(),"craft-stable-"));
   t.after(()=>fs.rmSync(dest,{recursive:true,force:true}));
   const run=(...args)=>execFileSync(process.execPath,["scripts/package-release.mjs",...args],{
     cwd:root,encoding:"utf8",stdio:"pipe",timeout:60_000
   });
   const {version}=JSON.parse(fs.readFileSync(path.join(root,"plugin.json"),"utf8"));
-  assert.throws(()=>run(dest,"sample.jpg","clip.mp4"),/Choose the release channel/);
+  for (const flag of ["--preview","--local-preview"]) assert.throws(()=>run(flag,dest),/Choose the release channel/);
   assert.deepEqual(fs.readdirSync(dest),[]);
-  const published=fs.readFileSync(path.join(root,"README.md"),"utf8").includes("/releases/tag/v"+version+"-preview)");
-  if (!published) assert.throws(()=>run("--preview",dest),/Check release tag/);
-  assert.ok(run(published ? "--preview" : "--local-preview",dest).includes("v"+version+"-preview"));
-  const zip="Craft-Flow-"+version+"-Mac-preview.zip";
-  assert.deepEqual(fs.readdirSync(dest).sort(),[zip,"SHA256.txt"]);
-  const sha=createHash("sha256").update(fs.readFileSync(path.join(dest,zip))).digest("hex");
-  assert.equal(fs.readFileSync(path.join(dest,"SHA256.txt"),"utf8"),sha+"  "+zip+"\n");
+  // Header-only test fixtures exercise packaging. The release page smoke test plays the actual media.
+  const photo=path.join(dest,"fixture.jpg"),clip=path.join(dest,"fixture.mp4");
+  fs.writeFileSync(photo,Buffer.from([255,216,255,217]));
+  fs.writeFileSync(clip,Buffer.from("0000ftyp"));
+  const out=path.join(dest,"release");
+  assert.ok(run(out,photo,clip).includes("Prepared v"+version+" in "));
+  const zip="Craft-Flow-"+version+"-Mac.zip",demo="Craft-Flow-Mac.html";
+  const bytes=name=>fs.readFileSync(path.join(out,name));
+  assert.deepEqual(fs.readdirSync(out).sort(),[zip,demo,"SHA256.txt"]);
+  const sums=[zip,demo].map(name=>createHash("sha256").update(bytes(name)).digest("hex")+"  "+name+"\n").join("");
+  assert.equal(bytes("SHA256.txt").toString(),sums);
+  const html=bytes(demo).toString();
+  assert.ok(html.includes('download="'+zip+'"'));
+  assert.ok(html.includes("data:application/zip;base64,"+bytes(zip).toString("base64")));
 });

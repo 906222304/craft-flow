@@ -137,8 +137,9 @@ downloaded file manually without submitting another generation.
 Call `open_studio({ mode: "audio", projectId })` for the intended project.
 
 - **Flow Music** uses separate music credits without an API key. The Mac
-  connection in the 0.4.5 preview is experimental. A Mac test imported a
-  track into the timeline. Closed-panel retrieval needs further testing. Never call the app-only `studio_flow_music` from chat.
+  integration is experimental. For an existing song, select the original chat
+  and choose **Find existing track**. Confirm the account, title and duration
+  of the single match before importing. No new request is needed. Never call the app-only `studio_flow_music` from chat.
   If the user's music chat is already open in regular Chrome, keep it selected.
   Otherwise choose **Open Flow Music** to open the studio. Leave any sign-in
   prompts and optional Google One access to the user. With Mac Accessibility access for

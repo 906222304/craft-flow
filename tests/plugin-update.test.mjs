@@ -28,7 +28,7 @@ function release(channel="preview",version="0.10.0",zip=Buffer.from("package")) 
   return {data,row};
 }
 
-function setup(t,{win=false,zip,override={}}={}) {
+function setup(t,{win=false,stable=false,zip,override={}}={}) {
   const home=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),"cf-test-")));
   t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
   const root=path.join(home,".gemini/config/plugins/craft-flow"),dataDir=path.join(home,"data");
@@ -36,11 +36,11 @@ function setup(t,{win=false,zip,override={}}={}) {
   fs.mkdirSync(root,{recursive:true});
   fs.mkdirSync(dataDir);
   const current="0.9.9";
-  const displayName=win?"Craft Flow (Windows Preview)":"Craft Flow (Preview)";
+  const displayName=win?"Craft Flow (Windows Preview)":stable?"Craft Flow":"Craft Flow (Preview)";
   const original=JSON.stringify({name:"craft-flow",version:current,displayName});
   fs.writeFileSync(manifest,original);
   fs.writeFileSync(path.join(root,"mcp_config.json"),config);
-  const {row,data}=release(win?"win":"preview","0.10.0",zip);
+  const {row,data}=release(win?"win":stable?"stable":"preview","0.10.0",zip);
   const calls=[];
   const get=async url=>{
     calls.push(url);
@@ -205,4 +205,21 @@ for(const win of [false,true])test((win?"Windows":"Mac")+" preserves local setti
   assert.equal(fs.readFileSync(path.join(f.root,"mcp_config.json"),"utf8"),JSON.stringify(local));
   assert.equal(JSON.parse(fs.readFileSync(f.manifest,"utf8")).version,"0.10.0");
   assert.deepEqual(await f.update({action:"auto"}),result);
+});
+
+test("Mac stable upgrades verify the two-file checksum manifest and refuse a preview payload",{skip:!zipAvailable},async t=>{
+  const zip=archive(t,false,{"plugin.json":JSON.stringify({name:"craft-flow",displayName:"Craft Flow",version:"0.10.0"})});
+  const f=setup(t,{stable:true,zip});
+  const sums=f.row.assets.find(a=>a.name==="SHA256.txt");
+  const contents=Buffer.concat([f.data.get(sums.browser_download_url),Buffer.from(hash("demo")+"  Craft-Flow-Mac.html\n")]);
+  Object.assign(sums,{size:contents.length,digest:"sha256:"+hash(contents)});
+  f.data.set(sums.browser_download_url,contents);
+  const offer=await f.update({action:"check"});
+  assert.equal(offer.channel,"stable");
+  assert.equal(offer.tag,"v0.10.0");
+  assert.equal((await f.update({action:"install",id:offer.id})).state,"installed");
+  assert.ok(f.calls.includes(sums.browser_download_url));
+  assert.equal(JSON.parse(fs.readFileSync(f.manifest)).displayName,"Craft Flow");
+  assert.equal((await setup(t,{stable:true,zip:archive(t)}).install()).reason,"invalid");
+  assert.equal((await setup(t,{zip}).install()).reason,"invalid");
 });

@@ -75,4 +75,4 @@ body:
     id: diagnostics
     attributes:
       label: Redacted diagnostics or screenshots / 脱敏后的诊断信息或截图
-      description: In 0.4.8 use Settings → Copy diagnostics. Review before sharing. Hide accounts, paths and keys. / 0.4.8 可在设置里点「复制诊断信息」，检查后再分享。截图请遮住账号、路径和密钥。
+      description: In 0.4.8 and later use Settings → Copy diagnostics. Review before sharing. Hide accounts, paths and keys. / 0.4.8 及以上版本可在设置里点「复制诊断信息」，检查后再分享。截图请遮住账号、路径和密钥。

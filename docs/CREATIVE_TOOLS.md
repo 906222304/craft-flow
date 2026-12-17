@@ -7,7 +7,7 @@
 | What you want | Where to start | How usage is counted |
 | --- | --- | --- |
 | Make an image or video with your Google Flow credits | In **Craft Flow**, select **Sign in to Google Flow** or **Google Flow**. Verify the account and project, then choose **Check credits**. | The panel shows a quote before you confirm. Google Flow sets the cost. No API key or Chrome extension is needed for this route. |
-| Make music with [Flow Music](#lyria-4) credits in the 0.4.8 previews for Mac and Windows | **Audio → Audio Studio → Flow Music**. Connect the selected Chrome chat or import a downloaded track. | Music credits are separate. The site may update the balance after a delay. |
+| Make music with [Flow Music](#lyria-4) credits on Mac and Windows | **Audio → Audio Studio → Flow Music**. Connect the selected Chrome chat or import a downloaded track. | Music credits are separate. The site may update the balance after a delay. |
 | Generate layers, SVGs, music, narration or a video via an API | **Settings** → Gemini API key or Vertex AI. Check the provider, project and billing before running a tool. | Your provider may charge for each request. A single workflow can make several requests. Switching Gmail accounts in the Flow panel leaves these settings unchanged. |
 | Arrange layers, change SVG text or cut existing media | Open existing files in the editor or timeline. | These edits run locally. Rendering and export may need the software listed below. |
 
@@ -15,9 +15,9 @@
 
 <a id="lyria-4"></a>
 
-## Score a clip with Lyria 4 · 0.4.8 previews for Mac and Windows
+## Score a clip with Lyria 4 · Mac 0.5.0 and Windows 0.4.8 preview
 
-**This section applies to the 0.4.8 previews for Mac and Windows. The stable 0.3.6 release uses Lyria 3.5.** Select **Audio** in the sidebar and choose a source in **Audio Studio**.
+**This section applies to Mac 0.5.0 and Windows 0.4.8 preview. Flow Music in Chrome is experimental.** Select **Audio** in the sidebar and choose a source in **Audio Studio**.
 
 ### Flow Music without an API key
 
@@ -30,7 +30,7 @@ One Mac test generated and imported music into an isolated timeline. On Windows 
 
 **Missing track?** Check the chat and the selected download folder first. In the original project, reconnect to the same account and chat and choose **Check track**. This stops automatic checks and never sends another request. **Stop tracking locally** removes the pending record without cancelling creation on the site. If you already have the file, use **Import audio** for an MP3 or WAV up to 64 MiB. Imports stay on this device.
 
-**0.4.8 preview** · To import an existing track from another device when there is no pending local job, select the original Chrome chat and choose **Find existing track**. If the last request has one identifiable song, check the profile, title and duration. Choose **Import this MP3** within two minutes. On Windows 11 we recovered an existing track and verified that it remained on the timeline after reopening the project. Unattended return after a new music request still needs testing.
+**Import an existing song** · To import an existing track from another device when there is no pending local job, select the original Chrome chat and choose **Find existing track**. If the last request has one identifiable song, check the profile, title and duration. Choose **Import this MP3** within two minutes. On Windows 11 we recovered an existing track and verified that it remained on the timeline after reopening the project. Unattended return after a new music request still needs testing.
 
 ### Lyria API with separate billing
 
@@ -93,7 +93,7 @@ Chat and the side pane share a local project. Use `get_studio_state` to inspect 
 | Form Fill | Render letters in glass, clay or another material via API. | `create_form_fill` |
 | Blueprint | Analyze and redraw a room via API. Reposition furniture on the local floor plan. | `blueprint_studio` |
 | Video Studio | Use Google Flow in the panel. Chat offers Omni, configured Veo or Kinetic with the conditions above. | `generate_video` |
-| Audio Studio | Try Flow Music in the preview panel or request Lyria music or Gemini narration via API. | `generate_audio` (API only) |
+| Audio Studio | Try Flow Music in the audio panel or request Lyria music or Gemini narration via API. | `generate_audio` (API only) |
 | Scene Builder | Trim clips, mix voice and music, burn existing subtitles and export locally. Automatic speech transcription uses the API. | `build_scene_timeline`, `caption_video`, `export_project` |
 
 The **Flows** tab adds `list_workflows`, `run_flow_pack`, `create_flow_pack` and `manage_flow_packs`. The separate `flow_browser_task` tool handles explicit requests from the experimental built-in browser mode. The ordinary Chrome connection works without a chat task.
@@ -154,6 +154,6 @@ If the plugin cannot find a tool, check the environment used by the plugin servi
 
 **Why did import fail?** The Google Flow panel accepts PNG, JPEG and WebP up to 6 MiB and MP4 up to 128 MiB. For larger images, use a local path in a tool that accepts one. SVG projects have a 128 MiB disk limit, a 6 MiB per-image limit and a 7,500,000-byte transfer budget for the SVG text after separating large rasters. Simplify very large paths if the SVG still exceeds this budget.
 
-**Missing FFmpeg on Mac?** The 0.4.8 preview also checks `~/.local/bin` for ffmpeg and ffprobe. Keep both executables in the same folder and restart the Craft Flow service. Use **Settings → Copy diagnostics** to check detection.
+**Missing FFmpeg on Mac?** Mac 0.5.0 also checks `~/.local/bin` for ffmpeg and ffprobe. Keep both executables in the same folder and restart the Craft Flow service. Use **Settings → Copy diagnostics** to check detection.
 
 **Why did saving or export fail?** For `UNSUPPORTED_STORAGE`, choose local storage with hard link support. For MP4 export, check that FFmpeg can decode the source. Valid WebM or QuickTime sources can be transcoded. Renaming a damaged clip will not repair it.
