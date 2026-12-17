@@ -15,7 +15,7 @@ const mp3 = Buffer.concat(Array(40).fill(frame));
 
 // Only the controller, its file lock, journal and audio validation are real.
 // Each simulated service restart shares the private journal, not the UI approvals.
-function fixture(t) {
+function fixture(t,preflight) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "cf-music-service-"));
   t.after(() => fs.rmSync(directory, {recursive:true, force:true}));
   const journal = path.join(directory, "flow-music-" + sha(projectId) + ".json");
@@ -30,7 +30,7 @@ function fixture(t) {
     bytes:mp3, send:() => ({sent:true}),
   };
   const make = () => createFlowMusic({
-    directory, now:() => f.time,
+    directory, preflight, now:() => f.time,
     verifyProject(id) {
       if (![projectId, "project-b"].includes(id) || f.deleted) throw new Error("missing project");
     },
@@ -326,4 +326,50 @@ test("Music refuses to save into a replaced job while the download was in flight
   assert.equal(f.events.at(-1), "cancel");
   assert.equal(fs.existsSync(path.dirname(f.output)), false);
   assert.equal((await f.call("inspect")).pendingId, replacement);
+});
+
+test("Music fails before billing if the folder is unavailable",async t=>{
+  const f=fixture(t,async()=>{throw new Error("folder unavailable");});
+  const a=await f.prepare();
+  await assert.rejects(f.call("confirmSend",a),/folder unavailable/);
+  await assert.rejects(f.call("confirmSend",a),/失效/);
+  assert.equal(fs.existsSync(f.journal),false);
+  assert.deepEqual(f.confirmations,[]);
+});
+
+test("Importing an existing track requires a single-use, same-chat review and never creates a receipt",async t=>{
+  const directory=fs.mkdtempSync(path.join(os.tmpdir(),"craft-existing-"));
+  t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));
+  const page={ref:{pid:1,window:"w",doc:"d",url:"chat"},profile:"composer"};
+  const candidate={id:"track",title:"Sample",durationSec:1};
+  let time=1, output, clicks=0;
+  const service=createFlowMusic({directory,verifyProject:()=>{},now:()=>time,
+    driver:async(q,signal,arm)=>{
+      if(q.op==="locate")return structuredClone(page);
+      if(q.op==="reviewExisting")return {candidate,promptHash:sha(prompt)};
+      assert.equal(q.op,"download");
+      assert.deepEqual(q.candidate,candidate);
+      assert.equal(q.promptHash,sha(prompt));
+      arm();clicks++;
+      fs.writeFileSync(output,mp3);
+      return {downloaded:true};
+    },
+    watch:(name,file)=>{output=file;return {result:Promise.resolve(),cancel(){}};},
+    save:(id,info,title)=>({audio:{title},project:{id}})
+  });
+  const review=()=>service({action:"reviewExisting",projectId});
+  const receive=({selectionId},id=projectId)=>service({action:"collectExisting",projectId:id,selectionId});
+  const first=await review();
+  assert.deepEqual(Object.keys(first).sort(),["durationSec","profile","selectionId","title"]);
+  await assert.rejects(receive(first,"other"),/失效/);
+  const second=await review();
+  page.ref.doc="changed";
+  await assert.rejects(receive(second),/失效/);
+  const old=await review();time+=120000;
+  await assert.rejects(receive(old),/失效/);
+  const good=await review();
+  assert.equal((await receive(good)).audio.title,"Sample");
+  await assert.rejects(receive(good),/失效/);
+  assert.equal(clicks,1);
+  assert.equal(fs.readdirSync(directory).filter(f=>f.endsWith(".json")).length,0);
 });

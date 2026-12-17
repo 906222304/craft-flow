@@ -1,4 +1,5 @@
 import test from "node:test";
+import {createHash} from "node:crypto";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -15,7 +16,7 @@ function checkWindowsGuide(text,{plain=false}={}) {
   const dir="%USERPROFILE%\\.gemini\\config\\plugins\\";
   const paths=text.split(/\r?\n/).map(line=>line.trim()).filter(line=>line.includes("%USERPROFILE%\\"));
   const literal=value=>plain ? value : "`"+value+"`";
-  assert.deepEqual(paths,[literal(dir),literal(dir+"craft-flow\\plugin.json"),literal(dir)]);
+  assert.deepEqual(paths,[literal(dir),literal(dir),literal(dir+"craft-flow\\plugin.json"),literal(dir)]);
   assert.match(text,/Antigravity App 2\.34\.0/);
   assert.match(text,/Clear local record/);
   assert.match(text,/清除本机记录/);
@@ -74,6 +75,9 @@ test("Windows preview includes only the selected x64 helpers and Windows instruc
   const zip=pack(dest);
   assert.equal(zip,path.join(dest,"Craft-Flow-"+version+"-Windows-x64-preview.zip"));
   const bytes=fs.readFileSync(zip);
+  const sums=path.join(dest,"SHA256.txt");
+  const expectedDigest=createHash("sha256").update(bytes).digest("hex")+"  "+path.basename(zip)+"\n";
+  assert.equal(fs.readFileSync(sums,"utf8"),expectedDigest);
   const entries=run("unzip","-Z1",zip).split("\n");
   assert.ok(entries.every(s=>s.startsWith("craft-flow/")));
   assert.deepEqual(entries.filter(s=>s.endsWith(".exe")).sort(),[
@@ -102,8 +106,39 @@ test("Windows preview includes only the selected x64 helpers and Windows instruc
   assert.equal(manifest.displayName,"Craft Flow (Windows Preview)");
   assert.match(manifest.description,/unsigned/);
   assert.doesNotMatch(read("plugin.json")+guide+skill,/\bMac(?:OS)?\b/i);
+  // Synthetic PE certificate-directory layout only, no executable code or trust.
+  const compared=path.join(tmp,"layout.zip");
+  const compare=()=>run(process.execPath,path.join(root,"scripts/compare-windows-package.mjs"),zip,compared);
+  run("unzip","-oq",zip,"-d",cwd);
+  const change=(name,data)=>{
+    fs.writeFileSync(path.join(cwd,"craft-flow",name),data);
+    run("zip","-X","-q",compared,"craft-flow/"+name);
+  };
+  fs.copyFileSync(zip,compared);
+  assert.throws(compare);
+  const layout=Buffer.concat([exeHeader(),Buffer.alloc(24)]);
+  layout.writeUInt32LE(512,0x98+144);
+  layout.writeUInt32LE(24,0x98+148);
+  layout.writeUInt32LE(24,512);
+  layout.writeUInt16LE(0x200,516);
+  layout.writeUInt16LE(2,518);
+  layout.writeUInt32LE(91,0x98+64);
+  for(const name of ["flow-ui","flow-media"])change("dist/windows/"+name+".exe",layout);
+  assert.match(compare(),/Verify Windows trust separately/);
+  const intact=fs.readFileSync(compared);
+  layout[425]=99;
+  change("dist/windows/flow-ui.exe",layout);
+  assert.throws(compare,/Unexpected executable change/);
+  fs.writeFileSync(compared,intact);
+  change("README.md",guide+"different");
+  assert.throws(compare,/Unexpected change in README/);
+  fs.writeFileSync(sums,"separate product");
+  assert.throws(()=>pack(dest),/dedicated Windows output/);
+  assert.equal(fs.readFileSync(sums,"utf8"),"separate product");
+  fs.writeFileSync(sums,"0".repeat(64)+"  "+path.basename(zip)+"\n");
   fs.utimesSync(ui,1,1);
   assert.ok(bytes.equals(fs.readFileSync(pack(dest))),"Repack changed with input timestamp");
+  assert.equal(fs.readFileSync(sums,"utf8"),expectedDigest);
   assert.ok(!fs.existsSync(path.join(home,".gemini")),"Verifier touched user's plugin folder");
   const unchanged=()=>assert.ok(bytes.equals(fs.readFileSync(zip)),"Overwrote previous ZIP after a failed check");
   fs.writeFileSync(ui,exeHeader(0xaa64));

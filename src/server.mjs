@@ -95,7 +95,7 @@ import { createFlowStudio } from "./engines/flow-studio.mjs";
 import { resultMonitor, trackMusic, trackOriginal } from "./engines/flow-background.mjs";
 import { createUpdater } from "./engines/plugin-update.mjs";
 import { createMacFlow } from "./engines/flow-mac.mjs";
-import { macDownloads, windowsDownloads } from "./engines/flow-windows-downloads.mjs";
+import { checkDownloadFolder, macDownloads, windowsDownloads } from "./engines/flow-windows-downloads.mjs";
 import { OriginalDownloadError } from "./engines/flow-download.mjs";
 import { createWindowsFlowDriver } from "./engines/flow-windows.mjs";
 import { accountBook } from "./engines/flow-account-book.mjs";
@@ -187,7 +187,7 @@ function musicProject(projectId) {
 }
 const mediaMonitor=resultMonitor();
 const musicMonitor=resultMonitor();
-const pluginInfo = { name: "craft-flow", version: "0.4.7" };
+const pluginInfo = { name: "craft-flow", version: "0.4.8" };
 let activeCalls = 0;
 const updatePlugin = createUpdater({
   root: path.resolve(typeof __dirname === "string" ? __dirname : path.dirname(process.argv[1]), ".."),
@@ -195,10 +195,17 @@ const updatePlugin = createUpdater({
   dataDir: DATA_DIR,
   inUse: () => activeCalls > 0 || mediaMonitor.busy() || musicMonitor.busy(),
 });
+async function checkDesktopDownloads(signal) {
+  const dir = windowsFlow ? await windowsFlow.downloadsDirectory(signal)
+    : desktopFolders?.resolve() ?? path.join(os.homedir(), "Downloads");
+  signal?.throwIfAborted();
+  return checkDownloadFolder(dir);
+}
 const studioMusic = createFlowMusic({
   directory: DATA_DIR,
   verifyProject: musicProject,
-  downloads: signal=>windowsFlow ? windowsFlow.downloadsDirectory(signal) : desktopFolders?.resolve(),
+  downloads: checkDesktopDownloads,
+  preflight: checkDesktopDownloads,
   save(projectId, result, title, musicJobId) {
     const project = musicProject(projectId);
     const found = project.audioTracks?.find(track => track.musicJobId === musicJobId);
@@ -214,6 +221,7 @@ const folderActions=windowsFolders ? ["windowsPickDownloads","windowsResetDownlo
   desktopFolders ? ["macPickDownloads","macResetDownloads"] : [];
 const desktopFlow = createMacFlow({
   folders:windowsFlow ? undefined : desktopFolders,
+  preflight:checkDesktopDownloads,
   ...windowsFlow,
   book:accountBook(DATA_DIR,atomicWriteJson),
   bookmark:macProjectBookmark(DATA_DIR,atomicWriteJson),
@@ -3686,8 +3694,9 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
       inputSchema: {
         type: "object", required: ["action"],
         properties: {
-          action: { type: "string", enum: ["open", "import", "cancel", "inspect", "draft", "confirmSend", "collect", "forget"] },
+          action: { type: "string", enum: ["open", "import", "cancel", "inspect", "draft", "confirmSend", "collect", "forget", "reviewExisting", "collectExisting"] },
           connectionId: { type: "string", maxLength: 36 }, approvalId: { type: "string", maxLength: 36 },
+          selectionId: { type:"string", maxLength:36 },
           background: { type:"boolean" }, pendingId: { type: "string", maxLength: 36 }, acceptUnpriced: { type: "boolean" },
           prompt: { type: "string", maxLength: 4000 },
           projectId: { type: "string" }, name: { type: "string" }, transferId: { type: "string" },
@@ -3853,7 +3862,7 @@ const ALWAYS_READ_ONLY_TOOLS = new Set([
 ]);
 
 function requiresWritableHardlinkStorage(name, args) {
-  if (name === "studio_flow_music") return ["import", "confirmSend", "collect"].includes(args.action);
+  if (name === "studio_flow_music") return ["import", "confirmSend", "collect", "collectExisting"].includes(args.action);
   if (name === "studio_google_flow") return ["image", "upload", "generate", "latest", "macImport", "macCollect", "browserConfirm", "browserReceive"].includes(args.action);
   if (name === "flow_browser_task") return false;
   if (name === "studio_google_account") return args.action === "login";
@@ -5148,7 +5157,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     }
 
     if (name === "studio_flow_music") {
-      if (["inspect", "draft", "confirmSend", "collect", "forget"].includes(args.action)) {
+      if (["inspect", "draft", "confirmSend", "collect", "forget", "reviewExisting", "collectExisting"].includes(args.action)) {
         if (args.action==="collect" || args.action==="forget") {
           if (args.pendingId) await musicMonitor.take(args.projectId,args.pendingId);
         }

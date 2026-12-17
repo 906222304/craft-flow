@@ -1,4 +1,5 @@
 import { App, applyDocumentTheme, applyHostStyleVariables } from "@modelcontextprotocol/ext-apps";
+import { diagnosticText } from "./diagnostics";
 import { flowStudioPanel } from "./flow-studio";
 import { updatePanel } from "./plugin-update";
 import { assembleAudioPreview, MAX_AUDIO_PREVIEW_BYTES } from "../audio-preview.mjs";
@@ -208,7 +209,7 @@ interface MockBridge {
 // ============================================================================
 
 const mockBridge: MockBridge | null = (window as any).__CRAFT_FLOW_MOCK__ || null;
-const appInfo = { name: "Craft Flow", version: "0.4.7" };
+const appInfo = { name: "Craft Flow", version: "0.4.8" };
 const mcpApp = mockBridge ? null : new App(appInfo, {});
 const updates = updatePanel(appInfo.version, esc,
   args => callTool("studio_plugin_update", args, {timeoutMs: 160_000}),
@@ -4705,6 +4706,11 @@ function renderModal() {
           <button class="cf-icon-btn" id="btn-close-modal">${ICONS.close}</button>
         </div>
         <section id="cf-update" class="cf-update" aria-live="polite">${updates.body()}</section>
+        <section class="cf-update" id="cf-diagnostics">
+          <div>${t("复制上次检测的环境和连接状态。不会上传账号、路径、提示词或密钥。","Copy the last environment and connection checks. Account details, paths, prompts and keys are excluded. Nothing is uploaded.")}</div>
+          <button type="button" class="cf-chip" id="btn-cf-diagnostics">${t("复制诊断信息","Copy diagnostics")}</button>
+          <span role="status"></span><textarea readonly hidden class="mono" rows="8" aria-label="${t("诊断信息","Diagnostics")}"></textarea>
+        </section>
         <strong>${t("AI 生成服务", "AI generation settings")}</strong>
         <div style="font-size:12px;color:var(--cf-text-2);">
           ${t("当前生效通道", "Active Channel")}: <strong>${state.apiStatus.effectiveAuthMode === "vertex_adc" ? "Vertex AI (ADC)" : "Gemini API Key"}</strong> (${state.apiStatus.configured ? t("已就绪", "Ready") : (state.apiStatus as any).baseUrlInvalid ? t("已暂停（Base URL 无效）", "Paused (Invalid Base URL)") : t("未配置", "Unconfigured")} · ${t("来源", "Source")}: <span class="mono">${esc(state.apiStatus.source)}</span>)<br/>
@@ -6372,6 +6378,19 @@ function bindSvgEditorEvents() {
 
 function bindModalEvents() {
   updates.bind();
+  document.getElementById("btn-cf-diagnostics")?.addEventListener("click", async () => {
+    const box = document.querySelector<HTMLTextAreaElement>("#cf-diagnostics textarea")!;
+    const label = document.querySelector<HTMLElement>("#cf-diagnostics [role=status]")!;
+    box.value = diagnosticText(appInfo.version, state.runtimeHealth, studio.diagnostics());
+    box.hidden = false;
+    try {
+      await navigator.clipboard.writeText(box.value);
+      label.textContent = t("已复制，请检查后再分享。","Copied. Review before sharing.");
+    } catch {
+      box.select();
+      label.textContent = t("请手动复制选中的文字。","Copy the selected text manually.");
+    }
+  });
   document.getElementById("cf-update")?.closest(".cf-modal")?.querySelectorAll("input:not([type=file]), select").forEach(field => {
     field.addEventListener("input", () => field.setAttribute("data-edited", "1"), {once:true});
   });

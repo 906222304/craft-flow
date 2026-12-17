@@ -123,6 +123,7 @@ def verify(browser, uri, fixture, screenshots=False):
     for _ in range(65):
         page.clock.fast_forward(POLL)
     expect(page.locator("[data-track-clock]")).to_contain_text("06:36")
+    expect(page.locator("[data-track-clock]")).to_contain_text("自动检查剩余约 24 分钟")
     update(page, stage="rendering")
     for _ in range(3):
         page.clock.fast_forward(POLL)
@@ -239,6 +240,7 @@ def verify(browser, uri, fixture, screenshots=False):
     expect(page.locator(".cf-flow-panel")).to_contain_text("自动检查已结束")
     expect(page.locator("[data-recover]")).to_contain_text("查找")
     found = review(page, ["status", "macTrack"])
+    expect(page.locator("[data-review-deadline]")).to_contain_text("可查找到")
     expect(page.locator("[data-review-title]")).to_have_text(single["title"])
     expect(page.locator("[data-review-collect]")).to_contain_text("取回原图")
     page.locator("[data-review-collect]").click()

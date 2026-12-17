@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import {createMacFlow} from "../src/engines/flow-mac.mjs";
 
-function fixture(mode="image") {
+function fixture(mode="image",preflight) {
   let now=100;
   const ref={title:"Lake",url:"https://flow.google.com/project/00000000-0000-0000-0000-000000000001"};
   const before=[{mode,title:"Red boat"}], items=[{mode,title:"Green boat"},...before];
@@ -56,7 +56,7 @@ function fixture(mode="image") {
     state.file=file;
     return {result:Promise.resolve(),cancel:()=>events.push("stop")};
   };
-  const service=createMacFlow({run,watch,sleep:async()=>{},now:()=>now,open:async (settings,url,background)=>{
+  const service=createMacFlow({run,watch,preflight,sleep:async()=>{},now:()=>now,open:async (settings,url,background)=>{
     if(url){assert.equal(url,ref.url);assert.equal(background,true);}
     events.push(settings?"settings":"open");
   }});
@@ -225,5 +225,13 @@ test("A different model, even at the same cost, invalidates the one-shot approva
   await assert.rejects(request({...q,quoteId,model:"Nano Banana 3"}),{macCode:"CHANGED"});
   await assert.rejects(request({...q,quoteId,model:"Nano Banana 2"}),{macCode:"CHANGED"});
   await assert.rejects(request({...args,model:"Veo 3.1"}),{macCode:"MODEL"});
+  assert.ok(!events.includes("submit"));
+});
+
+for(const mode of ["image","video"]) test(mode+" folder check fails before receipt or submission and consumes approval",async()=>{
+  const {request,prepare,events}=fixture(mode,async()=>{throw new Error("folder unavailable");});
+  const args=await prepare();
+  await assert.rejects(request(args),/folder unavailable/);
+  await assert.rejects(request(args),{macCode:"CHANGED"});
   assert.ok(!events.includes("submit"));
 });

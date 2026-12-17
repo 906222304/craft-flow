@@ -15,12 +15,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.6/Craft-Flow-0.3.6-Mac.zip"><strong>Download Mac 0.3.6 stable ZIP</strong></a> &middot;
-  <a href="https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.7-preview">Mac 0.4.7 preview</a> &middot;
+  <a href="https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.6/Craft-Flow-0.3.6-Mac.zip">Download Mac 0.3.6 stable ZIP</a> &middot;
+  <a href="https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.8-preview"><strong>Mac 0.4.8 preview</strong></a> &middot;
+  <a href="https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.8-windows-preview"><strong>Windows x64 0.4.8 preview</strong></a><br />
+  <sub>Choose a 0.4.8 preview for Google Flow Chats, Flow Music and in-panel updates.</sub><br />
   <a href="https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.6/Craft-Flow-Mac.html">Offline Mac Demo</a> &middot;
   <a href="docs/CREATIVE_TOOLS.md">Creative Tools &amp; Gallery</a> &middot;
   <a href="docs/FLOW_QUICKSTART.md">Mac Setup</a> &middot;
-  <a href="docs/WINDOWS_QUICKSTART.md">Windows x64 Preview</a> &middot;
+  <a href="docs/WINDOWS_QUICKSTART.md">Windows Setup</a> &middot;
   <a href="#ecosystem">ZSeven-W Ecosystem</a>
 </p>
 
@@ -47,7 +49,7 @@ To create new images or videos with **Google Flow credits**, sign in through reg
 | 🧾 **Check price first, recover safely** | Click **Check credits** to inspect the exact model, aspect ratio and credit quote before spending anything. Resume queued checks within 30 minutes or look for completed work for up to 7 days without resubmitting. |
 | 👤 **Multi-Gmail switching with isolated drafts** | Switch between Gmail accounts right inside the panel (remembers up to 10 recent accounts via masked address and hash). Each account keeps its own prompt draft. |
 | 🧊 **4-Layer RGBA 3D Explode &amp; Live SVG** | Arrange layers, inspect 3D exploded depth, double-click live `<text>` typography in layered SVGs, and trim timelines locally — or connect Gemini API / Vertex AI for automated extraction, 8K alpha upscale and AI edits. |
-| 🎵 **Lyria 4 &amp; Flow Music + Scene Builder** | Try keyless music in the 0.4.7 previews. Automatic MP3 import was tested on Mac and awaits Windows verification. The separately billed Gemini API also supports Lyria 4 generation and segment edits. |
+| 🎵 **Lyria 4 &amp; Flow Music + Scene Builder** | Try keyless music in the 0.4.8 previews. Automatic import of a new song has been tested on Mac. On Windows 11, we tested importing an existing song. The separately billed Gemini API also supports Lyria 4 generation and segment edits. |
 | 🧩 **Open Workflow Plaza &amp; SHA-256 Audit** | Ships with 12 creative modules and 8 curated Flow Packs (including Naked-Eye 3D and Native RGBA Stickers). Review external scripts before running them. Craft Flow uses SHA-256 to check whether files in the pack have changed. |
 
 ## Visual Gallery
@@ -106,12 +108,14 @@ Use [Antigravity App 2.34.0 or later](https://antigravity.google/docs/mcp-apps/)
 | Platform | Installer | Before you start |
 | --- | --- | --- |
 | Mac | [Download 0.3.6 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.3.6/Craft-Flow-0.3.6-Mac.zip) · [Setup and removal](docs/FLOW_QUICKSTART.md) | Connecting Chrome requires Accessibility access for Antigravity. The app can use its bundled Node.js. English or Simplified Chinese works best for Chrome and Flow controls. |
-| Mac preview | [Download 0.4.7 preview ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.4.7-preview/Craft-Flow-0.4.7-Mac-preview.zip) · [Preview notes](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.7-preview) | Try the English or Chinese Chats layout, model selection, background checks and Flow Music. Install only one Mac version at a time. |
-| Windows x64 | [Download 0.4.7 preview ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.4.7-windows-preview/Craft-Flow-0.4.7-Windows-x64-preview.zip) · [Setup](docs/WINDOWS_QUICKSTART.md) · [Checklist](docs/WINDOWS_VERIFY.md) | Both helpers are unsigned. On Windows 11 with 0.4.6, we connected to Chats, checked both quotes, generated one image quoted at zero credits and found it again after 30 minutes. First sign-in, paid generation and automatic import still need testing. If blocked, stop and keep security protections enabled. |
+| Mac preview | [Download 0.4.8 preview ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.4.8-preview/Craft-Flow-0.4.8-Mac-preview.zip) · [Preview notes](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.8-preview) | Try the English or Chinese Chats layout, model selection, background checks and Flow Music. Install only one Mac version at a time. |
+| Windows x64 | [Download 0.4.8 preview ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.4.8-windows-preview/Craft-Flow-0.4.8-Windows-x64-preview.zip) · [Setup](docs/WINDOWS_QUICKSTART.md) · [Checklist](docs/WINDOWS_VERIFY.md) | Both helpers are unsigned. On Windows 11 with 0.4.6, we connected to Chats, checked both quotes, generated one image quoted at zero credits and found it again after 30 minutes. On Windows 11, 0.4.7 recovered an earlier image into a layer and imported an existing 8.043-second clip to the timeline after the import folder matched Chrome. First sign-in, paid generation and unattended return of new work still need testing. If blocked, stop and keep security protections enabled. |
 
-**Recover a download in 0.4.7** · If the folder is unavailable, use **Choose folder** to select Chrome’s actual download location, then **Find completed work**. If no match arrives within 60 seconds, check the project and the folder. Drop an existing original into the panel without generating again.
+**What’s new in 0.4.8** · [See the sign-in, download folder, queue recovery and music walkthrough](docs/PREVIEW_WALKTHROUGH.md). The 0.4.8 preview imported an existing 35.184-second MP3 on Windows 11. It remained the background track after reopening the project.
 
-**In-panel updates** · If you have 0.4.5 or earlier, install this preview manually. From the 0.4.6 preview, use **Settings** (also labeled **API** or **Vertex AI**) → **Check for updates**. Opening the panel checks GitHub for your platform and channel without sending accounts, projects or keys. Save changes and wait for generation and imports to finish. Confirm to download and verify the package. Interrupted downloads retry missing parts. Use **Choose ZIP** with the matching GitHub package if needed. Its digest must match the release. Restart just the Craft Flow service in Antigravity and reopen the panel to verify the version. The previous folder stays under `.gemini/config/craft-flow-backups/` in your home directory. Projects and settings stay in place.
+**Recover a download** · If the folder is unavailable, use **Choose folder** to select Chrome’s actual download location, then **Find completed work**. If no match arrives within 60 seconds, check the project and the folder. Drop an existing original into the panel without generating again.
+
+**In-panel updates** · If you have 0.4.5 or earlier, install this preview manually. From the 0.4.6 or 0.4.7 preview, use **Settings** (also labeled **API** or **Vertex AI**) → **Check for updates**. Opening the panel checks GitHub for your platform and channel without sending accounts, projects or keys. Save changes and wait for generation and imports to finish. Confirm to download and verify the package. Interrupted downloads retry missing parts. Use **Choose ZIP** with the matching GitHub package if needed. Its digest must match the release. Restart just the Craft Flow service in Antigravity and reopen the panel to verify the version. The previous folder stays under `.gemini/config/craft-flow-backups/` in your home directory. Projects and settings stay in place.
 
 **Windows classic layout** · You can connect and check your account with Flow Agent on. Turn it off in Flow before requesting a quote. If both generation settings and Agent settings appear, Craft Flow stops before submitting. Wait for the controls to settle and request a new quote.
 
@@ -125,13 +129,13 @@ Use [Antigravity App 2.34.0 or later](https://antigravity.google/docs/mcp-apps/)
 
 1. **Connect a project.** Bring an existing Flow project’s library to the front of Chrome and choose **Connect current project** in Craft Flow. For a new account, choose **Sign in to Flow with Google**. Complete verification and welcome prompts yourself. Check the avatar before choosing **Confirm account and create project**.
 2. **Check credits.** Verify the email and project in the panel. Choose **Image**, enter “A blue origami sailboat in shallow water, seashells lit by the morning sun” and click **Check credits**. This selects the model and one output. You can stop here.
-3. **Decide whether to generate.** Check the settings and [credit cost](https://support.google.com/flow/answer/16526234?hl=en). Choose **Confirm generation** once within two minutes. Keep the panel open and the Chrome project tab selected in a window that is not minimized. The 0.4.7 previews also offer **Check available models** before quoting and **Choose folder** for a custom Chrome download location. Check the price again after changing models. Website changes, verification prompts or download settings may interrupt it.
+3. **Decide whether to generate.** Check the settings and [credit cost](https://support.google.com/flow/answer/16526234?hl=en). Choose **Confirm generation** once within two minutes. Keep the panel open and the Chrome project tab selected in a window that is not minimized. The 0.4.8 previews also offer **Check available models** before quoting and **Choose folder** for a custom Chrome download location. Check the price again after changing models. Website changes, verification prompts or download settings may interrupt it.
 
 [See the price check](docs/screenshots/en-flow-price.png) · [See account switching](docs/screenshots/en-flow-accounts.png) · Screenshots use example accounts and prices.
 
 **Switch Gmail accounts.** Keep one project selected per Chrome window. Choose **Switch account → Refresh list** or **Add account** to sign in yourself. Check the price again after switching. If no balance appears, check your avatar on Flow.
 
-**Recover queued work.** In the 0.4.7 previews, wait for background confirmation before closing the panel. Keep the plugin service running and the original Chrome tab selected. Resume checks in the same local project within 30 minutes of submission. For up to 7 days, use **Find completed work** with the original account and project. Recovery never submits a new generation. If names overlap or a download fails, download the original yourself and drag it into the panel. Resolve the single pending import before switching accounts or generating again. Clearing the local record leaves the job running on Flow.
+**Recover queued work.** In the 0.4.8 previews, wait for background confirmation before closing the panel. Keep the plugin service running and the original Chrome tab selected. Resume checks in the same local project within 30 minutes of submission. For up to 7 days, use **Find completed work** with the original account and project. Recovery never submits a new generation. If names overlap or a download fails, download the original yourself and drag it into the panel. Resolve the single pending import before switching accounts or generating again. Clearing the local record leaves the job running on Flow.
 
 ## What uses Flow credits?
 
@@ -141,7 +145,7 @@ Use [Antigravity App 2.34.0 or later](https://antigravity.google/docs/mcp-apps/)
 | Automated layer extraction, SVG generation, Omni API and Lyria 3.5 | Configure a Gemini API key or Vertex AI under **Settings**. These providers bill separately. The chat tool `generate_video` does not use Flow credits. |
 | Arrange layers, edit SVG text or trim existing clips | Local operations. Rendering and export may require FFmpeg or Python. |
 
-**Lyria 4 · 0.4.7 previews for Mac and Windows** · In **Audio → Audio Studio → Flow Music**, connect a signed-in [Flow Music](https://www.flowmusic.app/session) chat in Chrome. Review the draft and confirm one send. Music uses separate credits. The cost per request is unknown and the balance may update later. The panel tries to add a single matching MP3 to an empty music track. One Mac test reached the timeline. On Windows we verified the chat controls only. You can also import an MP3 or WAV manually. [See the music guide](docs/CREATIVE_TOOLS.md#lyria-4). The stable 0.3.6 download includes Lyria 3.5.
+**Lyria 4 · 0.4.8 previews for Mac and Windows** · In **Audio → Audio Studio → Flow Music**, connect a signed-in [Flow Music](https://www.flowmusic.app/session) chat in Chrome. Review the draft and confirm one send. Music uses separate credits. The cost per request is unknown and the balance may update later. The panel tries to add a single matching MP3 to an empty music track. One Mac test reached the timeline. On Windows 11, we tested importing an existing track. Automatic return of newly requested music still needs testing. You can also import an MP3 or WAV manually. [See the music guide](docs/CREATIVE_TOOLS.md#lyria-4). The stable 0.3.6 download includes Lyria 3.5.
 
 See [12 creative modules, 8 workflows and examples](docs/CREATIVE_TOOLS.md) and [Build a workflow](docs/FLOW_PACK_AUTHORING.md) for dependencies, gallery outputs and billing. When using Kinetic for local motion, supply a starting image or usable layers. Without them, a prompt may trigger an image API request.
 

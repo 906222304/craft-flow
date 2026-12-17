@@ -1,10 +1,18 @@
-import {lstatSync,readFileSync,realpathSync,rmSync} from "node:fs";
+import {accessSync,constants,lstatSync,readFileSync,realpathSync,rmSync} from "node:fs";
 import {execFile} from "node:child_process";
 import {promisify} from "node:util";
 import {join,win32,posix} from "node:path";
 import {pickWindowsDownloads} from "./flow-windows-client.mjs";
 
 const folderError=()=>Object.assign(new Error("无法使用该下载文件夹。请重新选择 Chrome 下载到的本地文件夹，或恢复默认位置。"),{downloadFolderUnavailable:true});
+// Probe metadata only. The filename watcher is armed separately for a single download.
+export function checkDownloadFolder(dir) {
+  try {
+    if (!lstatSync(dir).isDirectory()) throw folderError();
+    accessSync(dir, constants.R_OK | constants.W_OK | constants.X_OK);
+    return dir;
+  } catch { throw folderError(); }
+}
 const validWindows=value=>typeof value==="string" && /^[A-Z]:\\[^\\]/i.test(value) &&
   !/[\x00-\x1f:*?"<>|/]/.test(value.slice(2)) && win32.normalize(value)===value &&
   !value.endsWith("\\") && value.length<=32767;
@@ -47,8 +55,10 @@ function folderPreference(dataDir,write,platform,paths,validDownloads,{pick,chec
   }
   function label(){
     try{
-      const dir=read();
-      return dir ? {custom:true,name:paths.basename(dir)} : {custom:false};
+      const dir=resolve();
+      if (!dir) return {custom:false};
+      const name=paths.basename(dir);
+      return platform==="windows" ? {custom:true,name,drive:dir.slice(0,2).toUpperCase()} : {custom:true,name};
     }catch{return {custom:true,invalid:true};}
   }
   function resolve(){

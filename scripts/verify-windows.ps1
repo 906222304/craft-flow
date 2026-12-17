@@ -1,7 +1,8 @@
 # Optional local diagnostics, standard user. Never requests a login, opens
 # a page, presses a control, or prints UI text, identifiers, file paths or URLs.
 [CmdletBinding()]
-param([switch]$Flow, [switch]$Music)
+param([switch]$Flow, [switch]$Music, [switch]$RequireSigned,
+    [ValidatePattern('^[A-Fa-f0-9]{40}$')][string]$SignerThumbprint)
 $ErrorActionPreference = 'Stop'
 if ($env:OS -ne 'Windows_NT' -or -not [Environment]::Is64BitOperatingSystem) {
     throw 'The Windows x64 preview needs a 64-bit Windows system.'
@@ -92,6 +93,19 @@ function Test-CraftFlowProjectControls([object[]]$Controls, [string]$DocumentTit
     }
     Write-Output 'Selected project controls visible. Check account and cost separately inside Craft Flow.'
 }
+# Reject mixed or damaged helper signatures before starting either process.
+$signers = foreach ($helper in @($ui,$media)) {
+    $sig = Get-AuthenticodeSignature -LiteralPath $helper
+    if ($sig.Status -eq 'NotSigned' -and -not $RequireSigned -and -not $SignerThumbprint) {
+        'unsigned'
+    } elseif ($sig.Status -eq 'Valid' -and $sig.TimeStamperCertificate -and
+              (-not $SignerThumbprint -or $sig.SignerCertificate.Thumbprint -eq $SignerThumbprint)) {
+        $sig.SignerCertificate.Thumbprint
+    } else { throw 'Invalid or missing helper signature, expected signer or timestamp. Do not run this copy.' }
+}
+if ($signers[0] -ne $signers[1]) { throw 'Inconsistent Windows helper signatures.' }
+if ($signers[0] -eq 'unsigned') { Write-Warning 'Unsigned preview. Verify the official ZIP hash before use.' }
+else { Write-Output 'Both helpers have valid, matching timestamped signatures.' }
 Test-CraftFlowComponent $ui 'UI Automation'
 Test-CraftFlowComponent $media 'Media Foundation'
 if (-not $Flow -and -not $Music) { return }

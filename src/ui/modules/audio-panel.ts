@@ -15,7 +15,7 @@ const VOICE_EN_LABELS: Record<string, string> = {
 const MiB = 1024 * 1024;
 type MusicModel = "lyria-4" | "lyria-3.5";
 type AudioSource = "flow" | "music" | "tts";
-type SessionAction = "inspect" | "draft" | "confirmSend" | "collect" | "forget";
+type SessionAction = "inspect" | "draft" | "confirmSend" | "collect" | "forget" | "reviewExisting" | "collectExisting";
 const MUSIC_CHECK_DELAYS = [12_000, 18_000, 25_000, 35_000];
 interface MusicCheck {
   attempt: number;
@@ -43,6 +43,7 @@ interface AudioDraft {
   flowPromptProfile?: string;
   flowApproval?: { id: string; expiresAt: number; prompt: string };
   flowPending?: string;
+  song?: { selectionId:string; profile:string; title:string; durationSec:number };
   backgroundUntil?:number;
   flowNote?: string;
   flowCheck?: MusicCheck;
@@ -100,8 +101,14 @@ function renderMusicSession({ esc }: PanelHost, draft: AudioDraft) {
   return `
     <div class="cf-aud-actions">
       <button type="button" class="cf-btn ${page || flowPending ? "" : "cf-btn-primary"}" id="btn-music-connect">${t("连接当前音乐对话", "Connect current music chat")}</button>
-      ${page || flowPending ? "" : `<span class="cf-card-sub">${t("Chrome 已显示音乐对话时，直接连接即可。若停在首页，点「打开 Flow Music」进入工作室，按官网提示登录。", "If your chat is already open in Chrome, connect here. From the homepage, choose Open Flow Music to enter the studio. Sign in only if prompted.")}</span>`}
+      ${!flowPending && !flowApproval ? `<button type="button" class="cf-chip" id="btn-music-existing">${t("查找对话里的成曲","Find existing track")}</button>` : ""}
+      ${page || flowPending || draft.song ? "" : `<span class="cf-card-sub">${t("Chrome 已显示音乐对话时，直接连接即可。若停在首页，点「打开 Flow Music」进入工作室，按官网提示登录。", "If your chat is already open in Chrome, connect here. From the homepage, choose Open Flow Music to enter the studio. Sign in only if prompted.")}</span>`}
     </div>
+    ${draft.song ? `<div class="cf-aud-actions">
+      <strong>@${esc(draft.song.profile)} · ${esc(draft.song.title)} · ${draft.song.durationSec}s</strong>
+      <button type="button" id="btn-music-receive" class="cf-btn cf-btn-primary">${t("取回这首 MP3","Import this MP3")}</button>
+      <p class="cf-card-sub">${t("只取回当前对话最后一条请求对应的歌曲。请在两分钟内确认，最多等待下载 60 秒。不发送新请求。","Check the last song in this chat and confirm within two minutes. Download waits up to 60 seconds. No new generation.")}</p>
+    </div>` : ""}
     ${page ? `<div>
       <p class="cf-card-title">@${esc(page.profile)} · ${esc(page.model || t("未识别模型", "Model unknown"))}${page.plan ? " · " + esc(page.plan) : ""}</p>
       <p class="cf-card-sub">${t("音乐积分余额", "Music credit balance")} ${esc(balance)} · ${t("单次扣点未知，余额可能延迟更新。与图片、视频分开计算。", "Cost per request unknown. Balance updates may be delayed. Music credits are separate from images and videos.")}</p>
@@ -427,7 +434,7 @@ function scheduleMusicCheck(host: PanelHost, draft: AudioDraft, check: MusicChec
 
 function disconnectMusic(draft: AudioDraft) {
   stopMusicChecks(draft);
-  draft.flowConnection = draft.flowApproval = draft.flowNote = undefined;
+  draft.song = draft.flowConnection = draft.flowApproval = draft.flowNote = undefined;
 }
 
 async function runMusicSession(host: PanelHost, draft: AudioDraft, action: SessionAction, auto?: MusicCheck) {
@@ -437,7 +444,14 @@ async function runMusicSession(host: PanelHost, draft: AudioDraft, action: Sessi
   const { flowConnection: page, flowApproval: approval, flowPending: pendingId } = draft;
   const prompt = page && page.profile === draft.flowPromptProfile ? draft.flowPrompt?.trim() || "" : "";
   const args: Record<string, unknown> = { action };
-  if (action === "collect" || action === "forget") {
+  if (action === "reviewExisting" || action === "collectExisting") {
+    if (pendingId || approval) return;
+    if (action === "collectExisting") {
+      if (!draft.song || !draft.projectId) return;
+      args.selectionId = draft.song.selectionId;
+    }
+    disconnectMusic(draft);
+  } else if (action === "collect" || action === "forget") {
     if (!pendingId) return;
     args.pendingId = pendingId;
   } else if (action === "draft" || action === "confirmSend") {
@@ -466,6 +480,8 @@ async function runMusicSession(host: PanelHost, draft: AudioDraft, action: Sessi
     ? (draft.flowCheck = { attempt: 0, deadline: Date.now() + 120_000 })
     : auto;
   const busy = {
+    reviewExisting: t("核对当前音乐对话","Checking current chat"),
+    collectExisting: t("取回已有歌曲","Importing track"),
     inspect: t("连接音乐对话", "Connecting to music chat"),
     draft: t("准备官网草稿", "Preparing draft"),
     confirmSend: t("发送一次，请勿重复提交", "Sending once. Do not resubmit."),
@@ -476,7 +492,7 @@ async function runMusicSession(host: PanelHost, draft: AudioDraft, action: Sessi
   const signal = host.getBusySignal?.();
   try {
     requireCurrent(state, draft, signal);
-    if (!draft.projectId && action === "inspect") {
+    if (!draft.projectId && (action === "inspect" || action === "reviewExisting")) {
       const fresh = await callTool("studio_create_project", { mode: "audio", title: t("Flow Music 配乐", "Flow Music soundtrack") });
       requireCurrent(state, draft, signal);
       if (!fresh?.project?.id) throw new Error(t("未能创建本地工程。", "Could not create a local project."));
@@ -495,7 +511,10 @@ async function runMusicSession(host: PanelHost, draft: AudioDraft, action: Sessi
     if (result?.pending && (result.pending !== true || typeof result.pendingId !== "string" || !result.pendingId))
       throw new Error(invalid);
     draft.backgroundUntil=Number.isSafeInteger(result?.backgroundUntil) ? result.backgroundUntil : undefined;
-    if (action === "inspect" || action === "draft") {
+    if (action === "reviewExisting") {
+      if (!result?.selectionId || !result.profile || !result.title || !Number.isSafeInteger(result.durationSec)) throw new Error(invalid);
+      draft.song = result;
+    } else if (action === "inspect" || action === "draft") {
       if (!result?.connectionId || !result.profile || (action === "draft" &&
           (page?.profile !== result.profile || page?.model !== result.model || prompt !== draft.flowPrompt?.trim()))) throw new Error(invalid);
       const { connectionId, profile, model, credits, plan, grantPending } = result;
@@ -532,7 +551,7 @@ async function runMusicSession(host: PanelHost, draft: AudioDraft, action: Sessi
             retryable ? "No unique match yet. Check later or import manually. Do not resend."
                       : "Check the original chat and your downloads before trying again.");
     } else {
-      if (action !== "collect" || !result?.audio?.path || result.project?.id !== draft.projectId) throw new Error(invalid);
+      if ((action !== "collect" && action !== "collectExisting") || !result?.audio?.path || result.project?.id !== draft.projectId) throw new Error(invalid);
       disconnectMusic(draft);
       draft.flowPending = draft.flowPrompt = draft.flowPromptProfile = undefined;
       const bgm = result.project.timeline?.bgmPath;
@@ -593,7 +612,7 @@ export function bindAudioEvents(host: PanelHost) {
   el("btn-aud-settings")?.addEventListener("click", () => host.openSettingsModal?.());
   const { flowApproval, flowPending, flowConnection } = draft;
   for (const [name, action] of [["connect", "inspect"], ["draft", "draft"], ["send", "confirmSend"],
-    ["collect", "collect"], ["forget", "forget"]] as const) {
+    ["existing","reviewExisting"], ["receive","collectExisting"], ["collect", "collect"], ["forget", "forget"]] as const) {
     el(`btn-music-${name}`)?.addEventListener("click", (event) => {
       if (event.detail > 1 || draft.flowApproval !== flowApproval || draft.flowPending !== flowPending) return;
       return runMusicSession(host, draft, action);

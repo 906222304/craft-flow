@@ -406,11 +406,11 @@ var require_codegen = __commonJS({
         const rhs = this.rhs === void 0 ? "" : ` = ${this.rhs}`;
         return `${varKind} ${this.name}${rhs};` + _n;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         if (!names[this.name.str])
           return;
         if (this.rhs)
-          this.rhs = optimizeExpr(this.rhs, names, constants);
+          this.rhs = optimizeExpr(this.rhs, names, constants2);
         return this;
       }
       get names() {
@@ -427,10 +427,10 @@ var require_codegen = __commonJS({
       render({ _n }) {
         return `${this.lhs} = ${this.rhs};` + _n;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         if (this.lhs instanceof code_1.Name && !names[this.lhs.str] && !this.sideEffects)
           return;
-        this.rhs = optimizeExpr(this.rhs, names, constants);
+        this.rhs = optimizeExpr(this.rhs, names, constants2);
         return this;
       }
       get names() {
@@ -491,8 +491,8 @@ var require_codegen = __commonJS({
       optimizeNodes() {
         return `${this.code}` ? this : void 0;
       }
-      optimizeNames(names, constants) {
-        this.code = optimizeExpr(this.code, names, constants);
+      optimizeNames(names, constants2) {
+        this.code = optimizeExpr(this.code, names, constants2);
         return this;
       }
       get names() {
@@ -521,12 +521,12 @@ var require_codegen = __commonJS({
         }
         return nodes.length > 0 ? this : void 0;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         const { nodes } = this;
         let i = nodes.length;
         while (i--) {
           const n = nodes[i];
-          if (n.optimizeNames(names, constants))
+          if (n.optimizeNames(names, constants2))
             continue;
           subtractNames(names, n.names);
           nodes.splice(i, 1);
@@ -579,12 +579,12 @@ var require_codegen = __commonJS({
           return void 0;
         return this;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         var _a3;
-        this.else = (_a3 = this.else) === null || _a3 === void 0 ? void 0 : _a3.optimizeNames(names, constants);
-        if (!(super.optimizeNames(names, constants) || this.else))
+        this.else = (_a3 = this.else) === null || _a3 === void 0 ? void 0 : _a3.optimizeNames(names, constants2);
+        if (!(super.optimizeNames(names, constants2) || this.else))
           return;
-        this.condition = optimizeExpr(this.condition, names, constants);
+        this.condition = optimizeExpr(this.condition, names, constants2);
         return this;
       }
       get names() {
@@ -607,10 +607,10 @@ var require_codegen = __commonJS({
       render(opts) {
         return `for(${this.iteration})` + super.render(opts);
       }
-      optimizeNames(names, constants) {
-        if (!super.optimizeNames(names, constants))
+      optimizeNames(names, constants2) {
+        if (!super.optimizeNames(names, constants2))
           return;
-        this.iteration = optimizeExpr(this.iteration, names, constants);
+        this.iteration = optimizeExpr(this.iteration, names, constants2);
         return this;
       }
       get names() {
@@ -646,10 +646,10 @@ var require_codegen = __commonJS({
       render(opts) {
         return `for(${this.varKind} ${this.name} ${this.loop} ${this.iterable})` + super.render(opts);
       }
-      optimizeNames(names, constants) {
-        if (!super.optimizeNames(names, constants))
+      optimizeNames(names, constants2) {
+        if (!super.optimizeNames(names, constants2))
           return;
-        this.iterable = optimizeExpr(this.iterable, names, constants);
+        this.iterable = optimizeExpr(this.iterable, names, constants2);
         return this;
       }
       get names() {
@@ -691,11 +691,11 @@ var require_codegen = __commonJS({
         (_b = this.finally) === null || _b === void 0 ? void 0 : _b.optimizeNodes();
         return this;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         var _a3, _b;
-        super.optimizeNames(names, constants);
-        (_a3 = this.catch) === null || _a3 === void 0 ? void 0 : _a3.optimizeNames(names, constants);
-        (_b = this.finally) === null || _b === void 0 ? void 0 : _b.optimizeNames(names, constants);
+        super.optimizeNames(names, constants2);
+        (_a3 = this.catch) === null || _a3 === void 0 ? void 0 : _a3.optimizeNames(names, constants2);
+        (_b = this.finally) === null || _b === void 0 ? void 0 : _b.optimizeNames(names, constants2);
         return this;
       }
       get names() {
@@ -996,7 +996,7 @@ var require_codegen = __commonJS({
     function addExprNames(names, from) {
       return from instanceof code_1._CodeOrName ? addNames(names, from.names) : names;
     }
-    function optimizeExpr(expr, names, constants) {
+    function optimizeExpr(expr, names, constants2) {
       if (expr instanceof code_1.Name)
         return replaceName(expr);
       if (!canOptimize(expr))
@@ -1011,14 +1011,14 @@ var require_codegen = __commonJS({
         return items;
       }, []));
       function replaceName(n) {
-        const c = constants[n.str];
+        const c = constants2[n.str];
         if (c === void 0 || names[n.str] !== 1)
           return n;
         delete names[n.str];
         return c;
       }
       function canOptimize(e) {
-        return e instanceof code_1._Code && e._items.some((c) => c instanceof code_1.Name && names[c.str] === 1 && constants[c.str] !== void 0);
+        return e instanceof code_1._Code && e._items.some((c) => c instanceof code_1.Name && names[c.str] === 1 && constants2[c.str] !== void 0);
       }
     }
     function subtractNames(names, from) {
@@ -25751,7 +25751,7 @@ var import_node_os = __toESM(require("node:os"), 1);
 var import_node_path2 = __toESM(require("node:path"), 1);
 var import_node_child_process2 = require("node:child_process");
 var windows = process.platform === "win32";
-var PREFERRED_BIN_DIRS = windows ? [] : process.platform === "darwin" ? ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"] : ["/usr/local/bin"];
+var PREFERRED_BIN_DIRS = windows ? [] : process.platform === "darwin" ? ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin", import_node_path2.default.join(import_node_os.default.homedir(), ".local", "bin")] : ["/usr/local/bin"];
 var SYSTEM_FALLBACK_BIN_DIRS = windows ? [] : ["/usr/bin", "/bin"];
 var macCltInstalledCache = null;
 function isMacCltInstalled() {
@@ -25913,6 +25913,8 @@ function getRuntimeHealth(forceRefresh = false) {
   const chromePath = resolveChrome();
   const nodeMajor = Number(String(process.versions.node || "0").split(".")[0]) || 0;
   cachedHealth = {
+    platform: process.platform,
+    arch: process.arch,
     musicSession: ["darwin", "win32"].includes(process.platform),
     backgroundMusic: ["darwin", "win32"].includes(process.platform),
     nodeVersion: process.versions.node,
@@ -25946,7 +25948,7 @@ function requireFfmpeg(featureLabel = "\u89C6\u9891\u6E32\u67D3") {
   const h = getRuntimeHealth();
   if (!h.ffmpegPath) {
     throw new Error(
-      `${featureLabel}\u9700\u8981\u672C\u673A FFmpeg\uFF0C\u4F46\u672A\u68C0\u6D4B\u5230 ffmpeg\uFF08\u5DF2\u68C0\u67E5 PATH\u3001/opt/homebrew/bin\u3001/usr/local/bin\uFF09\u3002\u8BF7\u6267\u884C brew install ffmpeg \u6216\u8BBE\u7F6E\u73AF\u5883\u53D8\u91CF CRAFT_FLOW_FFMPEG\u3002`
+      `${featureLabel}\u9700\u8981\u672C\u673A FFmpeg\uFF0C\u4F46\u672A\u68C0\u6D4B\u5230 ffmpeg\uFF08\u5DF2\u68C0\u67E5 PATH\u3001/opt/homebrew/bin\u3001/usr/local/bin\u3001/opt/local/bin\u3001~/.local/bin\uFF09\u3002\u8BF7\u6267\u884C brew install ffmpeg \u6216\u8BBE\u7F6E\u73AF\u5883\u53D8\u91CF CRAFT_FLOW_FFMPEG\u3002`
     );
   }
   return h.ffmpegPath;
@@ -36686,7 +36688,7 @@ async function nextItem(before, mode, inspect, sleep2, signal, progress) {
   }
   fail2("ITEM");
 }
-function createMacFlow({ run = runMac, open: open2 = openMac, watch = watchFlowOriginal, folders, now = Date.now, sleep: sleep2 = import_promises.setTimeout, bookmark, receipt: receipt2, book } = {}) {
+function createMacFlow({ run = runMac, open: open2 = openMac, watch = watchFlowOriginal, folders, preflight, now = Date.now, sleep: sleep2 = import_promises.setTimeout, bookmark, receipt: receipt2, book } = {}) {
   let link, quote, busy = false, loginStep, verifyingLogin, tracker, selection, switching;
   const accounts = flowAccounts({ book, now, run });
   const readPending = () => receipt2?.readForReview ? receipt2.readForReview(now()) : receipt2?.read(now());
@@ -37263,6 +37265,8 @@ function createMacFlow({ run = runMac, open: open2 = openMac, watch = watchFlowO
       quote = null;
       if (action === "generate") {
         if (!prior || prior.id !== args.quoteId || prior.projectId !== projectId || prior.linkId !== id || prior.mode !== mode || prior.model !== args.model || prior.hash !== digest2(prompt) || prior.expected.credits !== args.credits || prior.expires <= now() || prior.revision !== bookmark?.revision?.()) fail2("CHANGED");
+        if (preflight) await preflight(signal);
+        if (prior.expires <= now() || prior.revision !== bookmark?.revision?.()) fail2("CHANGED");
         progress(1, 100, "Google Flow \xB7 \u6B63\u5728\u590D\u6838\u672C\u6B21\u79EF\u5206");
         const job = {
           id,
@@ -37406,6 +37410,15 @@ var import_node_child_process11 = require("node:child_process");
 var import_node_util8 = require("node:util");
 var import_node_path20 = require("node:path");
 var folderError = () => Object.assign(new Error("\u65E0\u6CD5\u4F7F\u7528\u8BE5\u4E0B\u8F7D\u6587\u4EF6\u5939\u3002\u8BF7\u91CD\u65B0\u9009\u62E9 Chrome \u4E0B\u8F7D\u5230\u7684\u672C\u5730\u6587\u4EF6\u5939\uFF0C\u6216\u6062\u590D\u9ED8\u8BA4\u4F4D\u7F6E\u3002"), { downloadFolderUnavailable: true });
+function checkDownloadFolder(dir) {
+  try {
+    if (!(0, import_node_fs20.lstatSync)(dir).isDirectory()) throw folderError();
+    (0, import_node_fs20.accessSync)(dir, import_node_fs20.constants.R_OK | import_node_fs20.constants.W_OK | import_node_fs20.constants.X_OK);
+    return dir;
+  } catch {
+    throw folderError();
+  }
+}
 var validWindows = (value) => typeof value === "string" && /^[A-Z]:\\[^\\]/i.test(value) && !/[\x00-\x1f:*?"<>|/]/.test(value.slice(2)) && import_node_path20.win32.normalize(value) === value && !value.endsWith("\\") && value.length <= 32767;
 async function pickMacDownloads(signal) {
   const { stdout } = await (0, import_node_util8.promisify)(import_node_child_process11.execFile)("/usr/bin/osascript", ["-e", `try
@@ -37449,8 +37462,10 @@ function folderPreference(dataDir, write, platform, paths, validDownloads, { pic
   }
   function label() {
     try {
-      const dir = read();
-      return dir ? { custom: true, name: paths.basename(dir) } : { custom: false };
+      const dir = resolve();
+      if (!dir) return { custom: false };
+      const name = paths.basename(dir);
+      return platform === "windows" ? { custom: true, name, drive: dir.slice(0, 2).toUpperCase() } : { custom: true, name };
     } catch {
       return { custom: true, invalid: true };
     }
@@ -39187,7 +39202,8 @@ function musicSession(q, ui) {
       const play = inside.filter((r) => r.role === "AXButton" && (r.label === "Play " + title || r.label === "Pause " + title));
       const remix = inside.filter((r) => r.role === "AXButton" && r.label === "Remix " + title);
       const duration3 = inside.filter((r) => r.role === "AXStaticText").map((r) => /^(\d{1,2}):([0-5]\d)\s*•\s*\S/.exec(textOf(r.e))).filter(Boolean);
-      if (play.length !== 1 || !link.path.includes(play[0].e) || !menus[0].path.includes(play[0].e) || remix.length !== 1 || duration3.length !== 1) return null;
+      const players = play.filter((r) => link.path.includes(r.e) && menus[0].path.includes(r.e));
+      if (players.length !== 1 || play.length > 2 || play.some((r) => r !== players[0] && (!r.path.includes(players[0].e) || children(r.e).length || link.path.includes(r.e) || menus[0].path.includes(r.e))) || remix.length !== 1 || duration3.length !== 1) return null;
       const durationSec = Number(duration3[0][1]) * 60 + Number(duration3[0][2]);
       if (!durationSec) return null;
       return { candidate: { id, title, durationSec }, prompt: last.prompt, menu: menus[0].e };
@@ -39508,7 +39524,9 @@ async function lookupSong(q, execute, signal, arm) {
   }
   const found = await check({ op: "find", ref, profile: profile2 });
   const prompt = found.prompt;
-  const candidate = typeof prompt === "string" && prompt.length <= 4e3 && prompt && prompt === prompt.trim() && (0, import_node_crypto14.createHash)("sha256").update(prompt, "utf8").digest("hex") === q.promptHash ? track(found.candidate) : null;
+  const promptHash = typeof prompt === "string" && prompt.length <= 4e3 && prompt && prompt === prompt.trim() ? (0, import_node_crypto14.createHash)("sha256").update(prompt, "utf8").digest("hex") : null;
+  if (q.op === "reviewExisting") return { candidate: promptHash ? track(found.candidate) : null, promptHash };
+  const candidate = promptHash && promptHash === q.promptHash ? track(found.candidate) : null;
   if (q.op === "find") return { candidate };
   if (!candidate || JSON.stringify(candidate) !== JSON.stringify(q.candidate)) fail3("RESULT");
   const reply2 = await check({ op: "download", ref, profile: profile2, prompt, candidate });
@@ -39527,7 +39545,7 @@ function musicDriver(execute, available = true) {
       throw Object.assign(new Error("\u5DF2\u53D6\u6D88\u672C\u6B21\u97F3\u4E50\u53D1\u9001\u3002"), { name: "AbortError", beforeSend: true });
     signal?.throwIfAborted();
     if (!available) fail3("PLATFORM");
-    if (!["inspect", "locate", "draft", "confirmSend", "find", "download"].includes(request?.op)) fail3("ACTION");
+    if (!["inspect", "locate", "draft", "confirmSend", "find", "download", "reviewExisting"].includes(request?.op)) fail3("ACTION");
     if (busy) fail3("BUSY");
     const q = { op: request.op };
     const confirming = q.op === "confirmSend";
@@ -39566,7 +39584,7 @@ function musicDriver(execute, available = true) {
     busy = true;
     let uncertain2 = confirming;
     try {
-      if (lookup) return await lookupSong(q, execute, signal, arm);
+      if (lookup || q.op === "reviewExisting") return await lookupSong(q, execute, signal, arm);
       const result = await execute(q, signal);
       signal?.throwIfAborted();
       if (result?.error) {
@@ -39654,6 +39672,10 @@ function updateTree(doc, nodes) {
     };
     parent.children.push(item);
     index.set(node2.id, item);
+  }
+  for (const item of index.values()) {
+    if (item.role === "Text" && item.aria === "alert" && item.name === "" && !item.value && !item.children.length)
+      item.AXRole = "AXStaticText";
   }
   return index;
 }
@@ -39751,6 +39773,7 @@ function createFlowMusic({
   mac: mac2,
   driver = mac2 ?? (process.platform === "win32" ? createMusicWindows() : createMusicMac()),
   downloads,
+  preflight,
   now = Date.now,
   watch = watchMusicOriginal,
   results = {
@@ -39763,7 +39786,7 @@ function createFlowMusic({
     }
   }
 } = {}) {
-  let connection, approval;
+  let connection, approval, selection;
   function connect(page, projectId, pending) {
     const { profile: profile2, model, credits, plan, grantPending } = page;
     const connectionId = (0, import_node_crypto15.randomUUID)();
@@ -39799,11 +39822,31 @@ function createFlowMusic({
     try {
       const file = import_node_path23.default.join(directory, "flow-music-" + digest3(projectId) + ".json");
       const job = read(file);
+      const selected = selection;
+      selection = null;
       const pending = job ? { pending: true, pendingId: job.id } : {};
       if (action === "inspect") {
         connection = approval = null;
         const page = await driver({ op: "inspect" }, signal);
         return connect(page, projectId, pending);
+      }
+      if (action === "reviewExisting") {
+        if (job) throw new Error(pendingMessage);
+        connection = approval = null;
+        const page = await driver({ op: "locate" }, signal);
+        const { candidate, promptHash } = await driver({ ...page, op: "reviewExisting" }, signal);
+        if (!candidate || !hash.test(promptHash)) throw new Error("\u8BF7\u9009\u4E2D\u539F\u5BF9\u8BDD\uFF0C\u6700\u540E\u4E00\u6761\u8BF7\u6C42\u9700\u6709\u4E00\u9996\u53EF\u6838\u5BF9\u7684\u6B4C\u66F2\u3002");
+        const selectionId = (0, import_node_crypto15.randomUUID)();
+        selection = { page, projectId, selectionId, promptHash, candidate, expiresAt: now() + 12e4 };
+        return { selectionId, title: candidate.title, durationSec: candidate.durationSec, profile: page.profile };
+      }
+      if (action === "collectExisting") {
+        if (job || !selected || selected.selectionId !== args.selectionId || selected.projectId !== projectId || selected.expiresAt <= now()) throw new Error(stale2);
+        const page = await driver({ op: "locate" }, signal);
+        if (!samePage2(page, selected.page)) throw new Error(stale2);
+        const id = digest3(JSON.stringify([identity3(page), selected.candidate.id]));
+        const current = (arming = false) => !read(file) && (!arming || now() < selected.expiresAt);
+        return await receive(page, { id, promptHash: selected.promptHash }, selected.candidate, current);
       }
       if (action === "forget" || action === "collect") {
         if (!job || job.id !== args.pendingId) throw new Error("\u672A\u627E\u5230\u5BF9\u5E94\u7684\u672C\u673A\u97F3\u4E50\u4EFB\u52A1\u3002\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002");
@@ -39816,14 +39859,19 @@ function createFlowMusic({
         if (identity3(page) !== job.session) throw new Error("\u8BF7\u5148\u9009\u4E2D\u539F\u6765\u7684 Flow Music \u8D26\u53F7\u548C\u5BF9\u8BDD\u3002");
         const candidate = await results.find(page, job, signal);
         if (!candidate) return { ...pending, retryable: true, message: "\u5C1A\u672A\u8BC6\u522B\u5230\u552F\u4E00\u5339\u914D\u7684\u6B4C\u66F2\u3002\u53EF\u7A0D\u540E\u518D\u68C0\u67E5\u6216\u4ECE\u5B98\u7F51\u624B\u52A8\u5BFC\u5165\uFF0C\u8BF7\u52FF\u91CD\u590D\u751F\u6210\u3002" };
+        const result = await receive(page, job, candidate, () => read(file)?.id === job.id);
+        import_node_fs22.default.unlinkSync(file);
+        return result;
+      }
+      async function receive(page, source, candidate, current) {
         const dir = import_node_fs22.default.mkdtempSync(import_node_path23.default.join(import_node_os13.default.tmpdir(), "craft-music-"));
         const output = import_node_path23.default.join(dir, "original.mp3");
         let listener;
         try {
           const directory2 = await downloads?.(signal);
-          await results.download(page, job, candidate, signal, () => {
+          await results.download(page, source, candidate, signal, () => {
             signal?.throwIfAborted();
-            if (listener || !release.isStillHeld() || read(file)?.id !== job.id) throw new Error(stale2);
+            if (listener || !release.isStillHeld() || !current(true)) throw new Error(stale2);
             listener = watch(candidate.title, output, { signal, format: "mp3", ...directory2 ? { directory: directory2 } : {} });
           });
           if (!listener) throw new Error("\u672A\u542F\u52A8\u672C\u6B21 MP3 \u63A5\u6536\uFF0C\u8BF7\u6838\u5BF9\u539F\u4F5C\u54C1\u3002");
@@ -39834,9 +39882,8 @@ function createFlowMusic({
           if (info.ext !== ".mp3" || candidate.durationSec && Math.abs(candidate.durationSec - info.durationSec) > 1.2)
             throw new Error("\u4E0B\u8F7D\u7684\u97F3\u8F68\u4E0E\u5B98\u7F51\u4E0D\u7B26\uFF0C\u672A\u5BFC\u5165\u3002");
           verifyProject(projectId);
-          if (!release.isStillHeld() || read(file)?.id !== job.id) throw new Error(stale2);
-          const saved = save(projectId, { buffer, ...info }, candidate.title, job.id);
-          import_node_fs22.default.unlinkSync(file);
+          if (!release.isStillHeld() || !current()) throw new Error(stale2);
+          const saved = save(projectId, { buffer, ...info }, candidate.title, source.id);
           return { ...saved, pending: false };
         } finally {
           listener?.cancel();
@@ -39862,6 +39909,9 @@ function createFlowMusic({
       approval = null;
       if (!a || a.id !== args.approvalId || projectId !== a.projectId || args.acceptUnpriced !== true || a.expiresAt <= now() || a.prompt !== args.prompt?.trim()) throw new Error(stale2);
       signal?.throwIfAborted();
+      if (preflight) await preflight(signal);
+      signal?.throwIfAborted();
+      if (a.expiresAt <= now()) throw new Error(stale2);
       const record2 = { id: (0, import_node_crypto15.randomUUID)(), session: identity3(a.page), promptHash: digest3(a.prompt), createdAt: now() };
       import_node_fs22.default.writeFileSync(file, JSON.stringify(record2), { flag: "wx", mode: 384 });
       connection = null;
@@ -40321,7 +40371,7 @@ function musicProject(projectId) {
 }
 var mediaMonitor = resultMonitor();
 var musicMonitor = resultMonitor();
-var pluginInfo = { name: "craft-flow", version: "0.4.7" };
+var pluginInfo = { name: "craft-flow", version: "0.4.8" };
 var activeCalls = 0;
 var updatePlugin = createUpdater({
   root: import_node_path26.default.resolve(typeof __dirname === "string" ? __dirname : import_node_path26.default.dirname(process.argv[1]), ".."),
@@ -40329,10 +40379,16 @@ var updatePlugin = createUpdater({
   dataDir: DATA_DIR,
   inUse: () => activeCalls > 0 || mediaMonitor.busy() || musicMonitor.busy()
 });
+async function checkDesktopDownloads(signal) {
+  const dir = windowsFlow ? await windowsFlow.downloadsDirectory(signal) : desktopFolders?.resolve() ?? import_node_path26.default.join(import_node_os16.default.homedir(), "Downloads");
+  signal?.throwIfAborted();
+  return checkDownloadFolder(dir);
+}
 var studioMusic = createFlowMusic({
   directory: DATA_DIR,
   verifyProject: musicProject,
-  downloads: (signal) => windowsFlow ? windowsFlow.downloadsDirectory(signal) : desktopFolders?.resolve(),
+  downloads: checkDesktopDownloads,
+  preflight: checkDesktopDownloads,
   save(projectId, result, title, musicJobId) {
     const project = musicProject(projectId);
     const found = project.audioTracks?.find((track2) => track2.musicJobId === musicJobId);
@@ -40347,6 +40403,7 @@ var desktopFolders = windowsFolders || (process.platform === "darwin" ? macDownl
 var folderActions = windowsFolders ? ["windowsPickDownloads", "windowsResetDownloads"] : desktopFolders ? ["macPickDownloads", "macResetDownloads"] : [];
 var desktopFlow = createMacFlow({
   folders: windowsFlow ? void 0 : desktopFolders,
+  preflight: checkDesktopDownloads,
   ...windowsFlow,
   book: accountBook(DATA_DIR, atomicWriteJson),
   bookmark: macProjectBookmark(DATA_DIR, atomicWriteJson),
@@ -43600,9 +43657,10 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
         type: "object",
         required: ["action"],
         properties: {
-          action: { type: "string", enum: ["open", "import", "cancel", "inspect", "draft", "confirmSend", "collect", "forget"] },
+          action: { type: "string", enum: ["open", "import", "cancel", "inspect", "draft", "confirmSend", "collect", "forget", "reviewExisting", "collectExisting"] },
           connectionId: { type: "string", maxLength: 36 },
           approvalId: { type: "string", maxLength: 36 },
+          selectionId: { type: "string", maxLength: 36 },
           background: { type: "boolean" },
           pendingId: { type: "string", maxLength: 36 },
           acceptUnpriced: { type: "boolean" },
@@ -43820,7 +43878,7 @@ var ALWAYS_READ_ONLY_TOOLS = /* @__PURE__ */ new Set([
   "studio_vertex_login"
 ]);
 function requiresWritableHardlinkStorage(name, args) {
-  if (name === "studio_flow_music") return ["import", "confirmSend", "collect"].includes(args.action);
+  if (name === "studio_flow_music") return ["import", "confirmSend", "collect", "collectExisting"].includes(args.action);
   if (name === "studio_google_flow") return ["image", "upload", "generate", "latest", "macImport", "macCollect", "browserConfirm", "browserReceive"].includes(args.action);
   if (name === "flow_browser_task") return false;
   if (name === "studio_google_account") return args.action === "login";
@@ -44991,7 +45049,7 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
       };
     }
     if (name === "studio_flow_music") {
-      if (["inspect", "draft", "confirmSend", "collect", "forget"].includes(args.action)) {
+      if (["inspect", "draft", "confirmSend", "collect", "forget", "reviewExisting", "collectExisting"].includes(args.action)) {
         if (args.action === "collect" || args.action === "forget") {
           if (args.pendingId) await musicMonitor.take(args.projectId, args.pendingId);
         }

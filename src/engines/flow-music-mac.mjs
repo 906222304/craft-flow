@@ -296,7 +296,11 @@ export function musicSession(q, ui) {
     const remix = inside.filter(r => r.role === "AXButton" && r.label === "Remix " + title);
     const duration = inside.filter(r => r.role === "AXStaticText")
       .map(r => /^(\d{1,2}):([0-5]\d)\s*•\s*\S/.exec(textOf(r.e))).filter(Boolean);
-    if (play.length !== 1 || !link.path.includes(play[0].e) || !menus[0].path.includes(play[0].e) ||
+    // Chrome UIA can expose the small play toggle as a second button
+    // inside the player. It must be a leaf, never a second song card.
+    const players = play.filter(r => link.path.includes(r.e) && menus[0].path.includes(r.e));
+    if (players.length !== 1 || play.length > 2 || play.some(r => r !== players[0] &&
+        (!r.path.includes(players[0].e) || children(r.e).length || link.path.includes(r.e) || menus[0].path.includes(r.e))) ||
         remix.length !== 1 || duration.length !== 1) return null;
     const durationSec = Number(duration[0][1]) * 60 + Number(duration[0][2]);
     if (!durationSec) return null;
@@ -631,8 +635,10 @@ async function lookupSong(q, execute, signal, arm) {
   // records need the plaintext, including when recovering after a restart.
   const found = await check({op:"find", ref, profile});
   const prompt = found.prompt;
-  const candidate = typeof prompt === "string" && prompt.length <= 4000 && prompt && prompt === prompt.trim() &&
-    createHash("sha256").update(prompt, "utf8").digest("hex") === q.promptHash ? track(found.candidate) : null;
+  const promptHash = typeof prompt === "string" && prompt.length <= 4000 && prompt && prompt === prompt.trim()
+    ? createHash("sha256").update(prompt, "utf8").digest("hex") : null;
+  if (q.op === "reviewExisting") return {candidate:promptHash ? track(found.candidate) : null, promptHash};
+  const candidate = promptHash && promptHash === q.promptHash ? track(found.candidate) : null;
   if (q.op === "find") return {candidate};
   if (!candidate || JSON.stringify(candidate) !== JSON.stringify(q.candidate)) fail("RESULT");
   const reply = await check({op:"download", ref, profile, prompt, candidate});
@@ -651,7 +657,7 @@ export function musicDriver(execute, available = true) {
       throw Object.assign(new Error("已取消本次音乐发送。"), {name:"AbortError", beforeSend:true});
     signal?.throwIfAborted();
     if (!available) fail("PLATFORM");
-    if (!["inspect", "locate", "draft", "confirmSend", "find", "download"].includes(request?.op)) fail("ACTION");
+    if (!["inspect", "locate", "draft", "confirmSend", "find", "download", "reviewExisting"].includes(request?.op)) fail("ACTION");
     if (busy) fail("BUSY");
     const q = {op:request.op};
     const confirming = q.op === "confirmSend";
@@ -687,7 +693,7 @@ export function musicDriver(execute, available = true) {
     busy = true;
     let uncertain = confirming;
     try {
-      if (lookup) return await lookupSong(q, execute, signal, arm);
+      if (lookup || q.op === "reviewExisting") return await lookupSong(q, execute, signal, arm);
       const result = await execute(q, signal);
       signal?.throwIfAborted();
       if (result?.error) {

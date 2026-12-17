@@ -199,7 +199,7 @@ async function nextItem(before,mode,inspect,sleep,signal,progress) {
 
 // Only the in-memory quote can authorize a submission. A pending receipt
 // survives a restart solely to recognize an original in the same project.
-export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,folders,now=Date.now,sleep=wait,bookmark,receipt,book}={}) {
+export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,folders,preflight,now=Date.now,sleep=wait,bookmark,receipt,book}={}) {
   let link,quote,busy=false,loginStep,verifyingLogin,tracker,selection,switching;
   const accounts=flowAccounts({book,now,run});
   const readPending=()=>receipt?.readForReview ? receipt.readForReview(now()) : receipt?.read(now());
@@ -740,6 +740,8 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,f
         if(!prior || prior.id!==args.quoteId || prior.projectId!==projectId || prior.linkId!==id ||
             prior.mode!==mode || prior.model!==args.model || prior.hash!==digest(prompt) || prior.expected.credits!==args.credits ||
             prior.expires<=now() || prior.revision!==bookmark?.revision?.())fail("CHANGED");
+        if (preflight) await preflight(signal);
+        if(prior.expires<=now() || prior.revision!==bookmark?.revision?.())fail("CHANGED");
         progress(1,100,"Google Flow · 正在复核本次积分");
         const job={id,projectHash:projectHash(projectId),mode,url:canonicalProject(ref.url),
           ...(link.accountKey?{accountHash:link.accountKey}:{}),

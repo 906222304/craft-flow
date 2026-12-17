@@ -20,7 +20,7 @@ function fixture(t){
 test("Windows picks a local download folder, remembers it privately, preserves it on cancel and resets",async t=>{
   const {state,settings}=fixture(t);
   const folders=settings();
-  const selected={custom:true,name:"创作"};
+  const selected={custom:true,name:"创作",drive:"D:"};
   const output=[];
   const driver=createWindowsFlowDriver({folders,
     withClient:op=>op({call:async cmd=>{assert.equal(cmd,"support");return {downloads:"C:\\Downloads"};}}),
@@ -34,6 +34,7 @@ test("Windows picks a local download folder, remembers it privately, preserves i
   state.chosen=null;
   assert.deepEqual(await folders.change("windowsPickDownloads"),selected);
   state.available=false;
+  assert.deepEqual(settings().label(),{custom:true,invalid:true});
   await assert.rejects(watch(),{downloadFolderUnavailable:true,message:/下载文件夹/});
   assert.deepEqual(await folders.change("windowsResetDownloads"),{custom:false});
   assert.equal(settings().resolve(),null);
@@ -144,4 +145,22 @@ test("Mac chooser preserves the last selection on cancel and never follows a rep
   assert.throws(()=>settings().resolve(),/下载文件夹/);
   await settings().change("macResetDownloads");
   assert.equal(settings().resolve(),null);
+});
+
+test("Same-name folders on different Windows drives remain distinguishable without parent names",async t=>{
+  const {state,settings}=fixture(t);
+  for(const drive of ["C:","D:"]){
+    state.chosen=drive+"\\Private\\Downloads";
+    assert.deepEqual(await settings().change("windowsPickDownloads"),{custom:true,drive,name:"Downloads"});
+  }
+});
+
+test("Folder preflight checks only the folder and fails closed on a missing location or a file",async t=>{
+  const {root}=fixture(t);
+  const {checkDownloadFolder}=await import("../src/engines/flow-windows-downloads.mjs");
+  const file=path.join(root,"example");
+  assert.equal(checkDownloadFolder(root),root);
+  assert.throws(()=>checkDownloadFolder(file),{downloadFolderUnavailable:true});
+  fs.writeFileSync(file,"no");
+  assert.throws(()=>checkDownloadFolder(file),{downloadFolderUnavailable:true});
 });

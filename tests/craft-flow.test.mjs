@@ -3444,7 +3444,7 @@ test("B28: Round 15 fail-closed hardlink storage enforcement (UNSUPPORTED_STORAG
         let firstFfmpegConfirmed = false;
         let midDropped = false;
         let droppedAccessCalls = 0;
-        const isFfmpeg = (p) => String(p).endsWith("/ffmpeg") || String(p) === "ffmpeg";
+        const isFfmpeg = (p) => /^(ffmpeg|ffmpeg.exe)$/i.test(String(p).split(String.fromCharCode(92)).join("/").split("/").pop());
         fs.accessSync = (p, m) => {
           if (isFfmpeg(p)) {
             if (mode === "missing") {
@@ -3515,9 +3515,13 @@ test("B28: Round 15 fail-closed hardlink storage enforcement (UNSUPPORTED_STORAG
         }
         console.log("ALL_VIDEO_PREFLIGHT_BLOCKED");
       `;
+      // B28 tests disappearance before any decoding. Supply a controlled executable
+      // so this does not depend on Homebrew, ~/.local/bin, or the host's PATH.
+      const probe = path.join(tmpRoot, process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg");
+      fs.writeFileSync(probe, "fixture", {mode:0o700});
       const out = execFileSync(process.execPath, ["--input-type=module", "-e", script], {
         encoding: "utf8",
-        env: { ...process.env, PATH: "/nonexistent:/opt/homebrew/bin", CRAFT_FLOW_FFMPEG: "" },
+        env: { ...process.env, PATH: tmpRoot, CRAFT_FLOW_FFMPEG: probe },
       });
       assert.match(out, /ALL_VIDEO_PREFLIGHT_BLOCKED/);
       assert.equal(remoteCalls, 0, "B28 P2: Missing or mid-removed FFmpeg MUST abort BEFORE any NB3 keyframe or Veo HTTP call!");

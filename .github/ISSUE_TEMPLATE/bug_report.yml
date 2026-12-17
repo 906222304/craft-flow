@@ -75,4 +75,4 @@ body:
     id: diagnostics
     attributes:
       label: Redacted diagnostics or screenshots / 脱敏后的诊断信息或截图
-      description: If you already ran verify-windows.ps1, include its result with and without -Flow. / 若已运行 Windows 自检，可附上普通自检和加 -Flow 后的结果。
+      description: In 0.4.8 use Settings → Copy diagnostics. Review before sharing. Hide accounts, paths and keys. / 0.4.8 可在设置里点「复制诊断信息」，检查后再分享。截图请遮住账号、路径和密钥。

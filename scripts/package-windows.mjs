@@ -1,6 +1,7 @@
 // Run on the build host after building the app and the two Windows helpers.
 // End users only extract the single craft-flow directory. No shell installer.
 import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
 import {execFileSync} from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -76,13 +77,13 @@ function releaseBytes(name,source) {
     assert.equal(manifest.name,"craft-flow");
     assert.equal(manifest.version,version);
     manifest.displayName="Craft Flow (Windows Preview)";
-    manifest.description="Windows x64 preview for Antigravity. Use Google Flow credits in regular Chrome with Windows UI Automation. No extra extension or API key for this workflow. Native helpers are unsigned. First sign-in, spending and automatic imports still need testing. Independent plugin.";
+    manifest.description="Windows x64 preview for Antigravity. Use Google Flow credits in regular Chrome with Windows UI Automation. No extra extension or API key for this workflow. Native helpers are unsigned. First sign-in, paid generation and unattended return of new work still need testing. Independent plugin.";
     return Buffer.from(JSON.stringify(manifest,null,2)+"\n");
   }
   if (name==="skills/craft-flow/SKILL.md") {
     // Retain the common studio instructions and adapt only the platform notes.
     const skill=text.replace(/## Google Flow membership[\s\S]*?(?=\*\*Sign in to Flow with Google\*\*)/,
-      "## Google Flow membership\n\nWindows x64 preview. First sign-in, spending and automatic imports still need testing. Open the Google Flow panel in Craft Flow. "+
+      "## Google Flow membership\n\nWindows x64 preview. First sign-in, paid generation and unattended return of new work still need testing. Open the Google Flow panel in Craft Flow. "+
       "The Windows helper uses UI Automation with the visible controls in regular Chrome. Keep Chrome and Antigravity at standard privileges. "+
       "Leave sign-in, verification, welcome prompts, permissions, new project creation and spending to the user. "+
       "Never assume a balance or that a request succeeded. If verification fails, stop and offer manual import.\n\n")
@@ -94,8 +95,8 @@ function releaseBytes(name,source) {
         "  keep the user's music chat selected in regular Chrome. If the chat is\n"+
         "  missing, choose **Open Flow Music** to open the studio. Let the user\n"+
         "  sign in only if prompted and handle any Google One prompts or spending.\n"+
-        "  The panel can check the selected chat. Windows generation and automatic\n"+
-        "  retrieval still need live testing. If needed, have the user download the\n"+
+        "  Choose **Find existing track** to review the last song in the selected\n"+
+        "  chat. Sending and unattended return still need live testing. If needed, download the\n"+
         "  track and choose **Import audio** for a local MP3 or WAV up to 64 MiB. Never call\n"+
         "  the app-only `studio_flow_music` from chat.\n");
     assert.ok(skill.includes("Windows x64 preview") && !/\bMac(?:OS)?\b/i.test(skill),"Review Windows skill instructions");
@@ -138,6 +139,11 @@ function validateServer(folder,home) {
   const actions=flow?.inputSchema?.properties?.action?.enum;
   for (const action of ["macStart","macAccounts","macSwitch","quote","generate","macTrack","macImport","macReview"]) {
     assert.ok(actions?.includes(action),"Missing Google Flow action "+action);
+  }
+  const music=result(2)?.tools?.find(tool=>tool.name==="studio_flow_music");
+  assert.deepEqual(music?._meta?.ui?.visibility,["app"]);
+  for(const action of ["reviewExisting","collectExisting"]) {
+    assert.ok(music.inputSchema.properties.action.enum.includes(action), "Missing music action "+action);
   }
   assert.ok(result(3)?.contents?.[0]?.text===ui,"MCP App HTML mismatch");
   return options;
@@ -190,7 +196,20 @@ if (verifyOnly) {
     const zip=path.join(tmp,"preview.zip");
     run("zip",["-X","-q",zip,"-@"],{cwd:tmp,input:entries.join("\n")+"\n"});
     verify(zip,expected);
+    // Keep a stale checksum from following a rebuilt ZIP into signing or QA.
+    // Leave manifests for other products and platforms alone.
+    const manifest=path.join(dest,"SHA256.txt");
+    const basename=path.basename(archive);
+    const previous=fs.lstatSync(manifest,{throwIfNoEntry:false});
+    if(previous) {
+      assert.ok(previous.isFile() && previous.size<1024 &&
+        fs.readFileSync(manifest,"utf8").trimEnd().replace(/^[a-f0-9]{64}  /i,"")===basename,
+        "Use a dedicated Windows output folder with no unrelated checksum manifest");
+    }
+    const checks=path.join(tmp,"SHA256.txt");
+    fs.writeFileSync(checks,createHash("sha256").update(fs.readFileSync(zip)).digest("hex")+"  "+basename+"\n");
     fs.renameSync(zip,archive);
+    fs.renameSync(checks,manifest);
   } finally { fs.rmSync(tmp,{recursive:true,force:true}); }
 }
 console.log(archive);

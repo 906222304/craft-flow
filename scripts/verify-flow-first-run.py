@@ -18,7 +18,7 @@ HOME = "https://flow.google.com/"
 PROJECT = HOME + "project/11111111-1111-1111-1111-111111111111"
 
 
-def verify(browser, uri, driver):
+def verify(browser, uri, driver, screenshots=False):
     failures = []
 
     def send(command, args=None, name=None):
@@ -37,10 +37,11 @@ def verify(browser, uri, driver):
         failures.append("Blocked non-fixture request: " + url.split("?")[0])
         request.abort()
 
-    def load(width, locale):
+    def load(width, locale, music=False):
         context = browser.new_context(
             offline=True, service_workers="block", accept_downloads=False,
             viewport={"width": width, "height": 840}, locale=locale,
+            device_scale_factor=2 if music and screenshots else 1,
         )
         context.route("**/*", route)
         page = context.new_page()
@@ -69,6 +70,29 @@ def verify(browser, uri, driver):
             }
           };
         """)
+        if music:
+            page.add_init_script("""
+              const bridge = window.__CRAFT_FLOW_MOCK__;
+              const fallback = bridge.callServerTool;
+              const project = {id:"local-song", title:"Paper Boat", layers:[], mode:"audio", rev:1};
+              window.musicActions = [];
+              bridge.callServerTool = async (name,args={})=>{
+                if (name === "studio_bootstrap")
+                  return {...await fallback(name,args), runtimeHealth:{musicSession:true}, apiStatus:{configured:false}};
+                if (name === "studio_create_project" && args.mode==="audio") return {project};
+                if (name === "studio_flow_music" && args.projectId===project.id) {
+                  window.musicActions.push(args.action);
+                  if(args.action === "reviewExisting")
+                    return {profile:"studio_mori",title:"月下纸舟",durationSec:35,selectionId:"local-review"};
+                  if(args.action === "collectExisting" && args.selectionId==="local-review"){
+                    const audio={id:"sample",title:"月下纸舟",kind:"music",path:"example.mp3",durationSec:35};
+                    return {audio,project:{...project,rev:2,audioTracks:[audio],timeline:{clips:[],bgmPath:audio.path}}};
+                  }
+                }
+                if(name === "studio_load_asset" && args.path==="example.mp3") return {};
+                return fallback(name,args);
+              };
+            """)
         page.goto(uri)
         return page
 
@@ -85,11 +109,40 @@ def verify(browser, uri, driver):
         fits(page)
 
     try:
+        # Exercise the actual built panel without opening a website or sending music.
+        for width, locale in [(460, "zh-CN"), (720, "en-US")]:
+            page = load(width, locale, music=True)
+            page.locator('[data-module="audio"]').first.click()
+            page.locator("#btn-music-existing").click()
+            card = page.locator(".cf-aud-studio .cf-card").first
+            expect(card).to_contain_text("@studio_mori · 月下纸舟 · 35s")
+            assert card.evaluate("e=>e.scrollWidth<=e.clientWidth")
+            assert page.evaluate("musicActions") == ["reviewExisting"]
+            if screenshots and width == 460:
+                (ROOT / ".tmp").mkdir(exist_ok=True)
+                card.screenshot(path=ROOT / ".tmp/music-review.png", animations="disabled")
+            page.locator("#btn-music-receive").click()
+            expect(page.locator("[data-aud-assign]")).to_be_disabled()
+            expect(page.locator("#btn-music-receive")).to_have_count(0)
+            assert page.evaluate("musicActions") == ["reviewExisting","collectExisting"]
+            assert not failures, failures
+            page.context.close()
         # The update itself uses a local fixture, including an unsigned Windows
         # build. No request is allowed to escape the offline app.
         for width, locale in [(375, "zh-CN"), (720, "en-US")]:
             page = load(width, locale)
             page.locator("#btn-api-settings").click()
+            diag = page.locator("#cf-diagnostics")
+            page.evaluate("""Object.defineProperty(navigator, 'clipboard', {configurable:true, value:{
+                writeText:async text=>{if(innerWidth < 600)throw Error('denied'); window.copied=text}
+            }})""")
+            page.locator("#btn-cf-diagnostics").click()
+            expect(diag.locator("textarea")).to_be_visible()
+            expect(diag.locator("[role=status]")).to_contain_text("手动复制" if width < 600 else "Copied")
+            value = diag.locator("textarea").input_value()
+            assert "Craft Flow " in value and "Downloads " in value and "@" not in value
+            if width >= 600:
+                assert value == page.evaluate("window.copied")
             update = page.locator("#cf-update")
             page.locator('[data-update="check"]').click()
             expect(update).to_contain_text("9.0.0")
@@ -133,6 +186,7 @@ def verify(browser, uri, driver):
         expect(panel).to_contain_text("应用程序")
         assert send("log")["opened"] == ["permissions"]
         send("mac", "ready")
+        expect(page.locator("[data-first-steps] li")).to_have_count(3)
         start.click()
         expect(page.locator("[data-show-login]")).to_be_visible()
         expect(panel).to_contain_text("Google 验证")
@@ -350,6 +404,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path, nargs="?")
     parser.add_argument("--if-available", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--screenshots", action="store_true", help="Save sample music review under .tmp/")
     options = parser.parse_args()
     try:
         from playwright.sync_api import sync_playwright, expect
@@ -382,7 +437,7 @@ if __name__ == "__main__":
                 cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
                 env={"PATH":os.environ["PATH"], "HOME":temp},
             ) as driver:
-                verify(browser, app.as_uri(), driver)
+                verify(browser, app.as_uri(), driver, options.screenshots)
         finally:
             browser.close()
     print("Offline UI passed. Mac controls, website, sign-in and credit operations were simulated.")

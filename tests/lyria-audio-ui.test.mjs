@@ -591,3 +591,16 @@ test("A service-owned music job uses no panel timer and only clears for its own 
   assert.doesNotMatch(h.html, /btn-music-collect/);
   assert.equal(h.calls.length, 3);
 });
+
+test("Music reviews one existing song before importing, without creating an approval", async()=>{
+  const h=member("zh");
+  h.respond=()=>({selectionId:"one",profile:"demo",title:"月下纸舟",durationSec:35});
+  await h.fire("btn-music-existing");
+  assert.match(h.html,/月下纸舟 · 35s/);
+  assert.doesNotMatch(h.html,/btn-music-send/);
+  h.respond=()=>({project:{id:"p1",timeline:{bgmPath:"original.mp3"}},audio:{path:"original.mp3"}});
+  await h.fire("btn-music-receive");
+  assert.deepEqual(h.calls.map(x=>x.action),["reviewExisting","collectExisting"]);
+  assert.equal(h.calls[1].selectionId,"one");
+  assert.match(h.html,/配乐已保存并加入时间线/);
+});

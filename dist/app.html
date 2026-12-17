@@ -3489,6 +3489,13 @@ input[type="range"]::-moz-range-thumb {
 .cf-update > :first-child { flex: 1 1 220px; overflow-wrap: anywhere; }
 .cf-update-note { color: var(--cf-text-2); margin-top: 3px; }
 .cf-update-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.cf-onboard { margin: 0; padding-inline-start: 1.5em; color: var(--cf-text-2); line-height: 1.65; }
+.cf-onboard li::marker { color: var(--cf-accent); font-weight: 600; }
+[data-download-folder] { border-block: 1px solid var(--cf-line); padding: 8px 0; overflow-wrap: anywhere; }
+[data-download-folder] small { flex: 1 1 100%; color: var(--cf-text-2); line-height: 1.5; }
+#cf-diagnostics textarea { width: 100%; min-width: 0; box-sizing: border-box; font-size: 11px; }
+#cf-diagnostics [role=status]:empty { display: none; }
 </style>
   </head>
   <body>
@@ -28585,6 +28592,25 @@ container holding the app. Specify either width or maxWidth, and either height o
     }
   };
 
+  // src/ui/diagnostics.ts
+  function diagnosticText(version2, health, flow) {
+    const numeric = (v) => typeof v === "string" && /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(v) ? v : "unknown";
+    const pick2 = (v, values) => values.find((x2) => x2 === v) ?? "unknown";
+    const yes = (v) => v == null ? "unknown" : v === true ? "yes" : "no";
+    const detected = (key) => health && key in health ? yes(!!health[key]) : "unknown";
+    const folder = !flow?.downloads ? "unknown" : flow.downloads.invalid ? "unavailable" : flow.downloads.custom ? "custom" : "system";
+    return [
+      "Craft Flow " + numeric(version2),
+      "OS " + pick2(health?.platform, ["darwin", "win32", "linux"]) + " " + pick2(health?.arch, ["arm64", "x64"]),
+      "Node " + numeric(health?.nodeVersion) + " / Pillow supported " + yes(health?.pillowSupported),
+      "FFmpeg " + detected("ffmpegPath") + " / FFprobe " + detected("ffprobePath") + " / render browser " + detected("chromePath"),
+      "Flow adapter " + pick2(flow?.support, ["ready", "chrome", "permission", "unavailable", "missing"]),
+      "Connected " + yes(flow?.connected) + " / account check required " + yes(flow?.accountRequired),
+      "Downloads " + folder + " / last import issue " + pick2(flow?.issue, ["folder", "timeout", "none"]),
+      "Recovery " + pick2(flow?.recovery, ["tracking", "review", "other-project", "expired", "uncertain", "none"])
+    ].join("\n");
+  }
+
   // src/engines/flow-controls.mjs
   var flowModels = {
     image: ["Nano Banana 3", "Nano Banana 2", "Nano Banana Pro", "Nano Banana", "Imagen 4"],
@@ -29134,6 +29160,7 @@ container holding the app. Specify either width or maxWidth, and either height o
     let pending = "";
     let failure2 = "";
     let recovering = false;
+    let lastDownloadIssue = "none";
     let review;
     let reviewIndex;
     let openedOriginal = false;
@@ -29388,9 +29415,10 @@ container holding the app. Specify either width or maxWidth, and either height o
       ${selectProject}
       <button type="button" class="cf-chip" data-stop-login ${disabled}>${t("\u505C\u6B62\u7B49\u5F85", "Stop waiting")}</button>`;
       return `<strong class="cf-flow-membership">${t("\u7528 Google Flow \u4F1A\u5458\u79EF\u5206\u521B\u4F5C", "Create with Google Flow credits")}</strong>
+      ${!remembered ? `<ol class="cf-onboard" data-first-steps><li>${t("\u5728\u5E38\u7528 Chrome \u91CC\u9009 Google \u8D26\u53F7", "Choose an account in Chrome")}</li><li>${t("\u6253\u5F00\u9879\u76EE\u7684\u300C\u6240\u6709\u5A92\u4F53\u300D\u6216\u786E\u8BA4\u65B0\u5EFA", "Open All media or confirm a new project")}</li><li>${t("\u6838\u5BF9\u4E0B\u8F7D\u4F4D\u7F6E\u548C\u79EF\u5206\uFF0C\u518D\u786E\u8BA4\u751F\u6210", "Check the folder and cost before generating")}</li></ol>` : ""}
       <button type="button" data-mac-open="${remembered ? "macResume" : "macStart"}" class="cf-flow-google" ${disabled}>${googleIcon}
         ${remembered ? t("\u7EE7\u7EED\u4E0A\u6B21\u9879\u76EE", "Continue last project") : t("\u7528 Google \u8D26\u53F7\u767B\u5F55 Flow", "Sign in to Flow with Google")}</button>
-      <p>${remembered ? t("\u7528 Chrome \u6253\u5F00\u4E0A\u6B21\u8FDE\u63A5\u7684\u9879\u76EE\uFF0C\u4E0D\u4F1A\u65B0\u5EFA\u9879\u76EE\u6216\u751F\u6210\u4F5C\u54C1\u3002", "Reopen your last Flow project in Chrome without creating anything.") : windows ? t("\u5728\u5E38\u7528\u7684 Chrome \u7A97\u53E3\u4E2D\u9009\u62E9 Google \u8D26\u53F7\u3002\u767B\u5F55\u540E\u6838\u5BF9\u8D26\u53F7\uFF0C\u8FDE\u63A5\u5DF2\u6709\u9879\u76EE\u6216\u786E\u8BA4\u65B0\u5EFA\u3002\u65E0\u9700\u6269\u5C55\u6216 API Key\uFF0C\u786E\u8BA4\u751F\u6210\u524D\u4E0D\u4F1A\u82B1\u79EF\u5206\u3002", "Choose your Google account in regular Chrome. Check the account, then connect an existing project or confirm a new one. No extension or API key is required. You approve the cost before generation.") : t("\u5728\u5E38\u7528 Chrome \u4E2D\u767B\u5F55\uFF0C\u6838\u5BF9\u8D26\u53F7\u540E\u786E\u8BA4\u65B0\u5EFA\u9879\u76EE\u3002\u65E0\u9700\u6269\u5C55\u6216 API Key\u3002\u786E\u8BA4\u751F\u6210\u524D\u4E0D\u4F1A\u82B1\u79EF\u5206\u3002", "Sign in through your usual Chrome window, then check your account and confirm project creation. No extension or API key is required. You approve the cost before generation.")}</p>
+      <p>${remembered ? t("\u7528 Chrome \u6253\u5F00\u4E0A\u6B21\u8FDE\u63A5\u7684\u9879\u76EE\uFF0C\u4E0D\u4F1A\u65B0\u5EFA\u9879\u76EE\u6216\u751F\u6210\u4F5C\u54C1\u3002", "Reopen your last Flow project in Chrome without creating anything.") : t("\u65E0\u9700\u6269\u5C55\u6216 API Key\u3002\u786E\u8BA4\u751F\u6210\u524D\u4E0D\u4F1A\u82B1\u79EF\u5206\u3002\u82E5\u5DF2\u767B\u5F55\uFF0C\u53EF\u76F4\u63A5\u8FDE\u63A5\u5F53\u524D\u9879\u76EE\u3002", "No extension or API key is required. You approve the cost before generation. Already signed in? Connect your current project.")}</p>
       ${!remembered ? `<button type="button" data-mac-open="macUseWindow" class="cf-chip" ${disabled}>${t("\u4F7F\u7528\u5F53\u524D Flow \u7A97\u53E3", "Use current Flow window")}</button>` : ""}
       <button type="button" data-studio="macConnect" class="cf-chip" ${disabled}>${pending === "macConnect" ? t("\u6B63\u5728\u8FDE\u63A5\u2026", "Connecting\u2026") : t("\u8FDE\u63A5\u5F53\u524D\u9879\u76EE", "Connect current project")}</button>${accountButton(disabled)}${forget}`;
     }
@@ -29422,6 +29450,7 @@ container holding the app. Specify either width or maxWidth, and either height o
       clearReview();
       connection.canTrack = false;
       recovering = true;
+      lastDownloadIssue = downloadIssue || "none";
       const message = downloadIssue === "folder" ? t("\u4E0B\u8F7D\u76EE\u5F55\u4E0D\u53EF\u7528\uFF0C\u672C\u6B21\u672A\u53D1\u8D77\u4E0B\u8F7D\u3002\u70B9\u300C\u9009\u62E9\u6587\u4EF6\u5939\u300D\u9009\u4E2D Chrome \u5B9E\u9645\u4E0B\u8F7D\u4F4D\u7F6E\uFF0C\u518D\u67E5\u627E\u5DF2\u751F\u6210\u7684\u4F5C\u54C1\u3002\u65E0\u9700\u91CD\u65B0\u751F\u6210\u3002", "Download folder unavailable. No download started. Choose the folder Chrome uses, then find the completed work. No need to generate again.") : downloadIssue === "timeout" ? t("60 \u79D2\u5185\u672A\u5339\u914D\u5230\u539F\u4EF6\u3002\u8BF7\u68C0\u67E5 Chrome \u4E0B\u8F7D\u4F4D\u7F6E\u3002\u6587\u4EF6\u5DF2\u4E0B\u8F7D\u53EF\u76F4\u63A5\u62D6\u5165\u5DE5\u7A0B\uFF0C\u82E5\u672A\u4E0B\u8F7D\u8BF7\u6838\u5BF9\u6587\u4EF6\u5939\u540E\u67E5\u627E\u4F5C\u54C1\u3002\u65E0\u9700\u91CD\u65B0\u751F\u6210\u3002", "No matching original arrived within 60 seconds. Check Chrome\u2019s download location. Drop the downloaded file here, or check the folder and find the completed work. Do not generate again.") : reason?.replace(/^\[FLOW_[A-Z_]+\]\s*/, "");
       if (verifyImport && host.visible() && draftProject === host.project()) {
         void request("status", message || t("\u53D6\u56DE\u5DF2\u505C\u6B62\u3002\u8BF7\u6838\u5BF9\u5DE5\u7A0B\u548C\u4E0B\u8F7D\u6587\u4EF6\u5939\u3002", "Import stopped. Check your project and Downloads."));
@@ -29441,7 +29470,8 @@ container holding the app. Specify either width or maxWidth, and either height o
       const elapsed = [Math.floor(seconds / 60), seconds % 60].map((n) => String(n).padStart(2, "0")).join(":");
       const next = Math.ceil((job.next - now) / 1e3);
       const detail = next > 0 ? t(`${next} \u79D2\u540E\u68C0\u67E5`, `Next check in ${next}s`) : t("\u6B63\u5728\u68C0\u67E5\u2026", "Checking\u2026");
-      return t(`\u5DF2\u7B49\u5F85 ${elapsed}`, `Waiting ${elapsed}`) + " \xB7 " + detail;
+      const remaining = Math.max(0, Math.ceil((job.result.expires - now) / 6e4));
+      return t(`\u5DF2\u7B49\u5F85 ${elapsed}`, `Waiting ${elapsed}`) + " \xB7 " + detail + " \xB7 " + t(`\u81EA\u52A8\u68C0\u67E5\u5269\u4F59\u7EA6 ${remaining} \u5206\u949F`, `~${remaining} min left for automatic checks`);
     }
     function trackingStage(job) {
       if (job.result.needsWindow) return t("\u4F5C\u54C1\u5DF2\u5C31\u7EEA\u3002\u8BF7\u56DE\u5230 Antigravity\uFF0C\u5E76\u4FDD\u6301\u539F\u9879\u76EE\u7A97\u53E3\u672A\u6700\u5C0F\u5316\uFF0C\u63D2\u4EF6\u4F1A\u7EE7\u7EED\u53D6\u56DE\u3002", "Your result is ready. Return to Antigravity and keep the original project window unminimized to continue.");
@@ -29790,11 +29820,12 @@ container holding the app. Specify either width or maxWidth, and either height o
     function downloadFolder(disabled) {
       if (!downloads || setup || tracking || accounts) return "";
       const prefix = windows ? "windows" : "mac";
-      const folder = downloads.invalid ? t("\u8BF7\u91CD\u65B0\u9009\u62E9", "Choose again") : downloads.custom ? downloads.name : !windows ? t("Mac \u7684\u300C\u4E0B\u8F7D\u300D\u6587\u4EF6\u5939", "Mac Downloads") : t("Windows \u7684\u300C\u4E0B\u8F7D\u300D\u6587\u4EF6\u5939", "Windows Downloads");
+      const folder = downloads.invalid ? t("\u8BF7\u91CD\u65B0\u9009\u62E9", "Choose again") : downloads.custom ? (downloads.drive ? downloads.drive + " / \u2026 / " : "") + (downloads.name || "") : !windows ? t("Mac \u7684\u300C\u4E0B\u8F7D\u300D\u6587\u4EF6\u5939", "Mac Downloads") : t("Windows \u7684\u300C\u4E0B\u8F7D\u300D\u6587\u4EF6\u5939", "Windows Downloads");
       return `<div class="cf-flow-row" data-download-folder>
-      <span>${t("Chrome \u4E0B\u8F7D\u4F4D\u7F6E", "Chrome downloads")} \xB7 <bdi>${host.escape(folder || "")}</bdi></span>
+      <span>${t("\u63D2\u4EF6\u63A5\u6536\u4F4D\u7F6E", "Import folder")} \xB7 <bdi>${host.escape(folder || "")}</bdi></span>
       <button type="button" class="cf-chip" data-download-action="${prefix}PickDownloads" ${disabled}>${pending === prefix + "PickDownloads" ? t("\u9009\u62E9\u4E2D\u2026", "Choosing\u2026") : t("\u9009\u62E9\u6587\u4EF6\u5939", "Choose folder")}</button>
       ${downloads.custom ? `<button type="button" class="cf-chip" data-download-action="${prefix}ResetDownloads" ${disabled}>${t("\u6062\u590D\u9ED8\u8BA4", "Reset to default")}</button>` : ""}
+      <small ${downloads.invalid ? 'role="alert"' : ""}>${downloads.invalid ? t("\u6587\u4EF6\u5939\u4E0D\u53EF\u7528\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u540E\u518D\u751F\u6210\u3002", "Folder unavailable. Choose a folder before generating.") : t("\u6838\u5BF9 Chrome \u8BBE\u7F6E \u2192 \u4E0B\u8F7D\u5185\u5BB9 \u2192 \u4F4D\u7F6E\u3002\u5373\u4F7F\u90FD\u53EB Downloads\uFF0C\u4E5F\u8981\u9009\u540C\u4E00\u4E2A\u6587\u4EF6\u5939\u3002", "Check Chrome Settings \u2192 Downloads \u2192 Location. Two folders named Downloads can be on different drives.")}</small>
     </div>`;
     }
     async function chooseDownloads(action) {
@@ -29838,6 +29869,7 @@ container holding the app. Specify either width or maxWidth, and either height o
       return `<div class="cf-flow-connect cf-flow-review">
       <strong>${label}${title ? " \xB7 " + esc3(title) : ""}</strong>
       <p role="status">${help}</p>
+      ${!different && !tooLate && Number.isFinite(connection.reviewUntil) ? `<p data-review-deadline>${t("\u53EF\u67E5\u627E\u5230", "Find results until")} ${esc3(new Date(connection.reviewUntil).toLocaleString())}</p>` : ""}
       ${failure2 && !different ? `<p role="alert">${esc3(failure2)}</p>` : ""}
       ${attempted && !different && !tooLate ? `<p>${t("\u82E5\u5DF2\u5C1D\u8BD5\u4E0B\u8F7D\uFF0C\u8BF7\u5148\u6838\u5BF9\u5DE5\u7A0B\u548C\u4E0B\u8F7D\u76EE\u5F55\uFF0C\u907F\u514D\u91CD\u590D\u5BFC\u5165\u3002", "If you tried downloading, check the project and download folder before importing again.")}</p>` : ""}
       ${items.length > 1 ? `<select class="cf-select" data-review-select aria-label="${t("\u9009\u62E9\u4F5C\u54C1", "Choose result")}" ${blocked}>
@@ -29875,7 +29907,7 @@ container holding the app. Specify either width or maxWidth, and either height o
         <p class="cf-flow-ready" role="status" data-track-state>${esc3(trackingStage(tracking))}</p>
         <p class="mono" data-track-clock>${esc3(trackingClock(tracking))}</p>
         <p>${connection.canBackground ? t("\u5173\u95ED\u9762\u677F\u540E\uFF0C\u63D2\u4EF6\u4F1A\u5728\u63D0\u4EA4\u540E 30 \u5206\u949F\u5185\u7EE7\u7EED\u68C0\u67E5\u5E76\u5C1D\u8BD5\u53D6\u56DE\u539F\u4EF6\u3002\u8BF7\u4FDD\u6301 Antigravity \u548C Chrome \u9879\u76EE\u9875\u6253\u5F00\u3002", "Closing this panel keeps checks and automatic import running for up to 30 minutes after submission. Keep Antigravity and the Chrome project open.") : t("\u5B8C\u6210\u540E\u5C06\u5C1D\u8BD5\u81EA\u52A8\u53D6\u56DE\u3002\u8BF7\u4FDD\u7559 Chrome \u9879\u76EE\u6807\u7B7E\u9875\u3002\u5173\u95ED\u9762\u677F\u4F1A\u6682\u505C\u68C0\u67E5\uFF0C\u63D0\u4EA4\u540E 30 \u5206\u949F\u5185\u53EF\u7EE7\u7EED\u3002", "Craft Flow will try to import your result. Keep the project tab open in Chrome. Closing this panel pauses checks. Resume within 30 minutes of submission.")}</p>
-        <p>${t("\u8BF7\u53D6\u56DE\u4F5C\u54C1\u540E\u518D\u5207\u6362\u8D26\u53F7\uFF0C\u4EE5\u514D\u53D6\u9519\u9879\u76EE\u3002", "Import the result before switching accounts to keep it in the right project.")}</p>
+        <p>${t("\u6392\u961F\u8D85\u8FC7 30 \u5206\u949F\u6216\u91CD\u542F\u540E\uFF0C\u8BF7\u7528\u539F\u8D26\u53F7\u56DE\u5230\u539F\u5DE5\u7A0B\uFF0C\u5728\u63D0\u4EA4\u540E 7 \u5929\u5185\u70B9\u300C\u67E5\u627E\u5DF2\u751F\u6210\u7684\u4F5C\u54C1\u300D\u3002\u65E0\u9700\u91CD\u65B0\u63D0\u4EA4\u3002", "After a restart or a wait over 30 minutes, use the same account and project to find results within 7 days of submission. No resubmission needed.")}</p>
         <button type="button" class="cf-chip" data-pause-tracking>${t("\u6682\u505C\u68C0\u67E5", "Pause checks")}</button>
       </div></div>`;
       if (recovering) return `${header}
@@ -29921,6 +29953,7 @@ container holding the app. Specify either width or maxWidth, and either height o
         </select>` : ""}
         <button class="cf-chip" type="button" data-read-models ${disabled}>${pending === "macModels" ? t("\u8BFB\u53D6\u4E2D\u2026", "Checking\u2026") : models[mode] ? t("\u5237\u65B0\u6A21\u578B", "Refresh models") : t("\u67E5\u770B\u53EF\u7528\u6A21\u578B", "Check available models")}</button>
       </div>` : ""}
+      ${direct ? downloadFolder(disabled) : ""}
       ${direct && media && !connection.accountRequired ? `<div class="cf-flow-row cf-mac-media">
         ${items.length > 1 ? `<select class="cf-select" data-flow-media aria-label="${mode === "image" ? t("\u9009\u62E9\u9879\u76EE\u56FE\u7247", "Choose project image") : t("\u9009\u62E9\u9879\u76EE\u89C6\u9891", "Choose project video")}" ${disabled}>
           ${items.map((item) => `<option value="${item.index}" ${item.title === media ? "selected" : ""}>${esc3(item.title)}</option>`).join("")}
@@ -29937,12 +29970,11 @@ container holding the app. Specify either width or maxWidth, and either height o
       ${assisted ? browser.controls() : ""}
       ${connected ? `<div class="cf-flow-price">
         ${quote ? `<strong>${quote.credits} ${t("\u79EF\u5206", "credits")}</strong> <span>${esc3(quote.details)}</span>` : direct ? `<span>${esc3(chosen[mode] || flowModels[mode][0])} \xB7 ${t("\u67E5\u4EF7\u4F1A\u9009\u5B9A\u8BE5\u6A21\u578B\u548C\u5355\u4EFD\u8F93\u51FA\u3002\u786E\u8BA4\u540E\u624D\u63D0\u4EA4\u3002", "Checking selects this model and one output. Confirm before submitting.")}</span>` : `<span>${t("\u67E5\u8BE2\u4F1A\u5C06\u9879\u76EE\u5207\u6362\u5230\u6240\u9009\u6A21\u5F0F\u3001\u6570\u91CF 1\u3002\u786E\u8BA4\u540E\u624D\u4F1A\u63D0\u4EA4\u3002", "Checking sets the project mode and output count to one. Confirm before submitting.")}</span>`}
-        <button type="button" id="flow-confirm" class="cf-btn cf-btn-primary" ${pending || setup || connection.accountRequired || !drafts[mode].trim() ? "disabled" : ""}>
+        <button type="button" id="flow-confirm" class="cf-btn cf-btn-primary" ${pending || setup || connection.accountRequired || direct && downloads?.invalid && quote || !drafts[mode].trim() ? "disabled" : ""}>
           ${quote ? t("\u786E\u8BA4\u751F\u6210", "Confirm generation") : pending === "quote" ? t("\u6B63\u5728\u67E5\u8BE2\u2026", "Checking\u2026") : t("\u67E5\u770B\u6240\u9700\u79EF\u5206", "Check credits")}
         </button>
         ${direct ? `<p>${quote ? t("\u4F7F\u7528\u5F53\u524D Chrome \u4E2D\u7684 Flow \u8D26\u53F7\u3002\u786E\u8BA4\u540E\u63D0\u4EA4 1 \u4EFD\uFF0C\u62A5\u4EF7\u4FDD\u7559 2 \u5206\u949F\u3002", "Uses the Flow account in Chrome. Confirm one output within 2 minutes.") : downloads ? t("\u8BF7\u9009\u62E9 Chrome \u5B9E\u9645\u4F7F\u7528\u7684\u4E0B\u8F7D\u6587\u4EF6\u5939\u3002\u53D6\u56DE\u540E\uFF0C\u56FE\u7247\u52A0\u5165\u56FE\u5C42\uFF0C\u89C6\u9891\u52A0\u5165\u65F6\u95F4\u7EBF\u3002", "Choose the folder where Chrome saves downloads. Images go to layers and videos to the timeline.") : t("\u53D6\u56DE\u540E\uFF0C\u56FE\u7247\u52A0\u5165\u56FE\u5C42\uFF0C\u89C6\u9891\u52A0\u5165\u65F6\u95F4\u7EBF\u3002\u8BF7\u5C06 Chrome \u4E0B\u8F7D\u4F4D\u7F6E\u8BBE\u4E3A\u300C\u4E0B\u8F7D\u300D\u3002", "Originals go to your layers or timeline. Use the Downloads folder in Chrome.")}</p>` : ""}
       </div>` : ""}
-      ${direct ? downloadFolder(disabled) : ""}
       ${assisted && !browser.active() ? `<div class="cf-flow-row">
         <button type="button" class="cf-chip" data-flow-open="studio"></button>
         ${connection.helper ? `<button type="button" class="cf-chip" data-studio="status">${preferBuiltIn ? t("\u5207\u56DE Chrome", "Use Chrome") : t("\u68C0\u67E5\u8FDE\u63A5", "Check connection")}</button>` : ""}
@@ -30205,17 +30237,30 @@ container holding the app. Specify either width or maxWidth, and either height o
       if (connection.connected || connection.remembered || connection.paused?.remembered || connection.paused?.created || recovering || tracking || review) return "Google Flow";
       return t("\u767B\u5F55 Google Flow", "Sign in to Google Flow");
     }
+    function diagnostics() {
+      const checked = !!(connection.desktop || connection.mac || connection.connected);
+      return {
+        support: connection.mac,
+        connected: checked ? connection.connected : void 0,
+        accountRequired: checked ? !!connection.accountRequired : void 0,
+        downloads,
+        issue: lastDownloadIssue,
+        recovery: tracking ? "tracking" : !recovering ? checked ? "none" : void 0 : connection.recovery?.otherProject ? "other-project" : pastReviewDeadline() ? "expired" : connection.recovery?.uncertain ? "uncertain" : "review"
+      };
+    }
     return {
       begin,
       modal,
       bind,
       headerLabel,
+      diagnostics,
       showFailure: completionFailure,
       recover,
       close,
       startTracking,
       refresh: () => request("status"),
       imported: () => {
+        lastDownloadIssue = "none";
         pauseTracking();
         clearReview();
         recovering = false;
@@ -31514,8 +31559,14 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
     return `
     <div class="cf-aud-actions">
       <button type="button" class="cf-btn ${page || flowPending ? "" : "cf-btn-primary"}" id="btn-music-connect">${t("\u8FDE\u63A5\u5F53\u524D\u97F3\u4E50\u5BF9\u8BDD", "Connect current music chat")}</button>
-      ${page || flowPending ? "" : `<span class="cf-card-sub">${t("Chrome \u5DF2\u663E\u793A\u97F3\u4E50\u5BF9\u8BDD\u65F6\uFF0C\u76F4\u63A5\u8FDE\u63A5\u5373\u53EF\u3002\u82E5\u505C\u5728\u9996\u9875\uFF0C\u70B9\u300C\u6253\u5F00 Flow Music\u300D\u8FDB\u5165\u5DE5\u4F5C\u5BA4\uFF0C\u6309\u5B98\u7F51\u63D0\u793A\u767B\u5F55\u3002", "If your chat is already open in Chrome, connect here. From the homepage, choose Open Flow Music to enter the studio. Sign in only if prompted.")}</span>`}
+      ${!flowPending && !flowApproval ? `<button type="button" class="cf-chip" id="btn-music-existing">${t("\u67E5\u627E\u5BF9\u8BDD\u91CC\u7684\u6210\u66F2", "Find existing track")}</button>` : ""}
+      ${page || flowPending || draft.song ? "" : `<span class="cf-card-sub">${t("Chrome \u5DF2\u663E\u793A\u97F3\u4E50\u5BF9\u8BDD\u65F6\uFF0C\u76F4\u63A5\u8FDE\u63A5\u5373\u53EF\u3002\u82E5\u505C\u5728\u9996\u9875\uFF0C\u70B9\u300C\u6253\u5F00 Flow Music\u300D\u8FDB\u5165\u5DE5\u4F5C\u5BA4\uFF0C\u6309\u5B98\u7F51\u63D0\u793A\u767B\u5F55\u3002", "If your chat is already open in Chrome, connect here. From the homepage, choose Open Flow Music to enter the studio. Sign in only if prompted.")}</span>`}
     </div>
+    ${draft.song ? `<div class="cf-aud-actions">
+      <strong>@${esc3(draft.song.profile)} \xB7 ${esc3(draft.song.title)} \xB7 ${draft.song.durationSec}s</strong>
+      <button type="button" id="btn-music-receive" class="cf-btn cf-btn-primary">${t("\u53D6\u56DE\u8FD9\u9996 MP3", "Import this MP3")}</button>
+      <p class="cf-card-sub">${t("\u53EA\u53D6\u56DE\u5F53\u524D\u5BF9\u8BDD\u6700\u540E\u4E00\u6761\u8BF7\u6C42\u5BF9\u5E94\u7684\u6B4C\u66F2\u3002\u8BF7\u5728\u4E24\u5206\u949F\u5185\u786E\u8BA4\uFF0C\u6700\u591A\u7B49\u5F85\u4E0B\u8F7D 60 \u79D2\u3002\u4E0D\u53D1\u9001\u65B0\u8BF7\u6C42\u3002", "Check the last song in this chat and confirm within two minutes. Download waits up to 60 seconds. No new generation.")}</p>
+    </div>` : ""}
     ${page ? `<div>
       <p class="cf-card-title">@${esc3(page.profile)} \xB7 ${esc3(page.model || t("\u672A\u8BC6\u522B\u6A21\u578B", "Model unknown"))}${page.plan ? " \xB7 " + esc3(page.plan) : ""}</p>
       <p class="cf-card-sub">${t("\u97F3\u4E50\u79EF\u5206\u4F59\u989D", "Music credit balance")} ${esc3(balance2)} \xB7 ${t("\u5355\u6B21\u6263\u70B9\u672A\u77E5\uFF0C\u4F59\u989D\u53EF\u80FD\u5EF6\u8FDF\u66F4\u65B0\u3002\u4E0E\u56FE\u7247\u3001\u89C6\u9891\u5206\u5F00\u8BA1\u7B97\u3002", "Cost per request unknown. Balance updates may be delayed. Music credits are separate from images and videos.")}</p>
@@ -31804,7 +31855,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
   }
   function disconnectMusic(draft) {
     stopMusicChecks(draft);
-    draft.flowConnection = draft.flowApproval = draft.flowNote = void 0;
+    draft.song = draft.flowConnection = draft.flowApproval = draft.flowNote = void 0;
   }
   async function runMusicSession(host, draft, action, auto) {
     const { state: state2, callTool: callTool2, toast } = host;
@@ -31812,7 +31863,14 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
     const { flowConnection: page, flowApproval: approval, flowPending: pendingId } = draft;
     const prompt = page && page.profile === draft.flowPromptProfile ? draft.flowPrompt?.trim() || "" : "";
     const args = { action };
-    if (action === "collect" || action === "forget") {
+    if (action === "reviewExisting" || action === "collectExisting") {
+      if (pendingId || approval) return;
+      if (action === "collectExisting") {
+        if (!draft.song || !draft.projectId) return;
+        args.selectionId = draft.song.selectionId;
+      }
+      disconnectMusic(draft);
+    } else if (action === "collect" || action === "forget") {
       if (!pendingId) return;
       args.pendingId = pendingId;
     } else if (action === "draft" || action === "confirmSend") {
@@ -31838,6 +31896,8 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
     if (action === "inspect" || action === "confirmSend") disconnectMusic(draft);
     const check2 = action === "confirmSend" ? draft.flowCheck = { attempt: 0, deadline: Date.now() + 12e4 } : auto;
     const busy = {
+      reviewExisting: t("\u6838\u5BF9\u5F53\u524D\u97F3\u4E50\u5BF9\u8BDD", "Checking current chat"),
+      collectExisting: t("\u53D6\u56DE\u5DF2\u6709\u6B4C\u66F2", "Importing track"),
       inspect: t("\u8FDE\u63A5\u97F3\u4E50\u5BF9\u8BDD", "Connecting to music chat"),
       draft: t("\u51C6\u5907\u5B98\u7F51\u8349\u7A3F", "Preparing draft"),
       confirmSend: t("\u53D1\u9001\u4E00\u6B21\uFF0C\u8BF7\u52FF\u91CD\u590D\u63D0\u4EA4", "Sending once. Do not resubmit."),
@@ -31848,7 +31908,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
     const signal = host.getBusySignal?.();
     try {
       requireCurrent(state2, draft, signal);
-      if (!draft.projectId && action === "inspect") {
+      if (!draft.projectId && (action === "inspect" || action === "reviewExisting")) {
         const fresh = await callTool2("studio_create_project", { mode: "audio", title: t("Flow Music \u914D\u4E50", "Flow Music soundtrack") });
         requireCurrent(state2, draft, signal);
         if (!fresh?.project?.id) throw new Error(t("\u672A\u80FD\u521B\u5EFA\u672C\u5730\u5DE5\u7A0B\u3002", "Could not create a local project."));
@@ -31867,7 +31927,10 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
       if (result?.pending && (result.pending !== true || typeof result.pendingId !== "string" || !result.pendingId))
         throw new Error(invalid);
       draft.backgroundUntil = Number.isSafeInteger(result?.backgroundUntil) ? result.backgroundUntil : void 0;
-      if (action === "inspect" || action === "draft") {
+      if (action === "reviewExisting") {
+        if (!result?.selectionId || !result.profile || !result.title || !Number.isSafeInteger(result.durationSec)) throw new Error(invalid);
+        draft.song = result;
+      } else if (action === "inspect" || action === "draft") {
         if (!result?.connectionId || !result.profile || action === "draft" && (page?.profile !== result.profile || page?.model !== result.model || prompt !== draft.flowPrompt?.trim())) throw new Error(invalid);
         const { connectionId, profile, model, credits, plan, grantPending } = result;
         if (draft.flowPromptProfile !== profile) {
@@ -31900,7 +31963,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
           retryable ? "No unique match yet. Check later or import manually. Do not resend." : "Check the original chat and your downloads before trying again."
         );
       } else {
-        if (action !== "collect" || !result?.audio?.path || result.project?.id !== draft.projectId) throw new Error(invalid);
+        if (action !== "collect" && action !== "collectExisting" || !result?.audio?.path || result.project?.id !== draft.projectId) throw new Error(invalid);
         disconnectMusic(draft);
         draft.flowPending = draft.flowPrompt = draft.flowPromptProfile = void 0;
         const bgm = result.project.timeline?.bgmPath;
@@ -31956,6 +32019,8 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
       ["connect", "inspect"],
       ["draft", "draft"],
       ["send", "confirmSend"],
+      ["existing", "reviewExisting"],
+      ["receive", "collectExisting"],
       ["collect", "collect"],
       ["forget", "forget"]
     ]) {
@@ -33969,7 +34034,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
 
   // src/ui/app.ts
   var mockBridge = window.__CRAFT_FLOW_MOCK__ || null;
-  var appInfo = { name: "Craft Flow", version: "0.4.7" };
+  var appInfo = { name: "Craft Flow", version: "0.4.8" };
   var mcpApp = mockBridge ? null : new l(appInfo, {});
   var updates = updatePanel(
     appInfo.version,
@@ -37835,6 +37900,11 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
           <button class="cf-icon-btn" id="btn-close-modal">${ICONS.close}</button>
         </div>
         <section id="cf-update" class="cf-update" aria-live="polite">${updates.body()}</section>
+        <section class="cf-update" id="cf-diagnostics">
+          <div>${t("\u590D\u5236\u4E0A\u6B21\u68C0\u6D4B\u7684\u73AF\u5883\u548C\u8FDE\u63A5\u72B6\u6001\u3002\u4E0D\u4F1A\u4E0A\u4F20\u8D26\u53F7\u3001\u8DEF\u5F84\u3001\u63D0\u793A\u8BCD\u6216\u5BC6\u94A5\u3002", "Copy the last environment and connection checks. Account details, paths, prompts and keys are excluded. Nothing is uploaded.")}</div>
+          <button type="button" class="cf-chip" id="btn-cf-diagnostics">${t("\u590D\u5236\u8BCA\u65AD\u4FE1\u606F", "Copy diagnostics")}</button>
+          <span role="status"></span><textarea readonly hidden class="mono" rows="8" aria-label="${t("\u8BCA\u65AD\u4FE1\u606F", "Diagnostics")}"></textarea>
+        </section>
         <strong>${t("AI \u751F\u6210\u670D\u52A1", "AI generation settings")}</strong>
         <div style="font-size:12px;color:var(--cf-text-2);">
           ${t("\u5F53\u524D\u751F\u6548\u901A\u9053", "Active Channel")}: <strong>${state.apiStatus.effectiveAuthMode === "vertex_adc" ? "Vertex AI (ADC)" : "Gemini API Key"}</strong> (${state.apiStatus.configured ? t("\u5DF2\u5C31\u7EEA", "Ready") : state.apiStatus.baseUrlInvalid ? t("\u5DF2\u6682\u505C\uFF08Base URL \u65E0\u6548\uFF09", "Paused (Invalid Base URL)") : t("\u672A\u914D\u7F6E", "Unconfigured")} \xB7 ${t("\u6765\u6E90", "Source")}: <span class="mono">${esc2(state.apiStatus.source)}</span>)<br/>
@@ -39336,6 +39406,19 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
   }
   function bindModalEvents() {
     updates.bind();
+    document.getElementById("btn-cf-diagnostics")?.addEventListener("click", async () => {
+      const box = document.querySelector("#cf-diagnostics textarea");
+      const label = document.querySelector("#cf-diagnostics [role=status]");
+      box.value = diagnosticText(appInfo.version, state.runtimeHealth, studio.diagnostics());
+      box.hidden = false;
+      try {
+        await navigator.clipboard.writeText(box.value);
+        label.textContent = t("\u5DF2\u590D\u5236\uFF0C\u8BF7\u68C0\u67E5\u540E\u518D\u5206\u4EAB\u3002", "Copied. Review before sharing.");
+      } catch {
+        box.select();
+        label.textContent = t("\u8BF7\u624B\u52A8\u590D\u5236\u9009\u4E2D\u7684\u6587\u5B57\u3002", "Copy the selected text manually.");
+      }
+    });
     document.getElementById("cf-update")?.closest(".cf-modal")?.querySelectorAll("input:not([type=file]), select").forEach((field) => {
       field.addEventListener("input", () => field.setAttribute("data-edited", "1"), { once: true });
     });

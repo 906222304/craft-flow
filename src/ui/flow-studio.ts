@@ -43,7 +43,7 @@ export function flowStudioPanel(host: FlowHost) {
   // Both desktop adapters use the original mac* protocol. The host, not
   // the browser rendering this view, selects the adapter for this session.
   let windows = false;
-  type Downloads = {custom:boolean; name?:string; invalid?:boolean};
+  type Downloads = {drive?:string; custom:boolean; name?:string; invalid?:boolean};
   let downloads:Downloads | undefined;
   let connection: {
     connected:boolean; title?:string; linkId?:string; helper?:boolean; images?:number; videos?:number;
@@ -88,6 +88,7 @@ export function flowStudioPanel(host: FlowHost) {
   let pending = "";
   let failure = "";
   let recovering = false;
+  let lastDownloadIssue = "none";
   let review: FlowReview | undefined;
   let reviewIndex: number | undefined;
   let openedOriginal = false;
@@ -376,11 +377,11 @@ export function flowStudioPanel(host: FlowHost) {
       ${selectProject}
       <button type="button" class="cf-chip" data-stop-login ${disabled}>${t("停止等待","Stop waiting")}</button>`;
     return `<strong class="cf-flow-membership">${t("用 Google Flow 会员积分创作","Create with Google Flow credits")}</strong>
+      ${!remembered ? `<ol class="cf-onboard" data-first-steps><li>${t("在常用 Chrome 里选 Google 账号","Choose an account in Chrome")}</li><li>${t("打开项目的「所有媒体」或确认新建","Open All media or confirm a new project")}</li><li>${t("核对下载位置和积分，再确认生成","Check the folder and cost before generating")}</li></ol>` : ""}
       <button type="button" data-mac-open="${remembered ? "macResume" : "macStart"}" class="cf-flow-google" ${disabled}>${googleIcon}
         ${remembered ? t("继续上次项目","Continue last project") : t("用 Google 账号登录 Flow","Sign in to Flow with Google")}</button>
       <p>${remembered ? t("用 Chrome 打开上次连接的项目，不会新建项目或生成作品。","Reopen your last Flow project in Chrome without creating anything.")
-        : windows ? t("在常用的 Chrome 窗口中选择 Google 账号。登录后核对账号，连接已有项目或确认新建。无需扩展或 API Key，确认生成前不会花积分。","Choose your Google account in regular Chrome. Check the account, then connect an existing project or confirm a new one. No extension or API key is required. You approve the cost before generation.")
-        : t("在常用 Chrome 中登录，核对账号后确认新建项目。无需扩展或 API Key。确认生成前不会花积分。","Sign in through your usual Chrome window, then check your account and confirm project creation. No extension or API key is required. You approve the cost before generation.")}</p>
+        : t("无需扩展或 API Key。确认生成前不会花积分。若已登录，可直接连接当前项目。","No extension or API key is required. You approve the cost before generation. Already signed in? Connect your current project.")}</p>
       ${!remembered ? `<button type="button" data-mac-open="macUseWindow" class="cf-chip" ${disabled}>${t("使用当前 Flow 窗口","Use current Flow window")}</button>` : ""}
       <button type="button" data-studio="macConnect" class="cf-chip" ${disabled}>${pending === "macConnect" ? t("正在连接…","Connecting…") : t("连接当前项目","Connect current project")}</button>${accountButton(disabled)}${forget}`;
   }
@@ -411,6 +412,7 @@ export function flowStudioPanel(host: FlowHost) {
     clearReview();
     connection.canTrack = false;
     recovering = true;
+    lastDownloadIssue = downloadIssue || "none";
     const message = downloadIssue === "folder"
       ? t("下载目录不可用，本次未发起下载。点「选择文件夹」选中 Chrome 实际下载位置，再查找已生成的作品。无需重新生成。","Download folder unavailable. No download started. Choose the folder Chrome uses, then find the completed work. No need to generate again.")
       : downloadIssue === "timeout"
@@ -437,7 +439,9 @@ export function flowStudioPanel(host: FlowHost) {
     const elapsed = [Math.floor(seconds / 60), seconds % 60].map(n=>String(n).padStart(2,"0")).join(":");
     const next = Math.ceil((job.next - now) / 1000);
     const detail = next > 0 ? t(`${next} 秒后检查`,`Next check in ${next}s`) : t("正在检查…","Checking…");
-    return t(`已等待 ${elapsed}`,`Waiting ${elapsed}`) + " · " + detail;
+    const remaining = Math.max(0, Math.ceil((job.result.expires - now) / 60_000));
+    return t(`已等待 ${elapsed}`,`Waiting ${elapsed}`) + " · " + detail + " · " +
+      t(`自动检查剩余约 ${remaining} 分钟`,`~${remaining} min left for automatic checks`);
   }
   function trackingStage(job: ActiveTrack) {
     if (job.result.needsWindow) return t("作品已就绪。请回到 Antigravity，并保持原项目窗口未最小化，插件会继续取回。","Your result is ready. Return to Antigravity and keep the original project window unminimized to continue.");
@@ -778,11 +782,13 @@ export function flowStudioPanel(host: FlowHost) {
     if (!downloads || setup || tracking || accounts) return "";
     const prefix = windows ? "windows" : "mac";
     const folder = downloads.invalid ? t("请重新选择","Choose again") :
-      downloads.custom ? downloads.name : !windows ? t("Mac 的「下载」文件夹","Mac Downloads") : t("Windows 的「下载」文件夹","Windows Downloads");
+      downloads.custom ? (downloads.drive ? downloads.drive + " / … / " : "") + (downloads.name || "") : !windows ? t("Mac 的「下载」文件夹","Mac Downloads") : t("Windows 的「下载」文件夹","Windows Downloads");
     return `<div class="cf-flow-row" data-download-folder>
-      <span>${t("Chrome 下载位置","Chrome downloads")} · <bdi>${host.escape(folder || "")}</bdi></span>
+      <span>${t("插件接收位置","Import folder")} · <bdi>${host.escape(folder || "")}</bdi></span>
       <button type="button" class="cf-chip" data-download-action="${prefix}PickDownloads" ${disabled}>${pending===prefix+"PickDownloads" ? t("选择中…","Choosing…") : t("选择文件夹","Choose folder")}</button>
       ${downloads.custom ? `<button type="button" class="cf-chip" data-download-action="${prefix}ResetDownloads" ${disabled}>${t("恢复默认","Reset to default")}</button>` : ""}
+      <small ${downloads.invalid ? 'role="alert"' : ""}>${downloads.invalid ? t("文件夹不可用，请重新选择后再生成。","Folder unavailable. Choose a folder before generating.") :
+        t("核对 Chrome 设置 → 下载内容 → 位置。即使都叫 Downloads，也要选同一个文件夹。","Check Chrome Settings → Downloads → Location. Two folders named Downloads can be on different drives.")}</small>
     </div>`;
   }
   async function chooseDownloads(action:string) {
@@ -840,6 +846,7 @@ export function flowStudioPanel(host: FlowHost) {
     return `<div class="cf-flow-connect cf-flow-review">
       <strong>${label}${title ? " · "+esc(title) : ""}</strong>
       <p role="status">${help}</p>
+      ${!different && !tooLate && Number.isFinite(connection.reviewUntil) ? `<p data-review-deadline>${t("可查找到","Find results until")} ${esc(new Date(connection.reviewUntil!).toLocaleString())}</p>` : ""}
       ${failure && !different ? `<p role="alert">${esc(failure)}</p>` : ""}
       ${attempted && !different && !tooLate ? `<p>${t("若已尝试下载，请先核对工程和下载目录，避免重复导入。","If you tried downloading, check the project and download folder before importing again.")}</p>` : ""}
       ${items.length > 1 ? `<select class="cf-select" data-review-select aria-label="${t("选择作品","Choose result")}" ${blocked}>
@@ -880,7 +887,7 @@ export function flowStudioPanel(host: FlowHost) {
         <p class="cf-flow-ready" role="status" data-track-state>${esc(trackingStage(tracking))}</p>
         <p class="mono" data-track-clock>${esc(trackingClock(tracking))}</p>
         <p>${connection.canBackground ? t("关闭面板后，插件会在提交后 30 分钟内继续检查并尝试取回原件。请保持 Antigravity 和 Chrome 项目页打开。","Closing this panel keeps checks and automatic import running for up to 30 minutes after submission. Keep Antigravity and the Chrome project open.") : t("完成后将尝试自动取回。请保留 Chrome 项目标签页。关闭面板会暂停检查，提交后 30 分钟内可继续。","Craft Flow will try to import your result. Keep the project tab open in Chrome. Closing this panel pauses checks. Resume within 30 minutes of submission.")}</p>
-        <p>${t("请取回作品后再切换账号，以免取错项目。","Import the result before switching accounts to keep it in the right project.")}</p>
+        <p>${t("排队超过 30 分钟或重启后，请用原账号回到原工程，在提交后 7 天内点「查找已生成的作品」。无需重新提交。","After a restart or a wait over 30 minutes, use the same account and project to find results within 7 days of submission. No resubmission needed.")}</p>
         <button type="button" class="cf-chip" data-pause-tracking>${t("暂停检查","Pause checks")}</button>
       </div></div>`;
     if (recovering) return `${header}
@@ -931,6 +938,7 @@ export function flowStudioPanel(host: FlowHost) {
         </select>` : ""}
         <button class="cf-chip" type="button" data-read-models ${disabled}>${pending==="macModels" ? t("读取中…","Checking…") : models[mode] ? t("刷新模型","Refresh models") : t("查看可用模型","Check available models")}</button>
       </div>` : ""}
+      ${direct ? downloadFolder(disabled) : ""}
       ${direct && media && !connection.accountRequired ? `<div class="cf-flow-row cf-mac-media">
         ${items.length > 1 ? `<select class="cf-select" data-flow-media aria-label="${mode==="image"?t("选择项目图片","Choose project image"):t("选择项目视频","Choose project video")}" ${disabled}>
           ${items.map(item=>`<option value="${item.index}" ${item.title===media ? "selected":""}>${esc(item.title)}</option>`).join("")}
@@ -949,14 +957,13 @@ export function flowStudioPanel(host: FlowHost) {
         ${quote ? `<strong>${quote.credits} ${t("积分","credits")}</strong> <span>${esc(quote.details)}</span>`
           : direct ? `<span>${esc(chosen[mode] || flowModels[mode][0])} · ${t("查价会选定该模型和单份输出。确认后才提交。","Checking selects this model and one output. Confirm before submitting.")}</span>`
           : `<span>${t("查询会将项目切换到所选模式、数量 1。确认后才会提交。","Checking sets the project mode and output count to one. Confirm before submitting.")}</span>`}
-        <button type="button" id="flow-confirm" class="cf-btn cf-btn-primary" ${pending || setup || connection.accountRequired || !drafts[mode].trim() ? "disabled":""}>
+        <button type="button" id="flow-confirm" class="cf-btn cf-btn-primary" ${pending || setup || connection.accountRequired || (direct && downloads?.invalid && quote) || !drafts[mode].trim() ? "disabled":""}>
           ${quote ? t("确认生成","Confirm generation") : pending === "quote" ? t("正在查询…","Checking…") : t("查看所需积分","Check credits")}
         </button>
         ${direct ? `<p>${quote ? t("使用当前 Chrome 中的 Flow 账号。确认后提交 1 份，报价保留 2 分钟。","Uses the Flow account in Chrome. Confirm one output within 2 minutes.")
           : downloads ? t("请选择 Chrome 实际使用的下载文件夹。取回后，图片加入图层，视频加入时间线。","Choose the folder where Chrome saves downloads. Images go to layers and videos to the timeline.")
           : t("取回后，图片加入图层，视频加入时间线。请将 Chrome 下载位置设为「下载」。","Originals go to your layers or timeline. Use the Downloads folder in Chrome.")}</p>` : ""}
       </div>`:""}
-      ${direct ? downloadFolder(disabled) : ""}
       ${assisted && !browser.active() ? `<div class="cf-flow-row">
         <button type="button" class="cf-chip" data-flow-open="studio"></button>
         ${connection.helper ? `<button type="button" class="cf-chip" data-studio="status">${preferBuiltIn ? t("切回 Chrome","Use Chrome") : t("检查连接","Check connection")}</button>` : ""}
@@ -1159,6 +1166,18 @@ export function flowStudioPanel(host: FlowHost) {
         connection.paused?.created || recovering || tracking || review) return "Google Flow";
     return t("登录 Google Flow", "Sign in to Google Flow");
   }
-  return { begin, modal, bind, headerLabel, showFailure:completionFailure, recover, close, startTracking, refresh: () => request("status"),
-    imported: () => { pauseTracking(); clearReview(); recovering = false; } };
+  function diagnostics() {
+    const checked = !!(connection.desktop || connection.mac || connection.connected);
+    return {
+      support:connection.mac,
+      connected:checked ? connection.connected : undefined,
+      accountRequired:checked ? !!connection.accountRequired : undefined,
+      downloads, issue:lastDownloadIssue,
+      recovery:tracking ? "tracking" : !recovering ? (checked ? "none" : undefined)
+        : connection.recovery?.otherProject ? "other-project" : pastReviewDeadline() ? "expired"
+        : connection.recovery?.uncertain ? "uncertain" : "review",
+    };
+  }
+  return { begin, modal, bind, headerLabel, diagnostics, showFailure:completionFailure, recover, close, startTracking, refresh: () => request("status"),
+    imported: () => { lastDownloadIssue = "none"; pauseTracking(); clearReview(); recovering = false; } };
 }

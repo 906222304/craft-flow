@@ -107,7 +107,9 @@ test("Music preview ships only a named Mac ZIP and its checksum, with no stable 
   const {version}=JSON.parse(fs.readFileSync(path.join(root,"plugin.json"),"utf8"));
   assert.throws(()=>run(dest,"sample.jpg","clip.mp4"),/Choose the release channel/);
   assert.deepEqual(fs.readdirSync(dest),[]);
-  assert.ok(run("--preview",dest).includes("v"+version+"-preview"));
+  const published=fs.readFileSync(path.join(root,"README.md"),"utf8").includes("/releases/tag/v"+version+"-preview)");
+  if (!published) assert.throws(()=>run("--preview",dest),/Check release tag/);
+  assert.ok(run(published ? "--preview" : "--local-preview",dest).includes("v"+version+"-preview"));
   const zip="Craft-Flow-"+version+"-Mac-preview.zip";
   assert.deepEqual(fs.readdirSync(dest).sort(),[zip,"SHA256.txt"]);
   const sha=createHash("sha256").update(fs.readFileSync(path.join(dest,zip))).digest("hex");

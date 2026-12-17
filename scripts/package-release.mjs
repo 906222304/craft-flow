@@ -9,7 +9,10 @@ import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const preview = process.argv[2] === "--preview";
+// Test bundles are built before any public links change. The release
+// invocation still requires the actual published tag in both READMEs.
+const local = process.argv[2] === "--local-preview";
+const preview = local || process.argv[2] === "--preview";
 const args = process.argv.slice(preview ? 3 : 2);
 if (args.length !== (preview ? 1 : 3)) throw Error("Use --preview OUTPUT_DIR or supply OUTPUT_DIR, a sample JPEG and a sample MP4.");
 const [dest, photo, clip] = args.map(arg => resolve(arg));
@@ -52,6 +55,7 @@ try {
   for (const guide of ["README.md","docs/README.zh-CN.md"]) {
     const text = source(guide);
     assert.ok(!text.includes(releases+"download/"+tag+"/Craft-Flow-"+version+"-Windows"), "Publish Windows previews separately");
+    if (local) continue;
     assert.ok(text.includes(releases+"tag/"+tag+")"),"Check release tag in "+guide);
     for (const filename of expected) {
       assert.ok(text.includes(releases+"download/"+tag+"/"+filename+")"),"Check "+filename+" link in "+guide);
@@ -60,7 +64,7 @@ try {
   const sums = join(tmp, "SHA256.txt");
   writeFileSync(sums,files.map(f=>hash(readFileSync(f))+"  "+basename(f)+"\n").join(""));
   for (const file of [...files,sums]) renameSync(file,join(dest,basename(file)));
-  console.log("Prepared "+tag+" in "+dest);
+  console.log((local ? "Local QA only " : "Prepared ")+tag+" in "+dest);
 } finally {
   rmSync(tmp,{recursive:true,force:true});
 }

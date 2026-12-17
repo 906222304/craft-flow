@@ -21,7 +21,7 @@ const samePage = (a, b) => a.profile === b.profile && a.model === b.model &&
 // supplies a Chrome target, a download path, a balance or a site account.
 export function createFlowMusic({directory, verifyProject, save, mac,
     driver = mac ?? (process.platform==="win32" ? createMusicWindows() : createMusicMac()),
-    downloads,
+    downloads, preflight,
     now = Date.now, watch = watchMusicOriginal, results = {
       async find(page, job, signal) {
         return (await driver({...page, op:"find", promptHash:job.promptHash}, signal)).candidate;
@@ -31,7 +31,7 @@ export function createFlowMusic({directory, verifyProject, save, mac,
         if (!reply.downloaded) throw new Error("未能确认下载结果，请检查原曲，切勿重复生成。");
       },
     }} = {}) {
-  let connection, approval;
+  let connection, approval, selection;
   function connect(page, projectId, pending) {
     const {profile, model, credits, plan, grantPending} = page;
     const connectionId = randomUUID();
@@ -66,11 +66,34 @@ export function createFlowMusic({directory, verifyProject, save, mac,
     try {
       const file = path.join(directory, "flow-music-" + digest(projectId) + ".json");
       const job = read(file);
+      const selected = selection;
+      selection = null;
       const pending = job ? {pending:true, pendingId:job.id} : {};
       if (action === "inspect") {
         connection = approval = null;
         const page = await driver({op:"inspect"}, signal);
         return connect(page, projectId, pending);
+      }
+      // A song from a different device has no local submission receipt.
+      // Keep the preview in memory, separate from all send approvals and jobs.
+      if (action === "reviewExisting") {
+        if (job) throw new Error(pendingMessage);
+        connection = approval = null;
+        const page = await driver({op:"locate"}, signal);
+        const {candidate,promptHash} = await driver({...page,op:"reviewExisting"}, signal);
+        if (!candidate || !hash.test(promptHash)) throw new Error("请选中原对话，最后一条请求需有一首可核对的歌曲。");
+        const selectionId = randomUUID();
+        selection = {page, projectId, selectionId, promptHash, candidate, expiresAt:now()+120_000};
+        return {selectionId, title:candidate.title, durationSec:candidate.durationSec, profile:page.profile};
+      }
+      if (action === "collectExisting") {
+        if (job || !selected || selected.selectionId !== args.selectionId || selected.projectId !== projectId ||
+            selected.expiresAt <= now()) throw new Error(stale);
+        const page = await driver({op:"locate"}, signal);
+        if (!samePage(page,selected.page)) throw new Error(stale);
+        const id = digest(JSON.stringify([identity(page),selected.candidate.id]));
+        const current = (arming=false) => !read(file) && (!arming || now() < selected.expiresAt);
+        return await receive(page, {id,promptHash:selected.promptHash}, selected.candidate, current);
       }
       if (action === "forget" || action === "collect") {
         if (!job || job.id !== args.pendingId) throw new Error("未找到对应的本机音乐任务。请重新连接。");
@@ -85,14 +108,19 @@ export function createFlowMusic({directory, verifyProject, save, mac,
         if (identity(page) !== job.session) throw new Error("请先选中原来的 Flow Music 账号和对话。");
         const candidate = await results.find(page, job, signal);
         if (!candidate) return {...pending, retryable:true, message:"尚未识别到唯一匹配的歌曲。可稍后再检查或从官网手动导入，请勿重复生成。"};
+        const result = await receive(page,job,candidate,()=>read(file)?.id===job.id);
+        fs.unlinkSync(file);
+        return result;
+      }
+      async function receive(page, source, candidate, current) {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(),"craft-music-"));
         const output = path.join(dir,"original.mp3");
         let listener;
         try {
           const directory = await downloads?.(signal);
-          await results.download(page, job, candidate, signal, () => {
+          await results.download(page, source, candidate, signal, () => {
             signal?.throwIfAborted();
-            if (listener || !release.isStillHeld() || read(file)?.id !== job.id) throw new Error(stale);
+            if (listener || !release.isStillHeld() || !current(true)) throw new Error(stale);
             listener = watch(candidate.title, output, {signal, format:"mp3", ...(directory ? {directory} : {})});
           });
           if (!listener) throw new Error("未启动本次 MP3 接收，请核对原作品。");
@@ -104,9 +132,8 @@ export function createFlowMusic({directory, verifyProject, save, mac,
               Math.abs(candidate.durationSec-info.durationSec) > 1.2))
             throw new Error("下载的音轨与官网不符，未导入。");
           verifyProject(projectId);
-          if (!release.isStillHeld() || read(file)?.id !== job.id) throw new Error(stale);
-          const saved = save(projectId, {buffer,...info}, candidate.title, job.id);
-          fs.unlinkSync(file);
+          if (!release.isStillHeld() || !current()) throw new Error(stale);
+          const saved = save(projectId, {buffer,...info}, candidate.title, source.id);
           return {...saved, pending:false};
         } finally {
           listener?.cancel();
@@ -135,6 +162,9 @@ export function createFlowMusic({directory, verifyProject, save, mac,
       if (!a || a.id !== args.approvalId || projectId !== a.projectId || args.acceptUnpriced !== true ||
           a.expiresAt <= now() || a.prompt !== args.prompt?.trim()) throw new Error(stale);
       signal?.throwIfAborted();
+      if (preflight) await preflight(signal);
+      signal?.throwIfAborted();
+      if (a.expiresAt <= now()) throw new Error(stale);
       const record = {id:randomUUID(), session:identity(a.page), promptHash:digest(a.prompt), createdAt:now()};
       // Write first: even if the process exits on the next line we never
       // automatically replay a potentially chargeable click on reconnect.

@@ -56,8 +56,8 @@ check_deps() {
 
   # Check Homebrew / standard dirs too (matches runtime GUI discovery)
   local py_bin=""
-  for cand in "${CRAFT_FLOW_PYTHON:-}" "/opt/homebrew/bin/python3" "/usr/local/bin/python3" "$(command -v python3 2>/dev/null || true)"; do
-    if [[ -n "$cand" && -x "$cand" ]]; then
+  for cand in "${CRAFT_FLOW_PYTHON:-}" "/opt/homebrew/bin/python3" "/usr/local/bin/python3" "/opt/local/bin/python3" "$HOME/.local/bin/python3" "$(command -v python3 2>/dev/null || true)"; do
+    if [[ -n "$cand" && -f "$cand" && -x "$cand" ]]; then
       if "$cand" -c "import PIL; v=tuple(int(x) for x in PIL.__version__.split('.')[:2]); exit(0 if v >= (9,1) else 1)" >/dev/null 2>&1; then
         py_bin="$cand"
         break
@@ -74,8 +74,8 @@ check_deps() {
   fi
 
   local ff_bin=""
-  for cand in "${CRAFT_FLOW_FFMPEG:-}" "/opt/homebrew/bin/ffmpeg" "/usr/local/bin/ffmpeg" "$(command -v ffmpeg 2>/dev/null || true)"; do
-    if [[ -n "$cand" && -x "$cand" ]]; then
+  for cand in "${CRAFT_FLOW_FFMPEG:-}" "/opt/homebrew/bin/ffmpeg" "/usr/local/bin/ffmpeg" "/opt/local/bin/ffmpeg" "$HOME/.local/bin/ffmpeg" "$(command -v ffmpeg 2>/dev/null || true)"; do
+    if [[ -n "$cand" && -f "$cand" && -x "$cand" ]]; then
       ff_bin="$cand"
       break
     fi
@@ -88,7 +88,7 @@ check_deps() {
 
   local chrome_bin=""
   for cand in "${CRAFT_FLOW_CHROME_PATH:-}" "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" "/Applications/Chromium.app/Contents/MacOS/Chromium" "/usr/bin/google-chrome" "/usr/bin/chromium"; do
-    if [[ -n "$cand" && -x "$cand" ]]; then
+    if [[ -n "$cand" && -f "$cand" && -x "$cand" ]]; then
       chrome_bin="$cand"
       break
     fi

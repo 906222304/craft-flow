@@ -8,6 +8,8 @@ const root=fileURLToPath(new URL("../",import.meta.url));
 const read=file=>readFileSync(resolve(root,file),"utf8");
 const {version, displayName}=JSON.parse(read("plugin.json"));
 const stable="0.3.6";
+// Public links follow the last uploaded preview. package-release separately enforces the candidate tag before publishing.
+const publishedPreview="0.4.8";
 
 test("Mac stable, Mac music preview and Windows preview have separate working download paths",()=>{
   for (const file of ["package.json","package-lock.json"]) assert.equal(JSON.parse(read(file)).version, version);
@@ -15,14 +17,15 @@ test("Mac stable, Mac music preview and Windows preview have separate working do
   assert.match(displayName,/Flow Music Preview/);
   assert.notEqual(version,stable);
   const url=download+stable+"/";
-  const musicTag="https://github.com/ZSeven-W/craft-flow/releases/tag/v"+version+"-preview";
-  const musicZip=download+version+"-preview/Craft-Flow-"+version+"-Mac-preview.zip";
+  const musicTag="https://github.com/ZSeven-W/craft-flow/releases/tag/v"+publishedPreview+"-preview";
+  const musicZip=download+publishedPreview+"-preview/Craft-Flow-"+publishedPreview+"-Mac-preview.zip";
   for (const guide of ["docs/INSTALL_AGENT.md","docs/FLOW_QUICKSTART.md"]) {
     assert.ok(read(guide).includes("]("+musicTag+")"),guide);
     assert.ok(read(guide).includes("/releases/tag/v"+stable+")"),guide);
   }
   const preview=read("docs/WINDOWS_QUICKSTART.md").match(/^# Craft Flow · Windows x64 预览版 (\d+\.\d+\.\d+)$/m)?.[1];
-  assert.ok(preview && preview!==stable);
+  assert.equal(preview,publishedPreview);
+  assert.notEqual(preview,stable);
   assert.ok(read("docs/INSTALL_AGENT.md").includes("/releases/tag/v"+preview+"-windows-preview)"));
   const windows=download+preview+"-windows-preview/Craft-Flow-"+preview+"-Windows-x64-preview.zip";
   for (const guide of ["README.md","docs/README.zh-CN.md"]) {

@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 const windows=process.platform==="win32";
 const PREFERRED_BIN_DIRS = windows ? [] :
   process.platform === "darwin"
-    ? ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"]
+    ? ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin", path.join(os.homedir(), ".local", "bin")]
     : ["/usr/local/bin"];
 const SYSTEM_FALLBACK_BIN_DIRS = windows ? [] : ["/usr/bin", "/bin"];
 
@@ -196,6 +196,7 @@ export function getRuntimeHealth(forceRefresh = false) {
   const nodeMajor = Number(String(process.versions.node || "0").split(".")[0]) || 0;
 
   cachedHealth = {
+    platform: process.platform, arch: process.arch,
     musicSession: ["darwin","win32"].includes(process.platform),
     backgroundMusic: ["darwin","win32"].includes(process.platform),
     nodeVersion: process.versions.node,
@@ -233,7 +234,7 @@ export function requireFfmpeg(featureLabel = "视频渲染") {
   const h = getRuntimeHealth();
   if (!h.ffmpegPath) {
     throw new Error(
-      `${featureLabel}需要本机 FFmpeg，但未检测到 ffmpeg（已检查 PATH、/opt/homebrew/bin、/usr/local/bin）。请执行 brew install ffmpeg 或设置环境变量 CRAFT_FLOW_FFMPEG。`
+      `${featureLabel}需要本机 FFmpeg，但未检测到 ffmpeg（已检查 PATH、/opt/homebrew/bin、/usr/local/bin、/opt/local/bin、~/.local/bin）。请执行 brew install ffmpeg 或设置环境变量 CRAFT_FLOW_FFMPEG。`
     );
   }
   return h.ffmpegPath;

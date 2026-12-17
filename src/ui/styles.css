@@ -3482,3 +3482,10 @@ input[type="range"]::-moz-range-thumb {
 .cf-update > :first-child { flex: 1 1 220px; overflow-wrap: anywhere; }
 .cf-update-note { color: var(--cf-text-2); margin-top: 3px; }
 .cf-update-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.cf-onboard { margin: 0; padding-inline-start: 1.5em; color: var(--cf-text-2); line-height: 1.65; }
+.cf-onboard li::marker { color: var(--cf-accent); font-weight: 600; }
+[data-download-folder] { border-block: 1px solid var(--cf-line); padding: 8px 0; overflow-wrap: anywhere; }
+[data-download-folder] small { flex: 1 1 100%; color: var(--cf-text-2); line-height: 1.5; }
+#cf-diagnostics textarea { width: 100%; min-width: 0; box-sizing: border-box; font-size: 11px; }
+#cf-diagnostics [role=status]:empty { display: none; }

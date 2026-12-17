@@ -25,7 +25,7 @@ function setup(st=fixture()){
       const id=ids.get(e);
       elements.set(id,e);
       nodes.push({parent,id,name:e.AXRole==="AXStaticText"?(e.AXValue??e.name):e.name,role:role[e.AXRole]||"Custom",
-        aria:e.AXSubrole?"dialog":"",value:e.AXRole==="AXTextArea"?e.AXValue:undefined,enabled:e.AXEnabled,
+        aria:e.AXSubrole?"dialog":e.aria||"",value:e.AXRole==="AXTextArea"?e.AXValue:undefined,enabled:e.AXEnabled,
         expanded:e.AXExpanded??(e.AXRole==="AXPopUpButton"?false:undefined),url:e.url,automationId:e.AXDOMIdentifier});
       e.children.forEach(c=>visit(c,id));
     }
@@ -130,4 +130,37 @@ test("Windows Music matches the exact song and arms the watcher before MP3",asyn
   await request({...q,op:"download",candidate},undefined,()=>actions.push("arm"));
   assert.deepEqual(actions,["musicPress","musicExpand","arm","musicPress"]);
   assert.deepEqual(st.events,["More options for Paper Boat","Expand Download","MP3"]);
+});
+
+test("Windows UIA may expose an inner play button inside the one song player",async()=>{
+  const st=conversation();
+  const inner=st.play.children[0];
+  inner.children[0]=st.button("Play Paper Boat");
+  const {request,actions}=setup(st);
+  const review=await request({...identity,op:"reviewExisting"});
+  assert.equal(review.candidate.id,songId);
+  assert.equal(review.promptHash,digest(draft.prompt));
+  assert.equal(review.prompt,undefined);
+  st.card.children.push(st.button("Play Paper Boat"));
+  assert.equal((await request({...identity,op:"reviewExisting"})).candidate,null);
+  assert.deepEqual(actions,[]);
+});
+
+test("UIA empty live text is not a dialog, but a message, child, or alertdialog blocks review",async()=>{
+  const st=conversation();
+  const live=st.make("AXStaticText","");
+  live.aria="alert";
+  st.doc.children.push(live);
+  const {request,actions}=setup(st);
+  const review=()=>request({...identity,op:"reviewExisting"});
+  assert.equal((await review()).candidate.id,songId);
+  live.AXValue="Please confirm";
+  await assert.rejects(review(),{macCode:"MENU"});
+  live.AXValue="";
+  live.children.push(st.button("Close"));
+  await assert.rejects(review(),{macCode:"MENU"});
+  live.children=[];
+  live.aria="alertdialog";
+  await assert.rejects(review(),{macCode:"MENU"});
+  assert.deepEqual(actions,[]);
 });

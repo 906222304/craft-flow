@@ -30,6 +30,12 @@ function updateTree(doc,nodes) {
     parent.children.push(item);
     index.set(node.id,item);
   }
+  // Chrome exposes an idle live region as an empty Text/alert leaf.
+  // Never dismiss a dialog, an alert with content, or a container.
+  for(const item of index.values()){
+    if(item.role==="Text" && item.aria==="alert" && item.name==="" && !item.value && !item.children.length)
+      item.AXRole="AXStaticText";
+  }
   return index;
 }
 
