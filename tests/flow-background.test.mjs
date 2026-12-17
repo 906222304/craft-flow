@@ -42,6 +42,22 @@ test("Background checks tolerate a 28 minute queue, then perform just one import
   assert.deepEqual([...new Set(log)],["macTrack","macImport"]);
 });
 
+test("A visible notice can persist for 29 minutes without ending or extending background checks",async()=>{
+  for(const finished of [true,false]){
+    const {monitor,flow,timers,tick,log}=fixture();
+    flow.check=()=>({stage:"waiting",siteNotice:true});
+    let imports=0;
+    assert.ok(trackOriginal(monitor,flow,target,()=>imports++));
+    for(let i=0;i<298;i++)await tick();
+    assert.equal(monitor.until(target.projectId,target.linkId),target.expires);
+    if(finished)flow.check=()=>({stage:"ready"});
+    await tick();
+    assert.equal(imports,Number(finished));
+    assert.equal(timers.size,0);
+    assert.ok(log.every(op=>op==="macTrack" || op==="macImport"));
+  }
+});
+
 test("Foreground takeover drains a pending read and cannot race an import",async()=>{
   const {monitor,flow,timers,tick,log}=fixture();
   let resolve;

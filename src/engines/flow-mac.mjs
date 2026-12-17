@@ -28,6 +28,7 @@ const errors = {
   DIRECT_VIDEO:"请在 Flow 空白输入框键入 /，点选 /video，看到 Describe the video 后回到插件查价。无需发送。",
   INPUT:"未能核实提示词或报价。请检查官网草稿，未点击生成。",
   COST:"未能核实单份价格或设置，未提交。",
+  SITE_ERROR:"Flow 官网显示出错，已暂停。请核对原项目，勿重复提交。插件未点击重试。",
   ITEM:"无法唯一识别本次作品。请在官网查看结果并拖入原件，不要重复生成。",
   DUPLICATE:"检测到同名作品，已停止自动取回。请打开原项目，按画面核对并下载原件，再点「导入作品」。无需重新生成。",
   ORIGINAL:"未识别到原始尺寸，未选择放大。请手动下载原件后拖入。",
@@ -45,7 +46,7 @@ const errors = {
 };
 function fail(code) {
   throw Object.assign(new Error(errors[code]||errors.PAGE),{macCode:code},
-    ["REVIEW","DIRECT_IMAGE","DIRECT_VIDEO","DUPLICATE"].includes(code) ? {code:"FLOW_"+code} : {});
+    ["REVIEW","DIRECT_IMAGE","DIRECT_VIDEO","DUPLICATE","SITE_ERROR"].includes(code) ? {code:"FLOW_"+code} : {});
 }
 // Both desktop drivers use the same confirmation, recovery and error contract.
 export {fail as failFlow};
@@ -54,7 +55,7 @@ const projectHash=id=>digest(JSON.stringify(["project",id??null]));
 const titleHash=title=>digest(JSON.stringify(["title",title]));
 const itemHash=item=>digest(JSON.stringify([item.mode,item.title]));
 const hashes=items=>items.map(itemHash).sort();
-const trackable=job=>!!(job?.tracking && !job.uncertain && !job.mediaHash);
+const trackable=job=>!!(job?.tracking && !job.siteError && !job.uncertain && !job.mediaHash);
 const manualActions=new Set(["macReview","macOpenOriginal","macCollect"]);
 function trackingView(job,stage="waiting",percent=null) {
   const view={tracking:true,linkId:job.id,mode:job.mode,expires:job.expires,stage};
@@ -64,7 +65,7 @@ function trackingView(job,stage="waiting",percent=null) {
 function trackBusy(){
   throw Object.assign(new Error(errors.BUSY),{code:"FLOW_TRACK_BUSY"});
 }
-const preSubmitFailures=new Set(["PERMISSION","CONNECT","CHANGED","MENU","MODEL","DRAFT","INPUT","COST","BUSY","CONTROL","PRECHECK","ACCOUNT"]);
+const preSubmitFailures=new Set(["PERMISSION","CONNECT","CHANGED","MENU","MODEL","DRAFT","INPUT","COST","BUSY","CONTROL","PRECHECK","ACCOUNT","SITE_ERROR"]);
 
 function runMac(payload, signal) {
   if(process.platform!=="darwin")return Promise.resolve({mac:"missing"});
@@ -174,11 +175,15 @@ function checkDuplicate(job,items,pin) {
 function inventoryKey({ref,items}) {
   return digest(JSON.stringify([ref.pid,ref.window,ref.doc,ref.url,ref.title,items.map(itemHash)]));
 }
-async function nextItem(before,mode,inspect,sleep,signal,progress) {
+async function nextItem(before,mode,inspect,sleep,signal,progress,now,expires) {
   let candidate;
-  for(let i=0;i<100;i++){
-    await sleep(3200,undefined,{signal});
-    const {items,percent,pending,queued,unavailable}=await inspect();
+  const interval=3200;
+  for(let i=0;i*interval<trackingLifetime && now()+interval<expires;i++){
+    await sleep(interval,undefined,{signal});
+    if(now()>=expires)break;
+    const {items,percent,pending,queued,unavailable,siteNotice}=await inspect();
+    if(now()>=expires)break;
+    if(siteNotice && !pending && i%4===0)progress(5,100,"Google Flow · 官网提示出错，仍在查收，请勿重试");
     if(unavailable){candidate=undefined;continue;}
     if(queued && i%4===0)progress(5,100,"Google Flow · 官网正在排队，请勿重复提交");
     if(Number.isInteger(percent) && percent>=0 && percent<=100){
@@ -446,6 +451,9 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,f
       }
     };
     const waiting=stage=>({view:trackingView(job,stage)});
+    // A notification is not a terminal outcome. Keep the same receipt and
+    // deadline, and let any actual progress or stable original take priority.
+    const notice=()=>({view:{...trackingView(job),siteNotice:true}});
     if(!state.ref)state.ref=(await locateResult(job,signal)).ref;
     const read=async()=>{
       signal?.throwIfAborted();
@@ -498,6 +506,7 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,f
         return waiting("waiting");
       }
       const baseline=JSON.stringify(hashes(snap.items))===JSON.stringify(job.beforeHashes);
+      if(snap.siteNotice && !snap.pending)return notice();
       if(baseline && (snap.queued || !snap.pending) && !job.woke && !job.reopened &&
          now()>=job.expires-29*60_000 && now()>=(state.retryWakeAt||0)){
         job.woke=true;
@@ -512,6 +521,10 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,f
       return {view:trackingView(job,snap.queued?"queued":snap.pending?"rendering":"waiting",snap.percent)};
     }catch(error){
       if(importing || signal?.aborted || now()>=job.expires)throw error;
+      if(error.macCode==="SITE_ERROR"){
+        state.ready=undefined;
+        return notice();
+      }
       if(error.macCode==="CLOSED" && !job.reopened && !state.lost){
         state.lost=true;
         state.ref=(await locateResult(job,signal)).ref;
@@ -580,6 +593,7 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,f
           ...(recovery.mediaHash?{attempted:true}:{}),
           ...(now()<recovery.expires && trackable(recovery)?{canTrack:true}:{}),
           recovery:{mode:recovery.mode,uncertain:recovery.uncertain,
+            ...(recovery.siteError?{siteError:true}:{}),
             otherProject:projectHash(projectId)!==recovery.projectHash}};
       }
       if(recovery && !["macTrack","macImport","macRecover","macPermission","macOpen"].includes(action))fail("REVIEW");
@@ -679,9 +693,10 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,f
         }catch(error){
           // A second candidate, a changed tab or a replaced result makes
           // automatic attribution unsafe, even after the panel restarts.
-          if(["ITEM","CHANGED","DUPLICATE"].includes(error.macCode) && now()<recovery.expires){
+          if(["ITEM","CHANGED","DUPLICATE","SITE_ERROR"].includes(error.macCode) && now()<recovery.expires){
             tracker=null;
             delete recovery.tracking;
+            if(error.macCode==="SITE_ERROR")recovery.siteError=true;
             persistJob(recovery);
           }
           throw error;
@@ -777,6 +792,7 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,f
           let snapshot;
           try {snapshot=await run({op:"wait",ref,prompt},signal);}
           catch(error){
+            if(!signal?.aborted && error.macCode==="SITE_ERROR")return {unavailable:true,siteNotice:true};
             // Chrome can briefly replace the accessibility tree. Re-read
             // only the bound document. Never tolerate a changed identity.
             if(!signal?.aborted && ["PAGE","CONTROL"].includes(error.macCode) && ++missingReads<=3){
@@ -821,11 +837,12 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,f
           }
           return snapshot;
         };
-        title=await nextItem(submitted.items,mode,track,sleep,signal,progress);
+        title=await nextItem(submitted.items,mode,track,sleep,signal,progress,now,recovery.expires);
         if(recovery.accountHash){
           const fresh=await accounts.read(ref,signal,recovery.accountHash);
           if(fresh.pending || recoveredTitle(recovery,fresh.items)!==title)fail("ITEM");
         }
+        if(now()>=recovery.expires)fail("RESUME");
         recovery.mediaHash=itemHash({mode,title});
         rememberJob();
       }else if(action==="latest"){
@@ -845,6 +862,12 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,f
         if(link && ["quote","macModels","generate","latest"].includes(action))link.account=undefined;
       }
       if(submittedHere){
+        if(error.macCode==="SITE_ERROR" && recovery){
+          recovery.siteError=true;
+          delete recovery.tracking;
+          rememberJob();
+          throw error;
+        }
         if(error instanceof OriginalDownloadError)throw Object.assign(error,{code:"FLOW_RECOVER"});
         const message=error.macCode==="DUPLICATE" ? errors.DUPLICATE : "已点击生成，尚未确认导入。请打开原项目核对结果，不要重复生成。";
         throw Object.assign(new Error(message),{code:"FLOW_RECOVER"});

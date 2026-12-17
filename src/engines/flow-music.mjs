@@ -17,6 +17,25 @@ const hash = /^[0-9a-f]{64}$/;
 const samePage = (a, b) => a.profile === b.profile && a.model === b.model &&
   a.ref.pid === b.ref.pid && a.ref.doc === b.ref.doc && a.ref.window === b.ref.window && a.ref.url === b.ref.url;
 
+export function readMusicReceipt(file) {
+  const st = fs.lstatSync(file, {throwIfNoEntry:false});
+  if (!st) return null;
+  try {
+    if (!st.isFile() || st.nlink !== 1 || st.size > 2048 || (process.platform !== "win32" && (st.mode & 0o077)) ||
+        (process.getuid && st.uid !== process.getuid())) throw new Error();
+    const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+    try {
+      const check = fs.fstatSync(fd);
+      if (st.ino !== check.ino || st.dev !== check.dev || st.size !== check.size) throw new Error();
+      const job = JSON.parse(fs.readFileSync(fd,"utf8"));
+      if (typeof job.session !== "string" || typeof job.promptHash !== "string" || typeof job.id !== "string" ||
+          !hash.test(job.session) || !hash.test(job.promptHash) || !/^[a-f0-9-]{36}$/.test(job.id) ||
+          !Number.isSafeInteger(job.createdAt)) throw new Error();
+      return job;
+    } finally { fs.closeSync(fd); }
+  } catch { throw new Error("无法核实本地音乐任务，请查看原对话，避免重复生成。"); }
+}
+
 // Bind all billing decisions to a private in-memory record. The UI never
 // supplies a Chrome target, a download path, a balance or a site account.
 export function createFlowMusic({directory, verifyProject, save, mac,
@@ -38,24 +57,6 @@ export function createFlowMusic({directory, verifyProject, save, mac,
     connection = {page, projectId, connectionId, expiresAt:now() + 15*60_000};
     return {connectionId, profile, model, credits, plan, grantPending, ...pending};
   }
-  function read(file) {
-    const st = fs.lstatSync(file, {throwIfNoEntry:false});
-    if (!st) return null;
-    try {
-      if (!st.isFile() || st.nlink !== 1 || st.size > 2048 || (process.platform !== "win32" && (st.mode & 0o077)) ||
-          (process.getuid && st.uid !== process.getuid())) throw new Error();
-      const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
-      try {
-        const check = fs.fstatSync(fd);
-        if (st.ino !== check.ino || st.dev !== check.dev || st.size !== check.size) throw new Error();
-        const job = JSON.parse(fs.readFileSync(fd,"utf8"));
-        if (!hash.test(job.session) || !hash.test(job.promptHash) || !/^[a-f0-9-]{36}$/.test(job.id) ||
-            !Number.isSafeInteger(job.createdAt)) throw new Error();
-        return job;
-      } finally { fs.closeSync(fd); }
-    } catch { throw new Error("无法核实本地音乐任务，请查看原对话，避免重复生成。"); }
-  }
-
   return async function request(args, signal) {
     const {projectId, action} = args;
     signal?.throwIfAborted();
@@ -65,7 +66,7 @@ export function createFlowMusic({directory, verifyProject, save, mac,
     const release = acquirePackLock(directory, "flow-music");
     try {
       const file = path.join(directory, "flow-music-" + digest(projectId) + ".json");
-      const job = read(file);
+      const job = readMusicReceipt(file);
       const selected = selection;
       selection = null;
       const pending = job ? {pending:true, pendingId:job.id} : {};
@@ -92,7 +93,7 @@ export function createFlowMusic({directory, verifyProject, save, mac,
         const page = await driver({op:"locate"}, signal);
         if (!samePage(page,selected.page)) throw new Error(stale);
         const id = digest(JSON.stringify([identity(page),selected.candidate.id]));
-        const current = (arming=false) => !read(file) && (!arming || now() < selected.expiresAt);
+        const current = (arming=false) => !readMusicReceipt(file) && (!arming || now() < selected.expiresAt);
         return await receive(page, {id,promptHash:selected.promptHash}, selected.candidate, current);
       }
       if (action === "forget" || action === "collect") {
@@ -108,7 +109,7 @@ export function createFlowMusic({directory, verifyProject, save, mac,
         if (identity(page) !== job.session) throw new Error("请先选中原来的 Flow Music 账号和对话。");
         const candidate = await results.find(page, job, signal);
         if (!candidate) return {...pending, retryable:true, message:"尚未识别到唯一匹配的歌曲。可稍后再检查或从官网手动导入，请勿重复生成。"};
-        const result = await receive(page,job,candidate,()=>read(file)?.id===job.id);
+        const result = await receive(page,job,candidate,()=>readMusicReceipt(file)?.id===job.id);
         fs.unlinkSync(file);
         return result;
       }

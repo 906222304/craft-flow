@@ -31,11 +31,12 @@ export function accountButton(disabled:string) {
   return `<button type="button" class="cf-chip" data-flow-accounts ${disabled}>${t("切换账号","Switch account")}</button>`;
 }
 
-export function currentAccount(esc:Escape, account:FlowAccount | undefined, disabled:string) {
+export function currentAccount(esc:Escape, account:FlowAccount | undefined, disabled:string, title?:string) {
   return `<div class="cf-flow-owner">
     <div>
       <b data-flow-account-current>${disabled ? t("正在核对账号…","Checking account…") : account?.email ? esc(account.email) : t("未核实账号","Account not verified")}</b>
       ${disabled ? "" : `<span data-flow-account-credits>${account?.email ? balance(account.credits) : t("请检查连接","Check connection")}</span>`}
+      ${!disabled && account?.email && title ? `<span class="cf-flow-account-project">${t("项目 · ","Project · ")}${esc(title)}</span>` : ""}
     </div>
     ${accountButton(disabled)}
   </div>`;

@@ -3496,6 +3496,21 @@ input[type="range"]::-moz-range-thumb {
 [data-download-folder] small { flex: 1 1 100%; color: var(--cf-text-2); line-height: 1.5; }
 #cf-diagnostics textarea { width: 100%; min-width: 0; box-sizing: border-box; font-size: 11px; }
 #cf-diagnostics [role=status]:empty { display: none; }
+
+/* Flow task history shares the host's colors and supports a narrow side panel. */
+.cf-tasks { width:min(540px,100%); }
+.cf-tasks > * { flex-shrink:0; }
+.cf-tasks .cf-modal-title { margin-right:auto; }
+.cf-tasks h4, .cf-tasks p, .cf-flow-checks p { margin:0; }
+.cf-tasks h4 { font-size:12px; }
+.cf-tasks ul { list-style:none; padding:0; margin:0; }
+.cf-tasks li { display:flex; flex-wrap:wrap; align-items:center; gap:9px; padding:12px 0; border-top:1px solid var(--cf-line); }
+.cf-tasks li div { display:grid; gap:4px; min-width:0; flex:1 1 155px; overflow-wrap:anywhere; }
+.cf-tasks p, .cf-tasks li, .cf-flow-checks { font-size:12px; line-height:1.55; }
+.cf-tasks p, .cf-tasks small, .cf-flow-checks { color:var(--cf-text-2); }
+.cf-flow-checks > div { display:flex; gap:4px 12px; flex-wrap:wrap; }
+.cf-tasks .cf-task-notice, .cf-flow-checks .cf-task-notice { color:var(--cf-accent-hover); }
+.cf-flow-owner .cf-flow-account-project { overflow-wrap:anywhere; white-space:normal; }
 </style>
   </head>
   <body>
@@ -3510,7 +3525,804 @@ input[type="range"]::-moz-range-thumb {
       __defProp(target, name, { get: all[name], enumerable: true });
   };
 
-  // node_modules/@modelcontextprotocol/client/dist/chunk-DYPzFuB5.mjs
+  // src/ui/i18n.ts
+  var userPref = "auto";
+  var hostLocale = "";
+  var activeLang = "en";
+  function normalizeLang(raw) {
+    if (typeof raw !== "string") return null;
+    const s = raw.trim().toLowerCase();
+    if (!s || s === "auto") return null;
+    if (s === "zh" || s.startsWith("zh-") || s.startsWith("zh_")) return "zh";
+    if (s === "en" || s.startsWith("en-") || s.startsWith("en_")) return "en";
+    return "en";
+  }
+  function recomputeLang() {
+    if (userPref === "en" || userPref === "zh") {
+      activeLang = userPref;
+    } else {
+      const fromHost = normalizeLang(hostLocale);
+      const fromNav = typeof navigator !== "undefined" ? normalizeLang(navigator.language || navigator.userLanguage) : null;
+      activeLang = fromHost || fromNav || "en";
+    }
+    if (typeof document !== "undefined" && document.documentElement) {
+      document.documentElement.lang = activeLang === "en" ? "en" : "zh-CN";
+    }
+    return activeLang;
+  }
+  function initLocale(initialHostLocale, savedPref) {
+    if (typeof initialHostLocale === "string" && initialHostLocale.trim()) {
+      hostLocale = initialHostLocale.trim();
+    }
+    if (savedPref === "en" || savedPref === "zh" || savedPref === "auto") {
+      userPref = savedPref;
+    }
+    return recomputeLang();
+  }
+  function setHostLocale(locale) {
+    const prev = activeLang;
+    if (typeof locale === "string" && locale.trim()) {
+      hostLocale = locale.trim();
+    }
+    return recomputeLang() !== prev;
+  }
+  function setUserLocalePref(pref) {
+    const prev = activeLang;
+    userPref = pref === "en" || pref === "zh" ? pref : "auto";
+    return recomputeLang() !== prev;
+  }
+  function getLang() {
+    return activeLang;
+  }
+  function isEn() {
+    return activeLang === "en";
+  }
+  function t(zh, en) {
+    return activeLang === "en" ? en : zh;
+  }
+  function pickModLabel(m2) {
+    return activeLang === "en" ? m2?.enShortLabel || m2?.enLabel || m2?.label || "" : m2?.label || m2?.enShortLabel || "";
+  }
+  function pickModTitle(m2) {
+    return activeLang === "en" ? m2?.enLabel || m2?.zhLabel || m2?.label || "" : m2?.zhLabel || m2?.enLabel || m2?.label || "";
+  }
+  function pickModEngine(m2) {
+    return activeLang === "en" ? m2?.enEngine || m2?.engine || "" : m2?.engine || m2?.enEngine || "";
+  }
+  function pickModSummary(m2) {
+    return activeLang === "en" ? m2?.enSummary || m2?.summary || "" : m2?.summary || m2?.enSummary || "";
+  }
+  function pickModUseCase(m2) {
+    return activeLang === "en" ? m2?.enUseCase || m2?.useCase || "" : m2?.useCase || m2?.enUseCase || "";
+  }
+  function pickModBadge(m2) {
+    return activeLang === "en" ? m2?.enBadge || m2?.badge || "" : m2?.badge || m2?.enBadge || "";
+  }
+  function pickPackTitle(p2) {
+    return activeLang === "en" ? p2?.name || p2?.zhName || p2?.id || "" : p2?.zhName || p2?.name || p2?.id || "";
+  }
+  function pickPackDesc(p2) {
+    return activeLang === "en" ? p2?.enDescription || p2?.description || "" : p2?.description || p2?.enDescription || "";
+  }
+  function pickPackUseCase(p2) {
+    return activeLang === "en" ? p2?.enUseCase || p2?.useCase || "" : p2?.useCase || p2?.enUseCase || "";
+  }
+  function pickPackTags(p2) {
+    return activeLang === "en" ? Array.isArray(p2?.enTags) && p2.enTags.length ? p2.enTags : p2?.tags || [] : p2?.tags || [];
+  }
+  function pickCatLabel(c2) {
+    return activeLang === "en" ? c2?.enLabel || c2?.label || c2?.id || "" : c2?.label || c2?.enLabel || c2?.id || "";
+  }
+
+  // src/ui/flow-tasks.ts
+  function setupStatus(info, warningsOnly = false) {
+    if (!info) return "";
+    const win = info.platform === "win32";
+    const issues = [];
+    if (info.access === "chrome") issues.push(t("\u5B89\u88C5\u6216\u6253\u5F00 Google Chrome\u3002", "Install or open Google Chrome."));
+    if (info.access === "permission") issues.push(win ? t("\u8BF7\u7528\u666E\u901A\u6743\u9650\u6253\u5F00 Chrome \u548C Antigravity\u3002", "Open Chrome and Antigravity without administrator privileges.") : t("\u8BF7\u5728\u7CFB\u7EDF\u8BBE\u7F6E\u7684\u300C\u9690\u79C1\u4E0E\u5B89\u5168\u6027 \u2192 \u8F85\u52A9\u529F\u80FD\u300D\u4E2D\u5141\u8BB8 Antigravity\u3002", "Allow Antigravity in System Settings \u2192 Privacy & Security \u2192 Accessibility."));
+    if (info.access === "unavailable") issues.push(t("\u672A\u80FD\u68C0\u6D4B Chrome\uFF0C\u8BF7\u91CD\u65B0\u68C0\u67E5\u672C\u673A\u7EC4\u4EF6\u3002", "Could not check Chrome. Recheck the desktop components."));
+    if (!info.folder) issues.push(t("\u5728 Google Flow \u9762\u677F\u4E2D\u91CD\u65B0\u9009\u62E9 Chrome \u4E0B\u8F7D\u76EE\u5F55\u3002", "Choose your Chrome download folder in the Google Flow panel."));
+    if (!info.video) issues.push(t("\u89C6\u9891\u5BFC\u5165\u4E0D\u53EF\u7528\u3002\u8BF7\u68C0\u67E5\u5A92\u4F53\u7EC4\u4EF6\u6216\u5B89\u88C5 FFmpeg \u548C FFprobe\u3002", "Video import unavailable. Check media components or install FFmpeg and FFprobe."));
+    if (!issues.length && warningsOnly) return "";
+    const checks = [
+      [t("Chrome \u4E0E\u6743\u9650", "Chrome & access"), info.access === "ready"],
+      [t("\u4E0B\u8F7D\u76EE\u5F55", "Downloads"), info.folder],
+      [t("\u89C6\u9891\u5BFC\u5165", "Video import"), info.video]
+    ];
+    return '<div class="cf-flow-checks"><div>' + checks.map(([name, ok]) => '<span class="' + (ok ? "" : "cf-task-notice") + '">' + (ok ? "\u2713 " : "! ") + name + "</span>").join("") + "</div>" + issues.map((s) => "<p>" + s + "</p>").join("") + (!info.ffmpeg && info.video && !warningsOnly ? "<p>" + t("\u89C6\u9891\u5BFC\u5165\u53EF\u7528\u3002\u5B8C\u6574\u65F6\u95F4\u7EBF\u5BFC\u51FA\u8FD8\u9700 FFmpeg \u548C FFprobe\u3002", "Video import is ready. Full timeline export also needs FFmpeg and FFprobe.") + "</p>" : "") + "</div>";
+  }
+  function status(row) {
+    const labels = {
+      saved: t("\u5DF2\u5BFC\u5165", "Imported"),
+      downloads: t("\u4E0B\u8F7D\u672A\u5B8C\u6210\uFF0C\u8BF7\u6838\u5BF9\u4FDD\u5B58\u76EE\u5F55", "Download incomplete. Check your folder."),
+      siteError: t("\u5B98\u7F51\u62A5\u9519\uFF0C\u8BF7\u6838\u5BF9\u539F\u9879\u76EE\uFF0C\u52FF\u91CD\u590D\u63D0\u4EA4", "Flow showed an error. Check the original project before resubmitting."),
+      siteNotice: t("\u5B98\u7F51\u63D0\u793A\u51FA\u9519\uFF0C\u4ECD\u5728\u67E5\u6536\uFF0C\u8BF7\u52FF\u91CD\u8BD5", "Flow showed an error. Still checking. Please don\u2019t retry."),
+      importing: t("\u6B63\u5728\u53D6\u56DE\u539F\u4EF6\uFF0C\u8BF7\u7B49\u5F85\u5BFC\u5165\u5B8C\u6210", "Retrieving the original. Waiting for import to finish."),
+      account: t("\u8BF7\u6838\u5BF9\u539F\u8D26\u53F7\u548C\u9879\u76EE\u7A97\u53E3", "Check the original account and project window."),
+      match: t("\u672A\u80FD\u552F\u4E00\u5339\u914D\uFF0C\u8BF7\u6838\u5BF9\u539F\u4EF6", "No unique match. Review the original."),
+      verification: t("\u672A\u80FD\u786E\u8BA4\u63D0\u4EA4\uFF0C\u8BF7\u5148\u6838\u5BF9\u5B98\u7F51", "Submission unverified. Check Flow first."),
+      interrupted: t("\u68C0\u67E5\u4E2D\u65AD\uFF0C\u8BF7\u6838\u5BF9\u539F\u9879\u76EE", "Check interrupted. Review the original project."),
+      stopped: t("\u5DF2\u505C\u6B62\u672C\u673A\u8DDF\u8E2A", "Local tracking stopped"),
+      attempted: t("\u5DF2\u5C1D\u8BD5\u4E0B\u8F7D\uFF0C\u8BF7\u6838\u5BF9\u539F\u4EF6", "Download attempted. Check the original."),
+      manual: t("\u81EA\u52A8\u68C0\u67E5\u5DF2\u7ED3\u675F\uFF0C\u4ECD\u53EF\u67E5\u627E", "Automatic checks ended. Review available."),
+      uncertain: t("\u63D0\u4EA4\u72B6\u6001\u4E0D\u660E\uFF0C\u8BF7\u52FF\u91CD\u53D1", "Submission unconfirmed. Do not resubmit."),
+      paused: t("\u7B49\u5F85\u6838\u5BF9", "Needs review"),
+      monitoring: t("\u540E\u53F0\u68C0\u67E5\u4E2D", "Checking in background"),
+      ready: t("\u6B63\u5728\u53D6\u56DE", "Importing"),
+      queued: t("\u5B98\u7F51\u6392\u961F\u4E2D", "Queued in Flow"),
+      waiting: t("\u7B49\u5F85\u4F5C\u54C1", "Waiting for result"),
+      rendering: t("\u6B63\u5728\u751F\u6210", "Generating")
+    };
+    return (labels[row.stage || row.state] || labels.paused) + (row.percent != null ? " \xB7 " + row.percent + "%" : "");
+  }
+  function taskModal(data, failed, esc3, close) {
+    const heading = t("Flow \u4EFB\u52A1\u4E2D\u5FC3", "Flow tasks");
+    function rows(entries, pending) {
+      return entries.map((row, index) => {
+        const mode = row.mode === "image" ? t("\u56FE\u7247", "Image") : row.mode === "video" ? t("\u89C6\u9891", "Video") : t("\u97F3\u4E50", "Music");
+        const action = pending ? row.mode === "music" ? t("\u524D\u5F80\u97F3\u4E50", "Open music") : row.state === "monitoring" ? t("\u63A5\u7BA1\u68C0\u67E5", "Take over") : t("\u6838\u5BF9\u4F5C\u54C1", "Review") : t("\u6253\u5F00\u5DE5\u7A0B", "Open project");
+        const date5 = (time3) => esc3(new Date(time3).toLocaleString(void 0, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }));
+        return "<li><div><b>" + mode + " \xB7 " + esc3(row.title || t("\u672A\u627E\u5230\u539F\u5DE5\u7A0B", "Original project unavailable")) + '</b><span class="' + (pending || row.state === "saved" ? "" : "cf-task-notice") + '">' + esc3(status(row)) + "</span><small>" + date5(row.time) + (row.until ? t(" \xB7 \u53EF\u67E5\u627E\u5230 ", " \xB7 Review until ") + date5(row.until) : "") + "</small></div>" + (row.projectId && row.state !== "importing" ? '<button type="button" class="cf-chip" data-task-row="' + (pending ? "p" : "r") + index + '">' + action + "</button>" : "") + "</li>";
+      }).join("");
+    }
+    return '<div role="dialog" aria-modal="true" aria-labelledby="cf-tasks-title" class="cf-modal cf-tasks"><div class="cf-modal-head"><h3 class="cf-modal-title" id="cf-tasks-title">' + heading + '</h3><button type="button" class="cf-chip" id="btn-tasks-refresh">' + t("\u5237\u65B0", "Refresh") + '</button><button type="button" class="cf-icon-btn" id="btn-close-modal" aria-label="' + t("\u5173\u95ED", "Close") + '">' + close + "</button></div>" + (!data ? '<p role="status">' + (failed ? t("\u65E0\u6CD5\u8BFB\u53D6\u8BB0\u5F55\uFF0C\u8BF7\u5237\u65B0\u3002", "Could not load tasks. Refresh to retry.") : t("\u6B63\u5728\u8BFB\u53D6\u672C\u673A\u8BB0\u5F55\u2026", "Reading local records\u2026")) + "</p>" : "<p>" + t("\u8FD9\u91CC\u53EA\u67E5\u770B\u672C\u673A\u8BB0\u5F55\u3002\u63A5\u7BA1\u68C0\u67E5\u4F1A\u6682\u505C\u540E\u53F0\u8DDF\u8E2A\uFF0C\u4E0D\u4F1A\u91CD\u65B0\u63D0\u4EA4\u3002", "This list uses local records. Taking over pauses background checks without resubmitting.") + "</p>" + (data.incomplete ? '<p class="cf-task-notice">' + t("\u90E8\u5206\u8BB0\u5F55\u65E0\u6CD5\u8BFB\u53D6\uFF0C\u8BF7\u5148\u6838\u5BF9\u5B98\u7F51\uFF0C\u907F\u514D\u91CD\u590D\u751F\u6210\u3002", "Some records are unavailable. Check Flow before creating again.") + "</p>" : "") + "<h4>" + t("\u5F85\u53D6\u56DE", "Pending") + " \xB7 " + data.pending.length + "</h4>" + (data.pending.length ? "<ul>" + rows(data.pending, true) + "</ul>" : "<p>" + t("\u6CA1\u6709\u5F85\u53D6\u56DE\u7684\u4F5C\u54C1\u3002", "No pending imports.") + "</p>") + "<h4>" + t("\u6700\u8FD1\u8BB0\u5F55", "Recent activity") + "</h4>" + (data.recent.length ? "<ul>" + rows(data.recent, false) + "</ul>" : "<p>" + t("\u540E\u7EED\u7684\u53D6\u56DE\u7ED3\u679C\u4F1A\u663E\u793A\u5728\u8FD9\u91CC\u3002", "Future import results will appear here.") + "</p>")) + "</div>";
+  }
+
+  // src/ui/modules/audio-panel.ts
+  var VOICE_EN_LABELS = {
+    Kore: "Kore \xB7 Calm & Articulate",
+    Puck: "Puck \xB7 Bright & Natural",
+    Charon: "Charon \xB7 Deep & Resonant",
+    Aoede: "Aoede \xB7 Warm Narrator",
+    Fenrir: "Fenrir \xB7 Cinematic Trailer",
+    Zephyr: "Zephyr \xB7 Crisp & Airy",
+    Leda: "Leda \xB7 Soft & Relaxed",
+    Orus: "Orus \xB7 Sharp Broadcast"
+  };
+  var MiB = 1024 * 1024;
+  var MUSIC_CHECK_DELAYS = [12e3, 18e3, 25e3, 35e3];
+  function hasGeminiKey(state2) {
+    const api = state2.apiStatus;
+    return api?.configured && api.effectiveAuthMode !== "vertex_adc" && api.hasApiKey !== false;
+  }
+  function canChooseKeyOnce(state2) {
+    const api = state2.apiStatus;
+    return api?.effectiveAuthMode === "vertex_adc" && api.hasApiKey === true && api.baseUrl === "https://generativelanguage.googleapis.com";
+  }
+  function draftFor(state2) {
+    if (!state2.audDraft || state2.audDraft.projectId !== state2.project?.id) {
+      if (state2.audDraft) {
+        stopMusicChecks(state2.audDraft);
+        state2.audMusicPrompt = state2.audTtsText = "";
+      }
+      state2.audDraft = {
+        projectId: state2.project?.id,
+        source: state2.audioTab === "tts" ? "tts" : hasGeminiKey(state2) ? "music" : "flow",
+        model: "lyria-4",
+        instrumental: true
+      };
+    }
+    const draft = state2.audDraft;
+    if (draft.flowPending && draft.backgroundUntil) {
+      const saved = state2.project?.audioTracks?.find((track) => track.musicJobId === draft.flowPending);
+      if (saved) {
+        disconnectMusic(draft);
+        draft.flowPending = draft.flowPrompt = draft.flowPromptProfile = draft.backgroundUntil = void 0;
+        draft.flowNote = state2.project.timeline?.bgmPath === saved.path ? t("\u914D\u4E50\u5DF2\u4FDD\u5B58\u5E76\u52A0\u5165\u65F6\u95F4\u7EBF\u3002", "Track saved and added to the timeline.") : t("\u65B0\u914D\u4E50\u5DF2\u4FDD\u5B58\u5230\u5DE5\u7A0B\u97F3\u8F68\uFF0C\u4FDD\u7559\u4E86\u539F\u914D\u4E50\u3002", "Track saved. Existing timeline music was kept.");
+      }
+    }
+    return draft;
+  }
+  function showFlowMusic(state2) {
+    state2.activeModule = "audio";
+    draftFor(state2).source = "flow";
+  }
+  function editable(track) {
+    return track?.kind === "music" && track.model === "lyria-4" && track.canEdit === true;
+  }
+  function renderMusicSession({ esc: esc3 }, draft) {
+    const { flowConnection: page, flowPending, flowApproval } = draft;
+    const balance2 = page?.credits == null ? t("\u672A\u77E5", "unknown") : String(page.credits);
+    const promptLabel = t("\u914D\u4E50\u63CF\u8FF0", "Music description");
+    return `
+    <div class="cf-aud-actions">
+      <button type="button" class="cf-btn ${page || flowPending ? "" : "cf-btn-primary"}" id="btn-music-connect">${t("\u8FDE\u63A5\u5F53\u524D\u97F3\u4E50\u5BF9\u8BDD", "Connect current music chat")}</button>
+      ${!flowPending && !flowApproval ? `<button type="button" class="cf-chip" id="btn-music-existing">${t("\u67E5\u627E\u5BF9\u8BDD\u91CC\u7684\u6210\u66F2", "Find existing track")}</button>` : ""}
+      ${page || flowPending || draft.song ? "" : `<span class="cf-card-sub">${t("Chrome \u5DF2\u663E\u793A\u97F3\u4E50\u5BF9\u8BDD\u65F6\uFF0C\u76F4\u63A5\u8FDE\u63A5\u5373\u53EF\u3002\u82E5\u505C\u5728\u9996\u9875\uFF0C\u70B9\u300C\u6253\u5F00 Flow Music\u300D\u8FDB\u5165\u5DE5\u4F5C\u5BA4\uFF0C\u6309\u5B98\u7F51\u63D0\u793A\u767B\u5F55\u3002", "If your chat is already open in Chrome, connect here. From the homepage, choose Open Flow Music to enter the studio. Sign in only if prompted.")}</span>`}
+    </div>
+    ${draft.song ? `<div class="cf-aud-actions">
+      <strong>@${esc3(draft.song.profile)} \xB7 ${esc3(draft.song.title)} \xB7 ${draft.song.durationSec}s</strong>
+      <button type="button" id="btn-music-receive" class="cf-btn cf-btn-primary">${t("\u53D6\u56DE\u8FD9\u9996 MP3", "Import this MP3")}</button>
+      <p class="cf-card-sub">${t("\u53EA\u53D6\u56DE\u5F53\u524D\u5BF9\u8BDD\u6700\u540E\u4E00\u6761\u8BF7\u6C42\u5BF9\u5E94\u7684\u6B4C\u66F2\u3002\u8BF7\u5728\u4E24\u5206\u949F\u5185\u786E\u8BA4\uFF0C\u6700\u591A\u7B49\u5F85\u4E0B\u8F7D 60 \u79D2\u3002\u4E0D\u53D1\u9001\u65B0\u8BF7\u6C42\u3002", "Check the last song in this chat and confirm within two minutes. Download waits up to 60 seconds. No new generation.")}</p>
+    </div>` : ""}
+    ${page ? `<div>
+      <p class="cf-card-title">@${esc3(page.profile)} \xB7 ${esc3(page.model || t("\u672A\u8BC6\u522B\u6A21\u578B", "Model unknown"))}${page.plan ? " \xB7 " + esc3(page.plan) : ""}</p>
+      <p class="cf-card-sub">${t("\u97F3\u4E50\u79EF\u5206\u4F59\u989D", "Music credit balance")} ${esc3(balance2)} \xB7 ${t("\u5355\u6B21\u6263\u70B9\u672A\u77E5\uFF0C\u4F59\u989D\u53EF\u80FD\u5EF6\u8FDF\u66F4\u65B0\u3002\u4E0E\u56FE\u7247\u3001\u89C6\u9891\u5206\u5F00\u8BA1\u7B97\u3002", "Cost per request unknown. Balance updates may be delayed. Music credits are separate from images and videos.")}</p>
+      ${page.grantPending ? `<p class="cf-card-sub">${t("\u5B98\u7F51\u63D0\u793A\u5C1A\u672A\u6388\u6743 Google One \u4F1A\u5458\u6743\u76CA\u3002\u9700\u8981\u4F7F\u7528\u4F1A\u5458\u6743\u76CA\u65F6\uFF0C\u8BF7\u5728\u5B98\u7F51\u6388\u6743\u540E\u91CD\u65B0\u8FDE\u63A5\u3002", "Google One access is pending. To use your benefits, grant access on the site and reconnect.")}</p>` : ""}
+    </div>` : ""}
+    ${draft.flowNote ? `<p class="cf-card-sub" role="status">${esc3(draft.flowNote)}</p>` : ""}
+    ${flowApproval || flowPending ? `<p class="cf-card-sub">${t("\u53EA\u4E0B\u8F7D\u552F\u4E00\u5339\u914D\u7684 MP3\uFF0C\u6700\u591A 60 \u79D2\u5185\u53EA\u8BC6\u522B\u672C\u6B21\u4E0B\u8F7D\u3002\u65F6\u95F4\u7EBF\u6CA1\u6709\u914D\u4E50\u65F6\u81EA\u52A8\u52A0\u5165\uFF0C\u5DF2\u6709\u914D\u4E50\u65F6\u4EC5\u4FDD\u5B58\u5230\u5DE5\u7A0B\u97F3\u8F68\u3002", "Only a unique MP3 match is downloaded. Craft Flow watches for that download alone for up to 60 seconds. If the timeline already has music, the new track stays in Project tracks. Otherwise it goes straight to the timeline.")}</p>` : ""}
+    ${flowPending ? `
+      <p class="cf-card-sub">${draft.backgroundUntil && Date.now() < draft.backgroundUntil ? t("\u53EF\u5207\u6362\u9762\u677F\u3002\u63D2\u4EF6\u5C06\u5728 30 \u5206\u949F\u5185\u5C1D\u8BD5\u67E5\u6536\uFF0C\u4FDD\u7559 Chrome \u539F\u5BF9\u8BDD\u3002\u624B\u52A8\u68C0\u67E5\u5C06\u63A5\u7BA1\u672C\u6B21\u67E5\u6536\u3002", "You can switch panels. Keep the original Chrome chat selected for checks over the next 30 minutes. A manual check takes over.") : draft.flowCheck ? t("\u6B63\u5728\u7B49\u5F85\u81EA\u52A8\u53D6\u56DE\u3002\u8BF7\u4FDD\u6301\u672C\u9762\u677F\u6253\u5F00\uFF0C\u5E76\u5728 Chrome \u9009\u4E2D\u539F\u5BF9\u8BDD\u3002\u624B\u52A8\u68C0\u67E5\u4F1A\u505C\u6B62\u81EA\u52A8\u67E5\u6536\u3002", "Waiting to retrieve your music automatically. Keep this panel open and the original Chrome chat selected. Checking manually stops automatic checks.") : t("\u8BF7\u9009\u4E2D\u539F\u5BF9\u8BDD\uFF0C\u70B9\u51FB\u300C\u68C0\u67E5\u4F5C\u54C1\u300D\u53D6\u56DE\u914D\u4E50\uFF0C\u4E5F\u53EF\u624B\u52A8\u5BFC\u5165\u3002", "Select the original chat and check for your track, or import it manually.")}</p>
+      <div class="cf-aud-actions">
+        <button type="button" class="cf-btn cf-btn-primary" id="btn-music-collect">${t("\u68C0\u67E5\u4F5C\u54C1", "Check track")}</button>
+        <button type="button" class="cf-chip" id="btn-music-forget">${t("\u7ED3\u675F\u672C\u673A\u8DDF\u8E2A", "Stop tracking locally")}</button>
+      </div>
+      <p class="cf-card-sub">${t("\u7ED3\u675F\u8DDF\u8E2A\u540E\u65E0\u6CD5\u518D\u81EA\u52A8\u53D6\u56DE\uFF0C\u4E0D\u4F1A\u53D6\u6D88\u5B98\u7F51\u521B\u4F5C\u3002", "Stopping tracking prevents retrieval here. Creation on the site will continue.")}</p>` : page?.model ? `
+      <textarea id="inp-music-prompt" class="cf-prompt-textarea" rows="3" maxlength="4000" aria-label="${promptLabel}"
+        placeholder="${t("\u63CF\u8FF0\u914D\u4E50\uFF0C\u4F8B\u5982\u8F7B\u67D4\u7684\u94A2\u7434\u72EC\u594F\uFF0C\u65E0\u4EBA\u58F0", "Describe the music, e.g. soft solo piano without vocals")}">${esc3(draft.flowPrompt || "")}</textarea>
+      ${flowApproval ? `<p class="cf-card-sub">${t("\u8349\u7A3F\u5DF2\u5199\u5165\u5B98\u7F51\uFF0C\u5C1A\u672A\u53D1\u9001\u3002\u8BF7\u6838\u5BF9\u8D26\u53F7\u548C\u63CF\u8FF0\u3002\u53D1\u9001\u53EF\u80FD\u6D88\u8017\u97F3\u4E50\u79EF\u5206\uFF0C\u968F\u540E\u4F1A\u81EA\u52A8\u53D6\u56DE\u914D\u4E50\u3002", "Draft ready on the site. Check your account and description. Sending may spend music credits and starts automatic retrieval.")}</p>
+        <div class="cf-aud-actions"><button type="button" class="cf-btn cf-btn-primary" id="btn-music-send">${t("\u53D1\u9001\u4E00\u6B21 \xB7 \u6263\u70B9\u672A\u77E5", "Send once \xB7 cost unknown")}</button></div>` : `<div class="cf-aud-actions">
+          <button type="button" class="cf-btn" id="btn-music-draft">${t("\u51C6\u5907\u5B98\u7F51\u8349\u7A3F", "Prepare draft")}</button>
+          <span class="cf-card-sub">${t("\u4EC5\u5199\u5165\u5B98\u7F51\u8F93\u5165\u6846\uFF0C\u4E0D\u53D1\u9001\u3002", "Fills the website composer without sending.")}</span>
+        </div>`}` : page ? `<p class="cf-card-sub">${t("\u8BF7\u5728\u5B98\u7F51\u9009\u62E9 Lyria 4 \u540E\u91CD\u65B0\u8FDE\u63A5\u3002", "Choose Lyria 4 on the site and reconnect.")}</p>` : ""}`;
+  }
+  function renderFlowMusic(host, draft) {
+    const enabled = host.state.runtimeHealth?.musicSession === true;
+    return `
+    <div>
+      <h3 class="cf-card-title">Google Flow Music \xB7 ${t("\u514D Key", "No API key")}</h3>
+      ${enabled ? "" : `<p class="cf-card-sub">${t(
+      "\u5728\u5B98\u7F51\u9009\u62E9 Lyria 4\uFF0C\u751F\u6210\u5E76\u4E0B\u8F7D\u97F3\u4E50\uFF0C\u518D\u5BFC\u5165\u8FD9\u91CC\u3002\u53EF\u6309\u9700\u6388\u6743 Google One \u4F1A\u5458\u6743\u76CA\u3002\u97F3\u4E50\u79EF\u5206\u4E0E\u56FE\u7247\u3001\u89C6\u9891\u79EF\u5206\u5206\u5F00\u8BA1\u7B97\u3002",
+      "Choose Lyria 4 on the site, generate and download your track, then import it here. Google One access is optional. Music credits are separate from image and video credits."
+    )}</p>`}
+    </div>
+    ${enabled ? renderMusicSession(host, draft) : ""}
+    <div class="cf-aud-actions">
+      <button class="cf-btn" id="btn-aud-open">${t("\u6253\u5F00 Flow Music \u2197", "Open Flow Music \u2197")}</button>
+      <button class="cf-btn ${enabled ? "" : "cf-btn-primary"}" id="btn-aud-import">${t("\u5BFC\u5165\u672C\u5730\u97F3\u4E50", "Import audio")}</button>
+      <input type="file" id="inp-aud-import" accept=".mp3,.wav" hidden />
+    </div>
+    <p class="cf-card-sub">${t("MP3 \u6216 WAV\uFF0C\u6700\u5927 64 MiB\u3002\u5BFC\u5165\u53EA\u5728\u672C\u673A\u5904\u7406\u3002", "MP3 or WAV up to 64 MiB. Imports stay on this device.")}</p>`;
+  }
+  function renderMusicApi({ state: state2, esc: esc3, icons }, draft) {
+    const v4 = draft.model === "lyria-4";
+    const oneTimeKey = v4 && canChooseKeyOnce(state2);
+    const ready = v4 ? hasGeminiKey(state2) || oneTimeKey : state2.apiStatus?.configured;
+    const gateway = state2.apiStatus?.baseUrl && state2.apiStatus.baseUrl !== "https://generativelanguage.googleapis.com" && state2.apiStatus.effectiveAuthMode !== "vertex_adc";
+    const billing = gateway ? t("\u5F53\u524D\u4F7F\u7528\u81EA\u5B9A\u4E49\u7F51\u5173\uFF0C\u5B9E\u9645\u8D39\u7528\u4EE5\u7F51\u5173\u4E3A\u51C6\u3002", "Your custom gateway sets the actual price.") : v4 ? t("Gemini API \u6BCF\u6B21\u751F\u6210\u6216\u4FEE\u6539 $0.10\uFF0C\u4E0D\u4F7F\u7528\u4F1A\u5458\u79EF\u5206\u3002", "Gemini API charges $0.10 per generation or edit. Membership credits do not apply.") : state2.apiStatus?.effectiveAuthMode === "vertex_adc" ? t("Vertex AI \u5355\u72EC\u8BA1\u8D39\uFF0C\u4E0D\u4F7F\u7528\u4F1A\u5458\u79EF\u5206\u3002", "Vertex AI bills separately from membership credits.") : t("Gemini API \u6BCF\u6B21\u751F\u6210 $0.08\uFF0C\u4E0D\u4F7F\u7528\u4F1A\u5458\u79EF\u5206\u3002", "Gemini API charges $0.08 per generation. Membership credits do not apply.");
+    const edit = state2.project?.audioTracks?.find((tr) => tr.id === draft.editTrackId && editable(tr));
+    const editing = Boolean(draft.editTrackId);
+    const placeholder = editing ? t("\u4F8B\u5982\u628A\u7B2C 20\u201330 \u79D2\u7684\u9F13\u70B9\u6362\u6210\u8F7B\u6253\u51FB\u4E50\uFF0C\u4FDD\u7559\u65CB\u5F8B", "Change the drums at 0:20\u20130:30 to light percussion. Keep the melody.") : t("\u63CF\u8FF0\u914D\u4E50\u98CE\u683C\uFF0C\u4F8B\u5982\u6E29\u6696\u7684\u5408\u6210\u5668\u94FA\u5E95\uFF0C\u9F13\u70B9\u7531\u6162\u5230\u5FEB", "Describe the sound, e.g. warm synth pads and a gradually building beat");
+    return `
+    <div class="cf-prompt-controls">
+      <select class="cf-select" id="sel-aud-model" aria-label="${t("\u914D\u4E50\u6A21\u578B", "Music model")}" ${editing ? "disabled" : ""}>
+        <option value="lyria-4" ${v4 ? "selected" : ""}>Lyria 4</option>
+        <option value="lyria-3.5" ${v4 ? "" : "selected"}>Lyria 3.5</option>
+      </select>
+      <span class="cf-card-sub">${v4 ? t("\u7EA6 45 \u79D2\u81F3 5 \u5206\u949F \xB7 48 kHz", "~45 sec to 5 min \xB7 48 kHz") : t("\u6700\u957F\u7EA6 3 \u5206\u949F \xB7 44.1 kHz", "Up to ~3 min \xB7 44.1 kHz")}</span>
+    </div>
+    ${editing ? `<div class="cf-aud-actions">
+      <span class="cf-aud-name">${edit ? t("\u4FEE\u6539", "Edit") + " \xB7 " + esc3(edit.title) : t("\u539F\u97F3\u8F68\u4E0D\u53EF\u7528\uFF0C\u8BF7\u9000\u51FA\u4FEE\u6539", "Original track unavailable. Exit editing.")}</span>
+      <button class="cf-chip" id="btn-aud-cancel-edit">${t("\u9000\u51FA\u4FEE\u6539", "Exit edit")}</button>
+    </div>` : ""}
+    <textarea id="inp-aud-prompt" class="cf-prompt-textarea" rows="3" aria-label="${editing ? t("\u4FEE\u6539\u6307\u4EE4", "Edit instructions") : t("\u914D\u4E50\u63CF\u8FF0", "Music description")}"
+      placeholder="${esc3(placeholder)}">${esc3((editing ? draft.editPrompt : state2.audMusicPrompt) || "")}</textarea>
+    ${editing ? "" : `
+    <div class="cf-aud-actions">
+      <input id="inp-aud-mood" class="cf-input" value="${esc3(state2.audMood || "")}" placeholder="${t("\u60C5\u7EEA\uFF08\u53EF\u9009\uFF09", "Mood (optional)")}" aria-label="${t("\u60C5\u7EEA", "Mood")}" />
+      <label class="cf-aud-inline"><input id="inp-aud-bpm" class="cf-input mono" type="number" min="1" value="${esc3(String(state2.audBpm ?? ""))}" /> BPM</label>
+      <label class="cf-aud-inline"><input type="checkbox" id="inp-aud-instrumental" ${draft.instrumental ? "checked" : ""} />${t("\u7EAF\u97F3\u4E50", "Instrumental")}</label>
+    </div>
+    ${v4 ? `<div class="cf-aud-actions">
+      <input type="file" id="inp-aud-ref" accept=".mp3,.wav" hidden />
+      ${draft.reference ? `<span class="cf-aud-name">${esc3(draft.reference.name)}</span><button class="cf-chip" id="btn-aud-remove-ref">${t("\u79FB\u9664\u53C2\u8003", "Remove reference")}</button>` : `<button class="cf-chip" id="btn-aud-ref">${t("\uFF0B \u6DFB\u52A0\u5668\u4E50\u53C2\u8003", "+ Instrumental reference")}</button>`}
+      <span class="cf-card-sub">${draft.reference ? t("\u70B9\u51FB\u751F\u6210\u624D\u4F1A\u5C06\u6B64\u6587\u4EF6\u53D1\u9001\u5230\u6240\u914D\u7F6E\u7684 API\u3002", "The file is sent to your configured API only when you generate.") : t("\u4EC5\u9650\u7EAF\u5668\u4E50\uFF0C\u5EFA\u8BAE 3\u201330 \u79D2 \xB7 MP3 / WAV \u2264 6 MiB", "No vocals. 3\u201330 sec recommended \xB7 MP3 / WAV \u2264 6 MiB")}</span>
+    </div>` : ""}`}
+    <div class="cf-prompt-controls cf-aud-submit">
+      <span class="cf-card-sub">${oneTimeKey ? t("\u672C\u6B21\u4F7F\u7528\u5DF2\u914D\u7F6E\u7684 Gemini Key\uFF0C\u5176\u4ED6\u5DE5\u5177\u4ECD\u7528 Vertex\u3002", "Uses your Gemini key for this request only. Other tools stay on Vertex. ") : ""}${billing}${!ready && v4 ? t(" \u9700\u4F7F\u7528\u5DF2\u5F00\u901A\u4ED8\u8D39\u7684 Gemini API Key\u3002", " Requires a paid Gemini API key.") : ""}</span>
+      ${ready ? `<button class="cf-btn cf-btn-primary" id="btn-aud-run" ${editing && !edit ? "disabled" : ""}>${icons.spark} ${oneTimeKey ? t("\u7528 Gemini Key \u751F\u6210", "Generate with Gemini key") : editing ? t("\u751F\u6210\u65B0\u7248\u672C", "Create revision") : t("\u751F\u6210\u914D\u4E50", "Generate music")}</button>` : `<button class="cf-btn" id="btn-aud-settings">${t("\u6253\u5F00 API \u8BBE\u7F6E", "API settings")}</button>`}
+    </div>`;
+  }
+  function renderVoice({ state: state2, esc: esc3, icons }) {
+    const voices = state2.ttsVoices?.length ? state2.ttsVoices : Object.keys(VOICE_EN_LABELS).map((id) => ({ id, label: id }));
+    return `
+    <p class="cf-card-sub">${t("Gemini 3.8 Flash TTS \xB7 WAV \u65C1\u767D\uFF0CAPI \u5355\u72EC\u8BA1\u8D39\u3002", "Gemini 3.8 Flash TTS \xB7 WAV voiceover, billed through the API.")}</p>
+    <textarea id="inp-aud-tts" class="cf-prompt-textarea" rows="3" aria-label="${t("\u65C1\u767D\u6587\u7A3F", "Voiceover script")}"
+      placeholder="${t("\u8F93\u5165\u4E2D\u6587\u6216\u82F1\u6587\u65C1\u767D\u6587\u7A3F\u2026", "Enter a voiceover script in Chinese or English\u2026")}">${esc3(state2.audTtsText || "")}</textarea>
+    <div class="cf-prompt-controls">
+      <select id="sel-aud-voice" class="cf-select" aria-label="${t("\u65C1\u767D\u97F3\u8272", "Voice")}">
+        ${voices.map((v) => `<option value="${esc3(v.id)}" ${(state2.audVoice || "Kore") === v.id ? "selected" : ""}>${esc3(isEn() ? v.enLabel || VOICE_EN_LABELS[v.id] || v.label || v.id : v.label)}</option>`).join("")}
+      </select>
+      ${state2.apiStatus?.configured ? `<button class="cf-btn cf-btn-primary" id="btn-aud-run">${icons.spark} ${t("\u751F\u6210 WAV \u65C1\u767D", "Generate voiceover")}</button>` : `<button class="cf-btn" id="btn-aud-settings">${t("\u6253\u5F00 API \u8BBE\u7F6E", "API settings")}</button>`}
+    </div>`;
+  }
+  function renderTrack({ state: state2, esc: esc3 }, track) {
+    const src = state2.imageCache.get(track.path);
+    const field = track.kind === "music" ? "bgmPath" : "voicePath";
+    const assigned = state2.project?.timeline?.[field] === track.path;
+    const label = track.musicJobId ? "Flow Music" : track.kind === "tts" ? t("\u65C1\u767D", "Voice") : track.model === "lyria-4" ? "Lyria 4" : track.model === "lyria-3.5" ? "Lyria 3.5" : track.operation === "import" ? t("\u672C\u5730", "Local") : t("\u914D\u4E50", "Music");
+    const seconds = Math.round(track.durationSec);
+    const duration3 = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0") : "";
+    return `<div class="cf-media-row">
+    <div class="cf-aud-track">
+      <span class="cf-role-pill">${label}</span>
+      <strong class="cf-aud-name" title="${esc3(track.path)}">${esc3(track.title)}</strong>
+      <span class="mono">${duration3}</span>
+    </div>
+    ${src ? `<audio controls preload="metadata" aria-label="${esc3(track.title)}" src="${esc3(src)}"></audio>` : ""}
+    <div class="cf-aud-actions">
+      ${src ? "" : `<button class="cf-chip" data-aud-load="${esc3(track.path)}">${state2.assetErrors?.has(track.path) ? t("\u91CD\u8BD5\u8BD5\u542C", "Retry preview") : t("\u8BD5\u542C", "Listen")}</button>`}
+      ${editable(track) ? `<button class="cf-chip" data-aud-edit="${esc3(track.id)}">${t("\u4FEE\u6539 \xB7 API", "Edit \xB7 API")}</button>` : ""}
+      <button class="cf-chip" data-aud-assign="${esc3(track.id)}" ${assigned ? "disabled" : ""}>${assigned ? t("\u5DF2\u6302\u5165\u65F6\u95F4\u7EBF", "On timeline") : t("\u6302\u5165\u65F6\u95F4\u7EBF", "Add to timeline")}</button>
+    </div>
+  </div>`;
+  }
+  function renderAudioView(host) {
+    const draft = draftFor(host.state);
+    const tracks = host.state.project?.audioTracks || [];
+    const sources = [["flow", "Flow Music"], ["music", "Lyria API"], ["tts", t("\u65C1\u767D", "Voice")]];
+    return `<div class="cf-module-shell cf-aud-studio">
+    <div class="cf-module-main">
+      <section class="cf-card">
+        <div class="cf-card-head">
+          <h3 class="cf-card-title">${t("\u97F3\u8F68\u5DE5\u574A", "Audio Studio")}</h3>
+          <div class="cf-seg" role="group" aria-label="${t("\u97F3\u9891\u6765\u6E90", "Audio source")}">
+            ${sources.map(([id, label]) => `<button class="cf-seg-btn ${draft.source === id ? "is-active" : ""}" id="btn-aud-${id}" aria-pressed="${draft.source === id}">${label}</button>`).join("")}
+          </div>
+        </div>
+        ${draft.source === "flow" ? renderFlowMusic(host, draft) : draft.source === "music" ? renderMusicApi(host, draft) : renderVoice(host)}
+      </section>
+      <section class="cf-card">
+        <h3 class="cf-card-title">${t("\u5DE5\u7A0B\u97F3\u8F68", "Project tracks")} \xB7 ${tracks.length}</h3>
+        <div class="cf-media-list">
+          ${tracks.length ? [...tracks].reverse().map((track) => renderTrack(host, track)).join("") : `<p class="cf-card-sub">${t("\u5BFC\u5165\u6216\u751F\u6210\u97F3\u8F68\u540E\uFF0C\u53EF\u5728\u8FD9\u91CC\u8BD5\u542C\u5E76\u6302\u5165\u65F6\u95F4\u7EBF\u3002", "Import or generate a track to preview it and add it to the timeline.")}</p>`}
+        </div>
+      </section>
+    </div>
+  </div>`;
+  }
+  function validateAudio(file2, maxMiB) {
+    if (!/\.(mp3|wav)$/i.test(file2.name) || !file2.size || file2.size > maxMiB * MiB)
+      throw new Error(t(`\u8BF7\u9009\u62E9\u975E\u7A7A\u7684 MP3 \u6216 WAV \u6587\u4EF6\uFF0C\u6700\u5927 ${maxMiB} MiB\u3002`, `Choose a non-empty MP3 or WAV up to ${maxMiB} MiB.`));
+  }
+  function readAudio(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error(t("\u65E0\u6CD5\u8BFB\u53D6\u97F3\u9891\u6587\u4EF6\u3002", "Could not read the audio file.")));
+      reader.readAsDataURL(blob);
+    });
+  }
+  function requireCurrent(state2, draft, signal) {
+    signal?.throwIfAborted();
+    if (state2.project?.id !== draft.projectId || state2.audDraft !== draft)
+      throw new Error(t("\u5DE5\u7A0B\u5DF2\u5207\u6362\uFF0C\u64CD\u4F5C\u5DF2\u505C\u6B62\u3002", "The project changed. Operation stopped."));
+  }
+  async function importMusic(host, draft, file2, signal) {
+    const partSize = 3 * MiB;
+    const { callTool: callTool2, state: state2 } = host;
+    const projectId = draft.projectId;
+    let transferId;
+    try {
+      for (let offset = 0; offset < file2.size; offset += partSize) {
+        requireCurrent(state2, draft, signal);
+        const part = await readAudio(file2.slice(offset, offset + partSize));
+        requireCurrent(state2, draft, signal);
+        const res = await callTool2("studio_flow_music", {
+          action: "import",
+          projectId,
+          name: file2.name,
+          total: file2.size,
+          offset,
+          transferId,
+          chunk: part.split(",")[1]
+        });
+        if (res.audio && offset + partSize >= file2.size) return res;
+        transferId = res.transferId || transferId;
+        if (!transferId || res.offset !== offset + partSize)
+          throw new Error(t("\u5BFC\u5165\u8FDB\u5EA6\u4E0D\u4E00\u81F4\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u6587\u4EF6\u3002", "Import interrupted. Choose your file again."));
+      }
+      throw new Error(t("\u97F3\u9891\u5BFC\u5165\u672A\u5B8C\u6210\u3002", "Audio import incomplete."));
+    } catch (error62) {
+      if (transferId) await callTool2("studio_flow_music", { action: "cancel", transferId }).catch(() => {
+      });
+      throw error62;
+    }
+  }
+  async function generateTrack(host, draft, signal) {
+    const { state: state2, callTool: callTool2 } = host;
+    const { projectId, source, model, reference, editTrackId } = draft;
+    requireCurrent(state2, draft, signal);
+    if (source === "tts") {
+      return callTool2("generate_audio", {
+        projectId,
+        kind: "tts",
+        prompt: state2.audTtsText.trim(),
+        voiceName: state2.audVoice || "Kore"
+      });
+    }
+    const oneTimeKey = model === "lyria-4" && canChooseKeyOnce(state2);
+    if (source !== "music" || !oneTimeKey && (!state2.apiStatus?.configured || model === "lyria-4" && !hasGeminiKey(state2)))
+      throw new Error(t("\u8BF7\u5148\u68C0\u67E5 API \u8BBE\u7F6E\u3002", "Check API settings first."));
+    const args = { projectId, kind: "music", model };
+    if (oneTimeKey) args.useGeminiKey = true;
+    if (editTrackId) {
+      if (model !== "lyria-4" || !state2.project?.audioTracks?.some((tr) => tr.id === editTrackId && editable(tr)))
+        throw new Error(t("\u539F\u97F3\u8F68\u4E0D\u53EF\u7528\uFF0C\u65E0\u6CD5\u4FEE\u6539\u3002", "The original track is unavailable for editing."));
+      args.prompt = draft.editPrompt?.trim();
+      args.editTrackId = editTrackId;
+    } else {
+      args.prompt = state2.audMusicPrompt.trim();
+      args.mood = state2.audMood?.trim() || void 0;
+      args.bpm = state2.audBpm || void 0;
+      args.instrumental = draft.instrumental;
+      if (model === "lyria-4" && reference) {
+        const mime = /\.mp3$/i.test(reference.name) ? "audio/mpeg" : "audio/wav";
+        args.referenceDataUrl = await readAudio(reference.slice(0, reference.size, mime));
+        requireCurrent(state2, draft, signal);
+      }
+    }
+    return callTool2("generate_audio", args);
+  }
+  async function runAudio(host, draft, file2) {
+    const { state: state2, setBusy: setBusy2, getBusySignal, clearBusy: clearBusy2, toast, ensureAsset, hydrate } = host;
+    if (state2.busy || state2.audDraft !== draft || draft.projectId !== state2.project?.id) return;
+    const voice = draft.source === "tts";
+    if (file2) {
+      if (draft.source !== "flow") return;
+      try {
+        validateAudio(file2, 64);
+      } catch (e) {
+        return toast(e.message, "error");
+      }
+    } else {
+      if (draft.source === "flow") return;
+      const prompt = voice ? state2.audTtsText : draft.editTrackId ? draft.editPrompt : state2.audMusicPrompt;
+      if (!prompt?.trim()) return toast(voice ? t("\u8BF7\u8F93\u5165\u65C1\u767D\u6587\u7A3F\u3002", "Enter a voiceover script.") : draft.editTrackId ? t("\u8BF7\u8F93\u5165\u4FEE\u6539\u6307\u4EE4\u3002", "Enter edit instructions.") : t("\u8BF7\u8F93\u5165\u914D\u4E50\u63CF\u8FF0\u3002", "Describe the music."), "error");
+    }
+    const model = draft.model === "lyria-4" ? "Lyria 4" : "Lyria 3.5";
+    if (file2) setBusy2(t("Flow Music \xB7 \u6B63\u5728\u5BFC\u5165\u672C\u5730\u97F3\u4E50", "Flow Music \xB7 Importing local music"), file2.name);
+    else if (voice) setBusy2(t("Gemini 3.8 Flash TTS \u6B63\u5728\u5408\u6210\u65C1\u767D", "Generating voiceover with Gemini 3.8 Flash TTS"), "WAV");
+    else setBusy2(t(`${model} \u6B63\u5728\u521B\u4F5C\u914D\u4E50`, `Composing with ${model}`), t("\u751F\u6210\u53EF\u80FD\u9700\u8981\u51E0\u5206\u949F\uFF0C\u8BF7\u52FF\u91CD\u590D\u63D0\u4EA4\u3002", "This can take a few minutes. Please submit only once."));
+    const signal = getBusySignal?.();
+    try {
+      const result = file2 ? await importMusic(host, draft, file2, signal) : await generateTrack(host, draft, signal);
+      if (!result?.audio?.path || !result.project) throw new Error(t("\u672A\u6536\u5230\u97F3\u8F68\uFF0C\u8BF7\u68C0\u67E5\u539F\u5DE5\u7A0B\u3002", "No track returned. Check the original project."));
+      if (state2.project?.id !== draft.projectId || draft.projectId && result.project.id !== draft.projectId || state2.audDraft !== draft)
+        return toast(t("\u97F3\u8F68\u5DF2\u4FDD\u5B58\uFF0C\u8BF7\u56DE\u539F\u5DE5\u7A0B\u67E5\u770B\u3002", "Track saved. Return to the original project to view it."), "info");
+      draft.editTrackId = draft.editPrompt = void 0;
+      draft.reference = void 0;
+      hydrate(file2 ? { ...result, audioPreviewFile: file2 } : result);
+      const preview = await ensureAsset(result.audio.path);
+      if (state2.project?.id !== result.project.id) return;
+      if (!preview) toast(t("\u97F3\u8F68\u5DF2\u4FDD\u5B58\uFF0C\u6682\u65F6\u65E0\u6CD5\u8BD5\u542C\u3002\u53EF\u7A0D\u540E\u91CD\u8BD5\u8BD5\u542C\u3002", "Track saved. Preview is unavailable. Try listening again later."), "info");
+      else toast(file2 ? t("\u5DF2\u5BFC\u5165\u672C\u5730\u97F3\u4E50\u3002", "Local track imported.") : t("\u5DF2\u4FDD\u5B58\u65B0\u97F3\u8F68\u3002", "New track saved."), "accent");
+    } catch (err) {
+      if (!signal?.aborted) toast(err?.message || t("\u97F3\u9891\u5904\u7406\u5931\u8D25\u3002", "Audio operation failed."), "error");
+    } finally {
+      clearBusy2();
+    }
+  }
+  function stopMusicChecks(draft) {
+    if (draft.flowCheck?.timer != null) clearTimeout(draft.flowCheck.timer);
+    draft.flowCheck = void 0;
+  }
+  function musicPanelActive(state2, draft) {
+    return state2.audDraft === draft && state2.project?.id === draft.projectId && state2.activeModule === "audio" && draft.source === "flow" && state2.runtimeHealth?.musicSession === true;
+  }
+  function scheduleMusicCheck(host, draft, check2) {
+    if (draft.flowCheck !== check2) return;
+    const pendingId = draft.flowPending;
+    const delay = MUSIC_CHECK_DELAYS[check2.attempt++];
+    if (!pendingId || !musicPanelActive(host.state, draft) || !delay || Date.now() + delay > check2.deadline) {
+      stopMusicChecks(draft);
+      return;
+    }
+    check2.timer = setTimeout(() => {
+      if (draft.flowCheck !== check2) return;
+      check2.timer = void 0;
+      const active = musicPanelActive(host.state, draft) && draft.flowPending === pendingId && document.getElementById("btn-music-collect");
+      if (!active || host.state.busy || Date.now() > check2.deadline) {
+        stopMusicChecks(draft);
+        if (active) host.render();
+        return;
+      }
+      return runMusicSession(host, draft, "collect", check2);
+    }, delay);
+  }
+  function disconnectMusic(draft) {
+    stopMusicChecks(draft);
+    draft.song = draft.flowConnection = draft.flowApproval = draft.flowNote = void 0;
+  }
+  async function runMusicSession(host, draft, action, auto) {
+    const { state: state2, callTool: callTool2, toast } = host;
+    if (state2.busy || state2.runtimeHealth?.musicSession !== true || draft.source !== "flow" || state2.audDraft !== draft || state2.project?.id !== draft.projectId) return;
+    const { flowConnection: page, flowApproval: approval, flowPending: pendingId } = draft;
+    const prompt = page && page.profile === draft.flowPromptProfile ? draft.flowPrompt?.trim() || "" : "";
+    const args = { action };
+    if (action === "reviewExisting" || action === "collectExisting") {
+      if (pendingId || approval) return;
+      if (action === "collectExisting") {
+        if (!draft.song || !draft.projectId) return;
+        args.selectionId = draft.song.selectionId;
+      }
+      disconnectMusic(draft);
+    } else if (action === "collect" || action === "forget") {
+      if (!pendingId) return;
+      args.pendingId = pendingId;
+    } else if (action === "draft" || action === "confirmSend") {
+      if (pendingId || !page?.connectionId || !page.model) return;
+      if (!prompt) return toast(t("\u8BF7\u8F93\u5165\u914D\u4E50\u63CF\u8FF0\u3002", "Describe the music."), "error");
+      args.prompt = prompt;
+      if (action === "draft") {
+        if (approval) return;
+        args.connectionId = page.connectionId;
+      } else {
+        if (!approval) return;
+        if (approval.prompt !== prompt || approval.expiresAt <= Date.now()) {
+          disconnectMusic(draft);
+          draft.flowNote = t("\u786E\u8BA4\u5DF2\u5931\u6548\u3002\u8BF7\u68C0\u67E5\u5B98\u7F51\u8349\u7A3F\uFF0C\u6E05\u7A7A\u540E\u91CD\u65B0\u8FDE\u63A5\u3002", "Confirmation expired. Review and clear the draft on the site, then reconnect.");
+          return host.render();
+        }
+        args.approvalId = approval.id;
+        args.acceptUnpriced = true;
+        if (state2.runtimeHealth.backgroundMusic === true) args.background = true;
+      }
+    }
+    if (!auto) stopMusicChecks(draft);
+    if (action === "inspect" || action === "confirmSend") disconnectMusic(draft);
+    const check2 = action === "confirmSend" ? draft.flowCheck = { attempt: 0, deadline: Date.now() + 12e4 } : auto;
+    const busy = {
+      reviewExisting: t("\u6838\u5BF9\u5F53\u524D\u97F3\u4E50\u5BF9\u8BDD", "Checking current chat"),
+      collectExisting: t("\u53D6\u56DE\u5DF2\u6709\u6B4C\u66F2", "Importing track"),
+      inspect: t("\u8FDE\u63A5\u97F3\u4E50\u5BF9\u8BDD", "Connecting to music chat"),
+      draft: t("\u51C6\u5907\u5B98\u7F51\u8349\u7A3F", "Preparing draft"),
+      confirmSend: t("\u53D1\u9001\u4E00\u6B21\uFF0C\u8BF7\u52FF\u91CD\u590D\u63D0\u4EA4", "Sending once. Do not resubmit."),
+      collect: t("\u68C0\u67E5\u4F5C\u54C1\u53CA\u672C\u6B21\u4E0B\u8F7D", "Checking track and download"),
+      forget: t("\u7ED3\u675F\u672C\u673A\u8DDF\u8E2A", "Stopping local tracking")
+    };
+    host.setBusy("Flow Music", busy[action]);
+    const signal = host.getBusySignal?.();
+    try {
+      requireCurrent(state2, draft, signal);
+      if (!draft.projectId && (action === "inspect" || action === "reviewExisting")) {
+        const fresh = await callTool2("studio_create_project", { mode: "audio", title: t("Flow Music \u914D\u4E50", "Flow Music soundtrack") });
+        requireCurrent(state2, draft, signal);
+        if (!fresh?.project?.id) throw new Error(t("\u672A\u80FD\u521B\u5EFA\u672C\u5730\u5DE5\u7A0B\u3002", "Could not create a local project."));
+        draft.projectId = fresh.project.id;
+        host.hydrate({ ...fresh, requestedMode: "audio" });
+        requireCurrent(state2, draft, signal);
+      }
+      if (!draft.projectId) return;
+      const result = await callTool2("studio_flow_music", { ...args, projectId: draft.projectId });
+      requireCurrent(state2, draft, signal);
+      if (draft.source !== "flow" || state2.runtimeHealth?.musicSession !== true) {
+        stopMusicChecks(draft);
+        return;
+      }
+      const invalid = t("\u65E0\u6CD5\u6838\u5BF9\u97F3\u4E50\u4EFB\u52A1\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002", "Could not verify this music request. Reconnect to check.");
+      if (result?.pending && (result.pending !== true || typeof result.pendingId !== "string" || !result.pendingId))
+        throw new Error(invalid);
+      draft.backgroundUntil = Number.isSafeInteger(result?.backgroundUntil) ? result.backgroundUntil : void 0;
+      if (action === "reviewExisting") {
+        if (!result?.selectionId || !result.profile || !result.title || !Number.isSafeInteger(result.durationSec)) throw new Error(invalid);
+        draft.song = result;
+      } else if (action === "inspect" || action === "draft") {
+        if (!result?.connectionId || !result.profile || action === "draft" && (page?.profile !== result.profile || page?.model !== result.model || prompt !== draft.flowPrompt?.trim())) throw new Error(invalid);
+        const { connectionId, profile, model, credits, plan, grantPending } = result;
+        if (draft.flowPromptProfile !== profile) {
+          draft.flowPrompt = draft.flowPromptProfile = draft.flowApproval = void 0;
+        }
+        draft.flowConnection = { connectionId, profile, model, credits, plan, grantPending };
+        draft.flowPending = result.pending ? result.pendingId : void 0;
+        draft.flowNote = void 0;
+        if (action === "draft" && !draft.flowPending) {
+          if (result.approvalId && Number.isSafeInteger(result.expiresAt) && result.expiresAt > Date.now() && Number.isSafeInteger(credits) && credits > 0) {
+            draft.flowApproval = { id: result.approvalId, expiresAt: result.expiresAt, prompt };
+          } else {
+            disconnectMusic(draft);
+            draft.flowNote = t("\u8349\u7A3F\u5DF2\u5199\u5165\uFF0C\u5C1A\u672A\u53D1\u9001\u3002\u5F53\u524D\u53EA\u80FD\u5728\u5B98\u7F51\u6838\u5BF9\u5E76\u53D1\u9001\uFF0C\u518D\u624B\u52A8\u5BFC\u5165\u4F5C\u54C1\u3002", "Draft prepared, not sent. Review and send on the site, then import the track manually.");
+          }
+        }
+      } else if (action === "forget") {
+        if (!result?.forgotten) throw new Error(invalid);
+        disconnectMusic(draft);
+        draft.flowPending = void 0;
+        draft.flowNote = t("\u5DF2\u7ED3\u675F\u672C\u673A\u8DDF\u8E2A\uFF0C\u5B98\u7F51\u521B\u4F5C\u4E0D\u53D7\u5F71\u54CD\u3002", "Local tracking stopped. Creation on the site is unaffected.");
+      } else if (result?.pending) {
+        if (pendingId && result.pendingId !== pendingId) throw new Error(invalid);
+        draft.flowPending = result.pendingId;
+        const retryable = result.retryable === true && !result.downloadAttempted;
+        if (!draft.backgroundUntil && check2 && (action === "confirmSend" || retryable)) scheduleMusicCheck(host, draft, check2);
+        else stopMusicChecks(draft);
+        draft.flowNote = action === "confirmSend" ? t("\u5DF2\u53D1\u9001\u4E00\u6B21\uFF0C\u8BF7\u52FF\u91CD\u590D\u53D1\u9001\u3002", "Sent once. Do not send again.") : draft.flowCheck ? t("\u5C1A\u672A\u5339\u914D\u5230\u4F5C\u54C1\uFF0C\u8BF7\u52FF\u91CD\u590D\u53D1\u9001\u3002", "No matching track yet. Do not resend.") : t(
+          result.message || "\u672A\u80FD\u53D6\u56DE\u914D\u4E50\u3002\u8BF7\u5148\u6838\u5BF9\u539F\u5BF9\u8BDD\u548C\u4E0B\u8F7D\uFF0C\u907F\u514D\u91CD\u590D\u64CD\u4F5C\u3002",
+          retryable ? "No unique match yet. Check later or import manually. Do not resend." : "Check the original chat and your downloads before trying again."
+        );
+      } else {
+        if (action !== "collect" && action !== "collectExisting" || !result?.audio?.path || result.project?.id !== draft.projectId) throw new Error(invalid);
+        disconnectMusic(draft);
+        draft.flowPending = draft.flowPrompt = draft.flowPromptProfile = void 0;
+        const bgm = result.project.timeline?.bgmPath;
+        draft.flowNote = bgm && bgm !== result.audio.path ? t("\u914D\u4E50\u5DF2\u4FDD\u5B58\uFF0C\u65F6\u95F4\u7EBF\u4FDD\u7559\u539F\u914D\u4E50\u3002\u53EF\u5728\u5DE5\u7A0B\u97F3\u8F68\u4E2D\u5207\u6362\u3002", "Track saved. Your existing timeline music was kept. Switch it in Project tracks.") : bgm ? t("\u914D\u4E50\u5DF2\u4FDD\u5B58\u5E76\u52A0\u5165\u65F6\u95F4\u7EBF\u3002", "Track saved and added to the timeline.") : t("\u914D\u4E50\u5DF2\u4FDD\u5B58\uFF0C\u53EF\u4ECE\u5DE5\u7A0B\u97F3\u8F68\u52A0\u5165\u65F6\u95F4\u7EBF\u3002", "Track saved. Add it to the timeline from Project tracks.");
+        host.hydrate(result);
+        const preview = await host.ensureAsset(result.audio.path).catch(() => null);
+        requireCurrent(state2, draft, signal);
+        if (!preview) toast(t("\u914D\u4E50\u5DF2\u4FDD\u5B58\uFF0C\u6682\u65F6\u65E0\u6CD5\u8BD5\u542C\u3002", "Track saved. Preview unavailable."), "info");
+      }
+    } catch (err) {
+      stopMusicChecks(draft);
+      if (state2.audDraft !== draft || state2.project?.id !== draft.projectId) return;
+      if (auto && draft.flowPending) {
+        draft.flowNote = t("\u81EA\u52A8\u67E5\u6536\u5DF2\u505C\u6B62\u3002\u8BF7\u5148\u6838\u5BF9\u539F\u5BF9\u8BDD\u548C\u4E0B\u8F7D\uFF0C\u907F\u514D\u91CD\u590D\u64CD\u4F5C\u3002", "Automatic checks stopped. Check the original chat and your downloads before trying again.");
+      }
+      if (action === "confirmSend" || action === "draft") {
+        disconnectMusic(draft);
+        draft.flowNote = action === "confirmSend" ? t("\u53D1\u9001\u72B6\u6001\u672A\u786E\u8BA4\u3002\u8BF7\u91CD\u65B0\u8FDE\u63A5\u5E76\u6838\u5BF9\u539F\u5BF9\u8BDD\uFF0C\u907F\u514D\u91CD\u590D\u53D1\u9001\u3002", "Send status uncertain. Reconnect and check the original chat before sending again.") : t("\u8BF7\u68C0\u67E5\u5B98\u7F51\u8F93\u5165\u6846\uFF0C\u786E\u8BA4\u8349\u7A3F\u540E\u91CD\u65B0\u8FDE\u63A5\u3002", "Check the draft on the site, then reconnect.");
+      }
+      if (!signal?.aborted) toast(err?.message || t("\u97F3\u4E50\u64CD\u4F5C\u5931\u8D25\u3002", "Music operation failed."), "error");
+    } finally {
+      host.clearBusy();
+    }
+  }
+  function bindAudioEvents(host) {
+    const { state: state2, render: render2, callTool: callTool2, ensureAsset, scheduleSave, toast } = host;
+    const draft = draftFor(state2);
+    const el = (id) => document.getElementById(id);
+    const current = () => !state2.busy && state2.project?.id === draft.projectId && state2.audDraft === draft;
+    if (host.renderSignal) {
+      host.renderSignal.addEventListener("abort", () => {
+        if (!musicPanelActive(state2, draft)) stopMusicChecks(draft);
+      }, { once: true });
+      window.addEventListener("pagehide", () => stopMusicChecks(draft), { once: true, signal: host.renderSignal });
+    }
+    function select(source, editTrackId) {
+      if (!current() || source === draft.source && !editTrackId) return;
+      state2.audioTab = source === "tts" ? "tts" : "music";
+      disconnectMusic(draft);
+      draft.source = source;
+      draft.reference = draft.editPrompt = void 0;
+      draft.editTrackId = editTrackId;
+      if (editTrackId) draft.model = "lyria-4";
+      render2();
+      if (editTrackId) el("inp-aud-prompt")?.focus();
+    }
+    for (const source of ["flow", "music", "tts"]) {
+      el(`btn-aud-${source}`)?.addEventListener("click", () => select(source));
+    }
+    el("btn-aud-settings")?.addEventListener("click", () => host.openSettingsModal?.());
+    const { flowApproval, flowPending, flowConnection } = draft;
+    for (const [name, action] of [
+      ["connect", "inspect"],
+      ["draft", "draft"],
+      ["send", "confirmSend"],
+      ["existing", "reviewExisting"],
+      ["receive", "collectExisting"],
+      ["collect", "collect"],
+      ["forget", "forget"]
+    ]) {
+      el(`btn-music-${name}`)?.addEventListener("click", (event) => {
+        if (event.detail > 1 || draft.flowApproval !== flowApproval || draft.flowPending !== flowPending) return;
+        return runMusicSession(host, draft, action);
+      });
+    }
+    el("inp-music-prompt")?.addEventListener("input", (event) => {
+      if (!current() || draft.source !== "flow" || !flowConnection || draft.flowConnection !== flowConnection) return;
+      const input2 = event.target;
+      draft.flowPromptProfile = flowConnection.profile;
+      draft.flowPrompt = input2.value;
+      if (draft.flowApproval) {
+        draft.flowApproval = void 0;
+        draft.flowNote = t("\u63CF\u8FF0\u5DF2\u6539\u52A8\u3002\u8BF7\u6E05\u7A7A\u5B98\u7F51\u65E7\u8349\u7A3F\u540E\u91CD\u65B0\u51C6\u5907\u3002", "Description changed. Clear the previous draft on the site before preparing again.");
+        render2();
+        const next = el("inp-music-prompt");
+        next?.focus();
+        next?.setSelectionRange?.(input2.selectionStart, input2.selectionEnd);
+      }
+    });
+    el("btn-aud-open")?.addEventListener("click", async (event) => {
+      if (!current() || draft.source !== "flow" || event.detail > 1) return;
+      if (draft.flowConnection || draft.flowCheck) {
+        disconnectMusic(draft);
+        render2();
+      }
+      try {
+        await callTool2("studio_flow_music", { action: "open" });
+      } catch (err) {
+        toast(err?.message || t("\u65E0\u6CD5\u6253\u5F00 Flow Music\u3002", "Could not open Flow Music."), "error");
+      }
+    });
+    el("btn-aud-import")?.addEventListener("click", () => {
+      if (!current()) return;
+      if (draft.flowCheck) {
+        stopMusicChecks(draft);
+        render2();
+      }
+      el("inp-aud-import")?.click();
+    });
+    el("inp-aud-import")?.addEventListener("change", (event) => {
+      const file2 = event.target.files?.[0];
+      event.target.value = "";
+      if (file2 && current()) {
+        stopMusicChecks(draft);
+        if (draft.flowApproval) {
+          disconnectMusic(draft);
+          render2();
+        }
+        return runAudio(host, draft, file2);
+      }
+    });
+    el("sel-aud-model")?.addEventListener("change", (event) => {
+      if (!current() || draft.editTrackId) return;
+      draft.model = event.target.value === "lyria-3.5" ? "lyria-3.5" : "lyria-4";
+      draft.reference = void 0;
+      render2();
+    });
+    el("btn-aud-ref")?.addEventListener("click", () => el("inp-aud-ref")?.click());
+    el("inp-aud-ref")?.addEventListener("change", (event) => {
+      const file2 = event.target.files?.[0];
+      event.target.value = "";
+      if (!file2 || !current() || draft.source !== "music" || draft.model !== "lyria-4" || draft.editTrackId) return;
+      try {
+        validateAudio(file2, 6);
+        draft.reference = file2;
+        render2();
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    });
+    el("btn-aud-remove-ref")?.addEventListener("click", () => {
+      draft.reference = void 0;
+      render2();
+    });
+    el("btn-aud-cancel-edit")?.addEventListener("click", () => {
+      draft.editTrackId = draft.editPrompt = void 0;
+      render2();
+    });
+    el("inp-aud-prompt")?.addEventListener("input", (event) => {
+      const value = event.target.value;
+      if (draft.editTrackId) draft.editPrompt = value;
+      else state2.audMusicPrompt = value;
+    });
+    el("inp-aud-mood")?.addEventListener("input", (event) => {
+      state2.audMood = event.target.value;
+    });
+    el("inp-aud-bpm")?.addEventListener("input", (event) => {
+      state2.audBpm = Number(event.target.value) || "";
+    });
+    el("inp-aud-instrumental")?.addEventListener("change", (event) => {
+      draft.instrumental = event.target.checked;
+    });
+    el("inp-aud-tts")?.addEventListener("input", (event) => {
+      state2.audTtsText = event.target.value;
+    });
+    el("sel-aud-voice")?.addEventListener("change", (event) => {
+      state2.audVoice = event.target.value;
+    });
+    el("btn-aud-run")?.addEventListener("click", () => runAudio(host, draft));
+    document.querySelectorAll("[data-aud-load]").forEach((button) => {
+      button.addEventListener("click", async () => {
+        if (!current()) return;
+        const path = button.dataset.audLoad;
+        state2.failedAssets?.delete(path);
+        const preview = await ensureAsset(path);
+        if (!current()) return;
+        if (!preview) toast(state2.assetErrors?.get(path) || t("\u6682\u65F6\u65E0\u6CD5\u8BD5\u542C\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002", "Preview is unavailable. Please try again later."), "error");
+        render2();
+      });
+    });
+    document.querySelectorAll("[data-aud-edit]").forEach((button) => {
+      button.addEventListener("click", () => select("music", button.dataset.audEdit));
+    });
+    document.querySelectorAll("[data-aud-assign]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const track = state2.project?.audioTracks?.find((tr) => tr.id === button.dataset.audAssign);
+        if (!current() || !track) return;
+        const timeline = state2.project.timeline ||= { clips: [] };
+        if (track.kind === "music") {
+          if (timeline.bgmPath !== track.path) timeline.bgmStartSec = 0;
+          timeline.bgmPath = track.path;
+        } else timeline.voicePath = track.path;
+        scheduleSave(false);
+        render2();
+        toast(t("\u5DF2\u6302\u5165\u65F6\u95F4\u7EBF\u3002", "Added to timeline."), "accent");
+      });
+    });
+  }
+
+  // ../../../node_modules/@modelcontextprotocol/client/dist/chunk-DYPzFuB5.mjs
   var __create = Object.create;
   var __defProp2 = Object.defineProperty;
   var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -3537,13 +4349,13 @@ input[type="range"]::-moz-range-thumb {
     enumerable: true
   }) : target, mod));
 
-  // node_modules/@modelcontextprotocol/client/dist/dialects-BAIiebX0.mjs
+  // ../../../node_modules/@modelcontextprotocol/client/dist/dialects-BAIiebX0.mjs
   var DRAFT_2019_09_URIS = /* @__PURE__ */ new Set(["https://json-schema.org/draft/2019-09/schema", "http://json-schema.org/draft/2019-09/schema"]);
   function declares2019Dialect($schema) {
     return typeof $schema === "string" && DRAFT_2019_09_URIS.has($schema.replace(/#$/, ""));
   }
 
-  // node_modules/zod/v4/classic/external.js
+  // ../../../node_modules/zod/v4/classic/external.js
   var external_exports = {};
   __export(external_exports, {
     $brand: () => $brand,
@@ -3806,7 +4618,7 @@ input[type="range"]::-moz-range-thumb {
     xor: () => xor
   });
 
-  // node_modules/zod/v4/core/index.js
+  // ../../../node_modules/zod/v4/core/index.js
   var core_exports2 = {};
   __export(core_exports2, {
     $ZodAny: () => $ZodAny,
@@ -4123,7 +4935,7 @@ input[type="range"]::-moz-range-thumb {
     withParser: () => withParser
   });
 
-  // node_modules/zod/v4/core/util.js
+  // ../../../node_modules/zod/v4/core/util.js
   var util_exports = {};
   __export(util_exports, {
     BIGINT_FORMAT_RANGES: () => BIGINT_FORMAT_RANGES,
@@ -4979,7 +5791,7 @@ input[type="range"]::-moz-range-thumb {
     return fn;
   }
 
-  // node_modules/zod/v4/core/core.js
+  // ../../../node_modules/zod/v4/core/core.js
   var _a;
   var NEVER = /* @__PURE__ */ Object.freeze({
     status: "aborted"
@@ -5101,7 +5913,7 @@ input[type="range"]::-moz-range-thumb {
     return globalConfig;
   }
 
-  // node_modules/zod/v4/core/errors.js
+  // ../../../node_modules/zod/v4/core/errors.js
   function _getMessage() {
     const internals = this._zod;
     internals.message ?? (internals.message = JSON.stringify(internals.def, jsonStringifyReplacer, 2));
@@ -5293,7 +6105,7 @@ input[type="range"]::-moz-range-thumb {
     return lines.join("\n");
   }
 
-  // node_modules/zod/v4/core/parse.js
+  // ../../../node_modules/zod/v4/core/parse.js
   function finalizeParams(callee, params) {
     return { callee: params?.callee ?? callee, Err: params?.Err };
   }
@@ -5453,7 +6265,7 @@ input[type="range"]::-moz-range-thumb {
   };
   var safeDecodeAsync = /* @__PURE__ */ _safeDecodeAsync($ZodRealError);
 
-  // node_modules/zod/v4/core/regexes.js
+  // ../../../node_modules/zod/v4/core/regexes.js
   var regexes_exports = {};
   __export(regexes_exports, {
     anyString: () => anyString,
@@ -5625,7 +6437,7 @@ input[type="range"]::-moz-range-thumb {
   var sha512_base64 = /* @__PURE__ */ fixedBase64(86, "==");
   var sha512_base64url = /* @__PURE__ */ fixedBase64url(86);
 
-  // node_modules/zod/v4/core/checks.js
+  // ../../../node_modules/zod/v4/core/checks.js
   var $ZodCheck = /* @__PURE__ */ $constructor("$ZodCheck", (inst, def) => {
     var _a3;
     inst._zod ?? (inst._zod = {});
@@ -6101,7 +6913,7 @@ input[type="range"]::-moz-range-thumb {
     };
   });
 
-  // node_modules/zod/v4/core/doc.js
+  // ../../../node_modules/zod/v4/core/doc.js
   var Doc = class {
     constructor(args = [], closed = {}) {
       this.content = [];
@@ -6142,14 +6954,14 @@ ${content.join("\n")}
     }
   };
 
-  // node_modules/zod/v4/core/versions.js
+  // ../../../node_modules/zod/v4/core/versions.js
   var version = {
     major: 4,
     minor: 6,
     patch: 7
   };
 
-  // node_modules/zod/v4/core/schemas.js
+  // ../../../node_modules/zod/v4/core/schemas.js
   var $ZodType = /* @__PURE__ */ $constructor("$ZodType", (inst, def) => {
     var _a3;
     inst ?? (inst = {});
@@ -8591,7 +9403,7 @@ ${content.join("\n")}
     }
   }
 
-  // node_modules/zod/v4/core/memoizer.js
+  // ../../../node_modules/zod/v4/core/memoizer.js
   var $ZodCyclicError = class extends Error {
     constructor() {
       super(`Cannot parse a reference cycle that closes through a transform`);
@@ -8868,7 +9680,7 @@ ${content.join("\n")}
     return backEdges !== void 0 && isRef(value) && backEdges.has(value);
   }
 
-  // node_modules/zod/v4/locales/index.js
+  // ../../../node_modules/zod/v4/locales/index.js
   var locales_exports = {};
   __export(locales_exports, {
     ar: () => ar_default,
@@ -8936,7 +9748,7 @@ ${content.join("\n")}
     zhTW: () => zh_TW_default
   });
 
-  // node_modules/zod/v4/locales/ar.js
+  // ../../../node_modules/zod/v4/locales/ar.js
   var error = () => {
     const Sizable = {
       string: { unit: "\u062D\u0631\u0641", verb: "\u0623\u0646 \u064A\u062D\u0648\u064A" },
@@ -9048,7 +9860,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/az.js
+  // ../../../node_modules/zod/v4/locales/az.js
   var error2 = () => {
     const Sizable = {
       string: { unit: "simvol", verb: "olmal\u0131d\u0131r" },
@@ -9159,7 +9971,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/be.js
+  // ../../../node_modules/zod/v4/locales/be.js
   function getBelarusianPlural(count, one, few, many) {
     const absCount = Math.abs(count);
     const lastDigit = absCount % 10;
@@ -9328,7 +10140,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/bg.js
+  // ../../../node_modules/zod/v4/locales/bg.js
   var error4 = () => {
     const Sizable = {
       string: { unit: "\u0441\u0438\u043C\u0432\u043E\u043B\u0430", verb: "\u0434\u0430 \u0441\u044A\u0434\u044A\u0440\u0436\u0430" },
@@ -9454,7 +10266,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/bn.js
+  // ../../../node_modules/zod/v4/locales/bn.js
   var error5 = () => {
     const Sizable = {
       string: { unit: "\u0985\u0995\u09CD\u09B7\u09B0", verb: "\u09A5\u09BE\u0995\u09A4\u09C7 \u09B9\u09AC\u09C7" },
@@ -9568,7 +10380,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/ca.js
+  // ../../../node_modules/zod/v4/locales/ca.js
   var error6 = () => {
     const Sizable = {
       string: { unit: "car\xE0cters", verb: "contenir" },
@@ -9682,7 +10494,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/ckb.js
+  // ../../../node_modules/zod/v4/locales/ckb.js
   var error7 = () => {
     const Sizable = {
       string: { unit: "\u067E\u06CC\u062A", verb: "\u0628\u06CE\u062A" },
@@ -9815,7 +10627,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/cs.js
+  // ../../../node_modules/zod/v4/locales/cs.js
   var error8 = () => {
     const Sizable = {
       string: { unit: "znak\u016F", verb: "m\xEDt" },
@@ -9932,7 +10744,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/da.js
+  // ../../../node_modules/zod/v4/locales/da.js
   var error9 = () => {
     const Sizable = {
       string: { unit: "tegn", verb: "havde" },
@@ -10053,7 +10865,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/de.js
+  // ../../../node_modules/zod/v4/locales/de.js
   var error10 = () => {
     const Sizable = {
       string: { unit: "Zeichen", verb: "zu haben" },
@@ -10167,7 +10979,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/el.js
+  // ../../../node_modules/zod/v4/locales/el.js
   var error11 = () => {
     const Sizable = {
       string: { unit: "\u03C7\u03B1\u03C1\u03B1\u03BA\u03C4\u03AE\u03C1\u03B5\u03C2", verb: "\u03BD\u03B1 \u03AD\u03C7\u03B5\u03B9" },
@@ -10280,7 +11092,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/en.js
+  // ../../../node_modules/zod/v4/locales/en.js
   var error12 = () => {
     const Sizable = {
       string: { unit: "characters", verb: "to have" },
@@ -10405,7 +11217,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/eo.js
+  // ../../../node_modules/zod/v4/locales/eo.js
   var error13 = () => {
     const Sizable = {
       string: { unit: "karaktrojn", verb: "havi" },
@@ -10520,7 +11332,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/es.js
+  // ../../../node_modules/zod/v4/locales/es.js
   var error14 = () => {
     const Sizable = {
       string: { unit: "caracteres", verb: "tener" },
@@ -10657,7 +11469,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/fa.js
+  // ../../../node_modules/zod/v4/locales/fa.js
   var error15 = () => {
     const Sizable = {
       string: { unit: "\u06A9\u0627\u0631\u0627\u06A9\u062A\u0631", verb: "\u062F\u0627\u0634\u062A\u0647 \u0628\u0627\u0634\u062F" },
@@ -10777,7 +11589,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/fi.js
+  // ../../../node_modules/zod/v4/locales/fi.js
   var error16 = () => {
     const Sizable = {
       string: { unit: "merkki\xE4", subject: "merkkijonon" },
@@ -10895,7 +11707,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/fr.js
+  // ../../../node_modules/zod/v4/locales/fr.js
   var error17 = () => {
     const Sizable = {
       string: { unit: "caract\xE8res", verb: "avoir" },
@@ -11025,7 +11837,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/fr-CA.js
+  // ../../../node_modules/zod/v4/locales/fr-CA.js
   var error18 = () => {
     const Sizable = {
       string: { unit: "caract\xE8res", verb: "avoir" },
@@ -11138,7 +11950,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/gu.js
+  // ../../../node_modules/zod/v4/locales/gu.js
   var error19 = () => {
     const Sizable = {
       string: { unit: "\u0A85\u0A95\u0ACD\u0AB7\u0AB0", verb: "\u0AB9\u0ACB\u0AB5\u0ABE \u0A9C\u0ACB\u0A88\u0A8F" },
@@ -11252,7 +12064,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/he.js
+  // ../../../node_modules/zod/v4/locales/he.js
   var error20 = () => {
     const TypeNames = {
       string: { label: "\u05DE\u05D7\u05E8\u05D5\u05D6\u05EA", gender: "f" },
@@ -11454,7 +12266,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/hi.js
+  // ../../../node_modules/zod/v4/locales/hi.js
   var error21 = () => {
     const Sizable = {
       string: { unit: "\u0905\u0915\u094D\u0937\u0930", verb: "\u0930\u0916\u0928\u0947 \u0915\u0947 \u0932\u093F\u090F" },
@@ -11566,7 +12378,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/hr.js
+  // ../../../node_modules/zod/v4/locales/hr.js
   var error22 = () => {
     const Sizable = {
       string: { unit: "znakova", verb: "imati" },
@@ -11693,7 +12505,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/hu.js
+  // ../../../node_modules/zod/v4/locales/hu.js
   var error23 = () => {
     const Sizable = {
       string: { unit: "karakter", verb: "legyen" },
@@ -11807,7 +12619,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/hy.js
+  // ../../../node_modules/zod/v4/locales/hy.js
   function getArmenianPlural(count, one, many) {
     return Math.abs(count) === 1 ? one : many;
   }
@@ -11966,7 +12778,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/id.js
+  // ../../../node_modules/zod/v4/locales/id.js
   var error25 = () => {
     const Sizable = {
       string: { unit: "karakter", verb: "memiliki" },
@@ -12078,7 +12890,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/is.js
+  // ../../../node_modules/zod/v4/locales/is.js
   var error26 = () => {
     const Sizable = {
       string: { unit: "stafi", verb: "a\xF0 hafa" },
@@ -12193,7 +13005,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/it.js
+  // ../../../node_modules/zod/v4/locales/it.js
   var error27 = () => {
     const Sizable = {
       string: { unit: "caratteri", verb: "avere" },
@@ -12307,7 +13119,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/ja.js
+  // ../../../node_modules/zod/v4/locales/ja.js
   var error28 = () => {
     const Sizable = {
       string: { unit: "\u6587\u5B57", verb: "\u3067\u3042\u308B" },
@@ -12420,7 +13232,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/ka.js
+  // ../../../node_modules/zod/v4/locales/ka.js
   var error29 = () => {
     const Sizable = {
       string: { unit: "\u10E1\u10D8\u10DB\u10D1\u10DD\u10DA\u10DD", verb: "\u10E3\u10DC\u10D3\u10D0 \u10E8\u10D4\u10D8\u10EA\u10D0\u10D5\u10D3\u10D4\u10E1" },
@@ -12538,7 +13350,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/km.js
+  // ../../../node_modules/zod/v4/locales/km.js
   var error30 = () => {
     const Sizable = {
       string: { unit: "\u178F\u17BD\u17A2\u1780\u17D2\u179F\u179A", verb: "\u1782\u17BD\u179A\u1798\u17B6\u1793" },
@@ -12654,12 +13466,12 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/kh.js
+  // ../../../node_modules/zod/v4/locales/kh.js
   function kh_default() {
     return km_default();
   }
 
-  // node_modules/zod/v4/locales/kn.js
+  // ../../../node_modules/zod/v4/locales/kn.js
   var error31 = () => {
     const Sizable = {
       string: { unit: "\u0C85\u0C95\u0CCD\u0CB7\u0CB0\u0C97\u0CB3\u0CC1", verb: "\u0CB9\u0CCA\u0C82\u0CA6\u0CB2\u0CC1" },
@@ -12775,7 +13587,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/ko.js
+  // ../../../node_modules/zod/v4/locales/ko.js
   var error32 = () => {
     const Sizable = {
       string: { unit: "\uBB38\uC790", verb: "to have" },
@@ -12892,7 +13704,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/lt.js
+  // ../../../node_modules/zod/v4/locales/lt.js
   var capitalizeFirstCharacter = (text) => {
     return text.charAt(0).toUpperCase() + text.slice(1);
   };
@@ -13100,7 +13912,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/mk.js
+  // ../../../node_modules/zod/v4/locales/mk.js
   var error34 = () => {
     const Sizable = {
       string: { unit: "\u0437\u043D\u0430\u0446\u0438", verb: "\u0434\u0430 \u0438\u043C\u0430\u0430\u0442" },
@@ -13215,7 +14027,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/ms.js
+  // ../../../node_modules/zod/v4/locales/ms.js
   var error35 = () => {
     const Sizable = {
       string: { unit: "aksara", verb: "mempunyai" },
@@ -13328,7 +14140,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/ne.js
+  // ../../../node_modules/zod/v4/locales/ne.js
   var error36 = () => {
     const Sizable = {
       string: { unit: "\u0905\u0915\u094D\u0937\u0930", verb: "\u0939\u0941\u0928\u0941\u092A\u0930\u094D\u091B" },
@@ -13440,7 +14252,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/nl.js
+  // ../../../node_modules/zod/v4/locales/nl.js
   var error37 = () => {
     const Sizable = {
       string: { unit: "tekens", verb: "heeft" },
@@ -13556,7 +14368,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/nn.js
+  // ../../../node_modules/zod/v4/locales/nn.js
   var error38 = () => {
     const Sizable = {
       string: { unit: "teikn", verb: "\xE5 ha" },
@@ -13670,7 +14482,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/no.js
+  // ../../../node_modules/zod/v4/locales/no.js
   var error39 = () => {
     const Sizable = {
       string: { unit: "tegn", verb: "\xE5 ha" },
@@ -13784,7 +14596,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/ota.js
+  // ../../../node_modules/zod/v4/locales/ota.js
   var error40 = () => {
     const Sizable = {
       string: { unit: "harf", verb: "olmal\u0131d\u0131r" },
@@ -13899,7 +14711,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/ps.js
+  // ../../../node_modules/zod/v4/locales/ps.js
   var error41 = () => {
     const Sizable = {
       string: { unit: "\u062A\u0648\u06A9\u064A", verb: "\u0648\u0644\u0631\u064A" },
@@ -14019,7 +14831,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/pl.js
+  // ../../../node_modules/zod/v4/locales/pl.js
   var error42 = () => {
     const Sizable = {
       string: { unit: "znak\xF3w", verb: "mie\u0107" },
@@ -14134,7 +14946,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/pt.js
+  // ../../../node_modules/zod/v4/locales/pt.js
   var error43 = () => {
     const Sizable = {
       string: { unit: "caracteres" },
@@ -14278,7 +15090,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/pt-BR.js
+  // ../../../node_modules/zod/v4/locales/pt-BR.js
   var error44 = () => {
     const Sizable = {
       string: { unit: "caracteres" },
@@ -14423,7 +15235,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/ro.js
+  // ../../../node_modules/zod/v4/locales/ro.js
   var error45 = () => {
     const Sizable = {
       string: { unit: "caractere", verb: "s\u0103 aib\u0103" },
@@ -14546,7 +15358,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/ru.js
+  // ../../../node_modules/zod/v4/locales/ru.js
   function getRussianPlural(count, one, few, many) {
     const absCount = Math.abs(count);
     const lastDigit = absCount % 10;
@@ -14715,7 +15527,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/sk.js
+  // ../../../node_modules/zod/v4/locales/sk.js
   var error47 = () => {
     const Sizable = {
       string: { unit: "znakov", verb: "ma\u0165" },
@@ -14832,7 +15644,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/sl.js
+  // ../../../node_modules/zod/v4/locales/sl.js
   var error48 = () => {
     const Sizable = {
       string: { unit: "znakov", verb: "imeti" },
@@ -14947,7 +15759,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/sv.js
+  // ../../../node_modules/zod/v4/locales/sv.js
   var error49 = () => {
     const Sizable = {
       string: { unit: "tecken", verb: "att ha" },
@@ -15063,7 +15875,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/ta.js
+  // ../../../node_modules/zod/v4/locales/ta.js
   var error50 = () => {
     const Sizable = {
       string: { unit: "\u0B8E\u0BB4\u0BC1\u0BA4\u0BCD\u0BA4\u0BC1\u0B95\u0BCD\u0B95\u0BB3\u0BCD", verb: "\u0B95\u0BCA\u0BA3\u0BCD\u0B9F\u0BBF\u0BB0\u0BC1\u0B95\u0BCD\u0B95 \u0BB5\u0BC7\u0BA3\u0BCD\u0B9F\u0BC1\u0BAE\u0BCD" },
@@ -15179,7 +15991,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/tg.js
+  // ../../../node_modules/zod/v4/locales/tg.js
   var error51 = () => {
     const Sizable = {
       string: { unit: "\u0430\u043B\u043E\u043C\u0430\u0442", verb: "\u0434\u043E\u0448\u0442\u0430 \u0431\u043E\u0448\u0430\u0434" },
@@ -15296,7 +16108,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/th.js
+  // ../../../node_modules/zod/v4/locales/th.js
   var error52 = () => {
     const Sizable = {
       string: { unit: "\u0E15\u0E31\u0E27\u0E2D\u0E31\u0E01\u0E29\u0E23", verb: "\u0E04\u0E27\u0E23\u0E21\u0E35" },
@@ -15412,7 +16224,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/tk.js
+  // ../../../node_modules/zod/v4/locales/tk.js
   var error53 = () => {
     const Sizable = {
       string: { unit: "simwol", verb: "bolmaly" },
@@ -15520,7 +16332,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/tr.js
+  // ../../../node_modules/zod/v4/locales/tr.js
   var error54 = () => {
     const Sizable = {
       string: { unit: "karakter", verb: "olmal\u0131" },
@@ -15631,7 +16443,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/uk.js
+  // ../../../node_modules/zod/v4/locales/uk.js
   var error55 = () => {
     const Sizable = {
       string: { unit: "\u0441\u0438\u043C\u0432\u043E\u043B\u0456\u0432", verb: "\u043C\u0430\u0442\u0438\u043C\u0435" },
@@ -15745,12 +16557,12 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/ua.js
+  // ../../../node_modules/zod/v4/locales/ua.js
   function ua_default() {
     return uk_default();
   }
 
-  // node_modules/zod/v4/locales/ur.js
+  // ../../../node_modules/zod/v4/locales/ur.js
   var error56 = () => {
     const Sizable = {
       string: { unit: "\u062D\u0631\u0648\u0641", verb: "\u06C1\u0648\u0646\u0627" },
@@ -15866,7 +16678,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/uz.js
+  // ../../../node_modules/zod/v4/locales/uz.js
   var error57 = () => {
     const Sizable = {
       string: { unit: "belgi", verb: "bo\u2018lishi kerak" },
@@ -15980,7 +16792,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/vi.js
+  // ../../../node_modules/zod/v4/locales/vi.js
   var error58 = () => {
     const Sizable = {
       string: { unit: "k\xFD t\u1EF1", verb: "c\xF3" },
@@ -16094,7 +16906,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/zh-CN.js
+  // ../../../node_modules/zod/v4/locales/zh-CN.js
   var error59 = () => {
     const Sizable = {
       string: { unit: "\u5B57\u7B26", verb: "\u5305\u542B" },
@@ -16209,7 +17021,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/zh-TW.js
+  // ../../../node_modules/zod/v4/locales/zh-TW.js
   var error60 = () => {
     const Sizable = {
       string: { unit: "\u5B57\u5143", verb: "\u64C1\u6709" },
@@ -16322,7 +17134,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/locales/yo.js
+  // ../../../node_modules/zod/v4/locales/yo.js
   var error61 = () => {
     const Sizable = {
       string: { unit: "\xE0mi", verb: "n\xED" },
@@ -16435,7 +17247,7 @@ ${content.join("\n")}
     };
   }
 
-  // node_modules/zod/v4/core/registries.js
+  // ../../../node_modules/zod/v4/core/registries.js
   var _a2;
   var $output = /* @__PURE__ */ Symbol("ZodOutput");
   var $input = /* @__PURE__ */ Symbol("ZodInput");
@@ -16485,7 +17297,7 @@ ${content.join("\n")}
   (_a2 = globalThis).__zod_globalRegistry ?? (_a2.__zod_globalRegistry = registry());
   var globalRegistry = globalThis.__zod_globalRegistry;
 
-  // node_modules/zod/v4/core/compile.js
+  // ../../../node_modules/zod/v4/core/compile.js
   var INVALID = Symbol.for("zod.compile.invalid");
   var FALLBACK_FLAG = Symbol.for("zod.compile.fallback");
   var ZodCompileAsyncError = class extends Error {
@@ -18095,7 +18907,7 @@ ${code}
     return accessor;
   }
 
-  // node_modules/zod/v4/core/api.js
+  // ../../../node_modules/zod/v4/core/api.js
   function snapshotChecks(def) {
     if (def.checks)
       def.checks = [...def.checks];
@@ -19154,7 +19966,7 @@ ${code}
     return inst;
   }
 
-  // node_modules/zod/v4/core/to-json-schema.js
+  // ../../../node_modules/zod/v4/core/to-json-schema.js
   function assignProps(target, ...sources) {
     for (const source of sources) {
       for (const key of Reflect.ownKeys(source)) {
@@ -19684,7 +20496,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     return finalize(ctx, schema);
   };
 
-  // node_modules/zod/v4/core/json-schema-processors.js
+  // ../../../node_modules/zod/v4/core/json-schema-processors.js
   var narrowMin = (agg, key, value) => {
     if (agg[key] === void 0 || value > agg[key])
       agg[key] = value;
@@ -20432,7 +21244,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     return finalize(ctx, input2);
   }
 
-  // node_modules/zod/v4/core/json-schema-generator.js
+  // ../../../node_modules/zod/v4/core/json-schema-generator.js
   var JSONSchemaGenerator = class {
     /** @deprecated Access via ctx instead */
     get metadataRegistry() {
@@ -20510,10 +21322,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
   };
 
-  // node_modules/zod/v4/core/json-schema.js
+  // ../../../node_modules/zod/v4/core/json-schema.js
   var json_schema_exports = {};
 
-  // node_modules/zod/v4/classic/schemas.js
+  // ../../../node_modules/zod/v4/classic/schemas.js
   var schemas_exports2 = {};
   __export(schemas_exports2, {
     ZodAny: () => ZodAny,
@@ -20694,7 +21506,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     xor: () => xor
   });
 
-  // node_modules/zod/v4/classic/checks.js
+  // ../../../node_modules/zod/v4/classic/checks.js
   var checks_exports2 = {};
   __export(checks_exports2, {
     endsWith: () => _endsWith,
@@ -20729,7 +21541,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     uppercase: () => _uppercase
   });
 
-  // node_modules/zod/v4/classic/errors.js
+  // ../../../node_modules/zod/v4/classic/errors.js
   var _installedErrorProtos = /* @__PURE__ */ new WeakSet([Object.prototype, Error.prototype]);
   function _lazyMethod(proto, key, make) {
     Object.defineProperty(proto, key, {
@@ -20775,7 +21587,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     Parent: Error
   });
 
-  // node_modules/zod/v4/classic/parse.js
+  // ../../../node_modules/zod/v4/classic/parse.js
   var parse2 = /* @__PURE__ */ _parse(ZodRealError);
   var parseAsync2 = /* @__PURE__ */ _parseAsync(ZodRealError);
   var safeParse2 = /* @__PURE__ */ _safeParse(ZodRealError);
@@ -20789,7 +21601,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   var safeEncodeAsync2 = /* @__PURE__ */ _safeEncodeAsync(ZodRealError);
   var safeDecodeAsync2 = /* @__PURE__ */ _safeDecodeAsync(ZodRealError);
 
-  // node_modules/zod/v4/classic/schemas.js
+  // ../../../node_modules/zod/v4/classic/schemas.js
   function _ensureDefaultLocale() {
     if (!globalConfig.localeError)
       config(en_default());
@@ -22254,7 +23066,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     });
   }
 
-  // node_modules/zod/v4/classic/compat.js
+  // ../../../node_modules/zod/v4/classic/compat.js
   var ZodIssueCode = {
     invalid_type: "invalid_type",
     too_big: "too_big",
@@ -22280,7 +23092,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   /* @__PURE__ */ (function(ZodFirstPartyTypeKind2) {
   })(ZodFirstPartyTypeKind || (ZodFirstPartyTypeKind = {}));
 
-  // node_modules/zod/v4/classic/iso.js
+  // ../../../node_modules/zod/v4/classic/iso.js
   var iso_exports = {};
   __export(iso_exports, {
     ZodISODate: () => ZodISODate,
@@ -22305,7 +23117,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     return _isoDuration(ZodISODuration, params);
   }
 
-  // node_modules/zod/v4/classic/from-json-schema.js
+  // ../../../node_modules/zod/v4/classic/from-json-schema.js
   var z = {
     ...schemas_exports2,
     ...checks_exports2,
@@ -23038,7 +23850,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     return convertSchema(normalized, ctx);
   }
 
-  // node_modules/zod/v4/core/visit.js
+  // ../../../node_modules/zod/v4/core/visit.js
   var RESOLVING = Symbol("z.visit/resolving");
   function visit(schema, fnOrHandlers) {
     const fn = typeof fnOrHandlers === "function" ? fnOrHandlers : (node2, rewritten) => {
@@ -23193,7 +24005,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     return run(schema);
   }
 
-  // node_modules/zod/v4/classic/deep-partial.js
+  // ../../../node_modules/zod/v4/classic/deep-partial.js
   function deepPartial(schema) {
     return visit(schema, {
       object: (s) => s.partial(),
@@ -23205,7 +24017,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     });
   }
 
-  // node_modules/zod/v4/classic/in-out.js
+  // ../../../node_modules/zod/v4/classic/in-out.js
   function withChecks(side, checks) {
     if (!checks?.length)
       return side;
@@ -23235,7 +24047,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     });
   }
 
-  // node_modules/zod/v4/classic/coerce.js
+  // ../../../node_modules/zod/v4/classic/coerce.js
   var coerce_exports = {};
   __export(coerce_exports, {
     bigint: () => bigint3,
@@ -23260,7 +24072,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     return _coercedDate(ZodDate, params);
   }
 
-  // node_modules/@modelcontextprotocol/core/dist/schemas-DscsoNZN.mjs
+  // ../../../node_modules/@modelcontextprotocol/core/dist/schemas-DscsoNZN.mjs
   var LATEST_PROTOCOL_VERSION = "2025-11-25";
   var SUPPORTED_PROTOCOL_VERSIONS = [
     LATEST_PROTOCOL_VERSION,
@@ -24052,7 +24864,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     SubscriptionsListenResultSchema
   ]);
 
-  // node_modules/@modelcontextprotocol/client/dist/src-4TMN2cj3.mjs
+  // ../../../node_modules/@modelcontextprotocol/client/dist/src-4TMN2cj3.mjs
   var BRANDS = Symbol.for("mcp.sdk.errorBrands");
   function stampErrorBrands(instance, ctor) {
     const brands = /* @__PURE__ */ new Set();
@@ -28068,7 +28880,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   var KNOWN_PROTOCOL_VERSIONS = /* @__PURE__ */ new Set([...SUPPORTED_PROTOCOL_VERSIONS, ...SUPPORTED_MODERN_PROTOCOL_VERSIONS]);
   var STDIO_DEFAULT_MAX_BUFFER_SIZE = 10 * 1024 * 1024;
 
-  // node_modules/@modelcontextprotocol/client/dist/index.mjs
+  // ../../../node_modules/@modelcontextprotocol/client/dist/index.mjs
   var SseError = class extends Error {
     static {
       Object.defineProperty(this, "mcpBrand", { value: "mcp.SseError" });
@@ -28097,7 +28909,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
   };
 
-  // node_modules/@modelcontextprotocol/ext-apps/dist/src/app.js
+  // ../../../node_modules/@modelcontextprotocol/ext-apps/dist/src/app.js
   var L = class {
     _eventSlots = /* @__PURE__ */ new Map();
     setHandler(X, Y) {
@@ -28617,95 +29429,6 @@ container holding the app. Specify either width or maxWidth, and either height o
     video: ["Omni 1.2 Flash", "Omni 1.2", "Veo 3.1", "Veo 3.1 Fast", "Veo 3.1 Quality", "Veo 3.1 - Fast", "Veo 3.1 - Quality", "Veo 3.1 Lite"]
   };
 
-  // src/ui/i18n.ts
-  var userPref = "auto";
-  var hostLocale = "";
-  var activeLang = "en";
-  function normalizeLang(raw) {
-    if (typeof raw !== "string") return null;
-    const s = raw.trim().toLowerCase();
-    if (!s || s === "auto") return null;
-    if (s === "zh" || s.startsWith("zh-") || s.startsWith("zh_")) return "zh";
-    if (s === "en" || s.startsWith("en-") || s.startsWith("en_")) return "en";
-    return "en";
-  }
-  function recomputeLang() {
-    if (userPref === "en" || userPref === "zh") {
-      activeLang = userPref;
-    } else {
-      const fromHost = normalizeLang(hostLocale);
-      const fromNav = typeof navigator !== "undefined" ? normalizeLang(navigator.language || navigator.userLanguage) : null;
-      activeLang = fromHost || fromNav || "en";
-    }
-    if (typeof document !== "undefined" && document.documentElement) {
-      document.documentElement.lang = activeLang === "en" ? "en" : "zh-CN";
-    }
-    return activeLang;
-  }
-  function initLocale(initialHostLocale, savedPref) {
-    if (typeof initialHostLocale === "string" && initialHostLocale.trim()) {
-      hostLocale = initialHostLocale.trim();
-    }
-    if (savedPref === "en" || savedPref === "zh" || savedPref === "auto") {
-      userPref = savedPref;
-    }
-    return recomputeLang();
-  }
-  function setHostLocale(locale) {
-    const prev = activeLang;
-    if (typeof locale === "string" && locale.trim()) {
-      hostLocale = locale.trim();
-    }
-    return recomputeLang() !== prev;
-  }
-  function setUserLocalePref(pref) {
-    const prev = activeLang;
-    userPref = pref === "en" || pref === "zh" ? pref : "auto";
-    return recomputeLang() !== prev;
-  }
-  function getLang() {
-    return activeLang;
-  }
-  function isEn() {
-    return activeLang === "en";
-  }
-  function t(zh, en) {
-    return activeLang === "en" ? en : zh;
-  }
-  function pickModLabel(m2) {
-    return activeLang === "en" ? m2?.enShortLabel || m2?.enLabel || m2?.label || "" : m2?.label || m2?.enShortLabel || "";
-  }
-  function pickModTitle(m2) {
-    return activeLang === "en" ? m2?.enLabel || m2?.zhLabel || m2?.label || "" : m2?.zhLabel || m2?.enLabel || m2?.label || "";
-  }
-  function pickModEngine(m2) {
-    return activeLang === "en" ? m2?.enEngine || m2?.engine || "" : m2?.engine || m2?.enEngine || "";
-  }
-  function pickModSummary(m2) {
-    return activeLang === "en" ? m2?.enSummary || m2?.summary || "" : m2?.summary || m2?.enSummary || "";
-  }
-  function pickModUseCase(m2) {
-    return activeLang === "en" ? m2?.enUseCase || m2?.useCase || "" : m2?.useCase || m2?.enUseCase || "";
-  }
-  function pickModBadge(m2) {
-    return activeLang === "en" ? m2?.enBadge || m2?.badge || "" : m2?.badge || m2?.enBadge || "";
-  }
-  function pickPackTitle(p2) {
-    return activeLang === "en" ? p2?.name || p2?.zhName || p2?.id || "" : p2?.zhName || p2?.name || p2?.id || "";
-  }
-  function pickPackDesc(p2) {
-    return activeLang === "en" ? p2?.enDescription || p2?.description || "" : p2?.description || p2?.enDescription || "";
-  }
-  function pickPackUseCase(p2) {
-    return activeLang === "en" ? p2?.enUseCase || p2?.useCase || "" : p2?.useCase || p2?.enUseCase || "";
-  }
-  function pickPackTags(p2) {
-    return activeLang === "en" ? Array.isArray(p2?.enTags) && p2.enTags.length ? p2.enTags : p2?.tags || [] : p2?.tags || [];
-  }
-  function pickCatLabel(c2) {
-    return activeLang === "en" ? c2?.enLabel || c2?.label || c2?.id || "" : c2?.label || c2?.enLabel || c2?.id || "";
-  }
-
   // src/ui/google-account.ts
   var googleIcon = `<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
   <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/>
@@ -29063,11 +29786,12 @@ container holding the app. Specify either width or maxWidth, and either height o
   function accountButton(disabled) {
     return `<button type="button" class="cf-chip" data-flow-accounts ${disabled}>${t("\u5207\u6362\u8D26\u53F7", "Switch account")}</button>`;
   }
-  function currentAccount(esc3, account, disabled) {
+  function currentAccount(esc3, account, disabled, title) {
     return `<div class="cf-flow-owner">
     <div>
       <b data-flow-account-current>${disabled ? t("\u6B63\u5728\u6838\u5BF9\u8D26\u53F7\u2026", "Checking account\u2026") : account?.email ? esc3(account.email) : t("\u672A\u6838\u5B9E\u8D26\u53F7", "Account not verified")}</b>
       ${disabled ? "" : `<span data-flow-account-credits>${account?.email ? balance(account.credits) : t("\u8BF7\u68C0\u67E5\u8FDE\u63A5", "Check connection")}</span>`}
+      ${!disabled && account?.email && title ? `<span class="cf-flow-account-project">${t("\u9879\u76EE \xB7 ", "Project \xB7 ")}${esc3(title)}</span>` : ""}
     </div>
     ${accountButton(disabled)}
   </div>`;
@@ -29445,6 +30169,7 @@ container holding the app. Specify either width or maxWidth, and either height o
         "Multiple results have the same name. Automatic import stopped. Open the original project, check the preview, download the original and choose Import media. No need to generate again."
       );
     }
+    const siteErrorHelp = () => t("Flow \u5B98\u7F51\u663E\u793A\u51FA\u9519\uFF0C\u5DF2\u6682\u505C\u3002\u8BF7\u6838\u5BF9\u539F\u9879\u76EE\uFF0C\u52FF\u91CD\u590D\u63D0\u4EA4\u3002\u63D2\u4EF6\u672A\u70B9\u51FB\u91CD\u8BD5\u3002", "Flow displayed an error. Checks paused without retrying. Review the original project before submitting again.");
     function recover(uncertain = false, reason, verifyImport = false, downloadIssue) {
       pauseTracking();
       clearReview();
@@ -29483,6 +30208,7 @@ container holding the app. Specify either width or maxWidth, and either height o
         const progress = typeof percent === "number" && Number.isFinite(percent) && percent >= 0 && percent <= 100 ? " \xB7 " + percent + "%" : "";
         return t("\u5B98\u7F51\u751F\u6210\u4E2D", "Generating in Flow") + progress;
       }
+      if (job.result.siteNotice) return t("\u5B98\u7F51\u63D0\u793A\u51FA\u9519\uFF0C\u4F5C\u54C1\u4ECD\u53EF\u80FD\u751F\u6210\u3002\u6B63\u5728\u7EE7\u7EED\u67E5\u6536\uFF0C\u8BF7\u52FF\u91CD\u8BD5\u3002", "Flow showed an error. We\u2019re still checking for the result. Please don\u2019t retry.");
       return t("\u5DF2\u63D0\u4EA4\uFF0C\u6B63\u5728\u7B49\u5F85\u4F5C\u54C1", "Submitted, waiting for the result");
     }
     function startTracking(result, resume = false) {
@@ -29552,6 +30278,10 @@ container holding the app. Specify either width or maxWidth, and either height o
           job.busyCount = 0;
         } catch (error62) {
           if (!current()) return;
+          if (error62.structuredContent?.errorCode === "FLOW_SITE_ERROR" || error62.message?.startsWith("[FLOW_SITE_ERROR]")) {
+            recover(false, siteErrorHelp());
+            return;
+          }
           if (error62.structuredContent?.errorCode === "FLOW_DUPLICATE" || error62.message?.startsWith("[FLOW_DUPLICATE]")) {
             recover(false, duplicateHelp());
             return;
@@ -29631,7 +30361,8 @@ container holding the app. Specify either width or maxWidth, and either height o
         }
       }
     }
-    function begin(next, text) {
+    function begin(next, text, review2 = false) {
+      if (review2) preferBuiltIn = false;
       accounts = void 0;
       clearLogin();
       pauseTracking();
@@ -29775,7 +30506,7 @@ container holding the app. Specify either width or maxWidth, and either height o
         const message = action === "quote" && command ? t(
           "\u8BF7\u5728 Chrome \u539F\u9879\u76EE\u7684\u7A7A\u767D\u804A\u5929\u6846\u8F93\u5165 /\uFF0C\u70B9\u9009 " + command + "\u3002\u4E0D\u7528\u53D1\u9001\u6D88\u606F\uFF0C\u56DE\u8FD9\u91CC\u518D\u70B9\u300C\u67E5\u770B\u6240\u9700\u79EF\u5206\u300D\u3002",
           "In the same Chrome project, type / in the empty chat and choose " + command + ". Leave it unsent, then return here and select Check credits."
-        ) : error62.message?.replace(/^\[FLOW_[A-Z_]+\]\s*/, "") || t("\u65E0\u6CD5\u8FDE\u63A5 Google Flow\u3002", "Could not reach Google Flow.");
+        ) : code === "FLOW_SITE_ERROR" ? siteErrorHelp() : error62.message?.replace(/^\[FLOW_[A-Z_]+\]\s*/, "") || t("\u65E0\u6CD5\u8FDE\u63A5 Google Flow\u3002", "Could not reach Google Flow.");
         if (action === "quote" && connection.account) {
           await request("status");
           if (version2 === nonce + 1 && host.visible() && projectId === host.project() && !recovering) showFailure(message);
@@ -29863,7 +30594,7 @@ container holding the app. Specify either width or maxWidth, and either height o
       <button type="button" class="cf-btn" data-cancel-end-recovery ${disabled}>${t("\u4FDD\u7559\u8BB0\u5F55", "Keep record")}</button>
       <button type="button" class="cf-btn cf-btn-ghost" data-confirm-end-recovery ${disabled}>${t("\u6E05\u9664\u672C\u673A\u8BB0\u5F55", "Clear local record")}</button>
     </div>`;
-      const help = different ? t("\u8BF7\u5207\u56DE\u539F\u6765\u7684\u672C\u5730\u5DE5\u7A0B\uFF0C\u518D\u67E5\u627E\u4F5C\u54C1\u3002\u5982\u679C\u5F53\u65F6\u6CA1\u6709\u672C\u5730\u5DE5\u7A0B\uFF0C\u6216\u5DE5\u7A0B\u5DF2\u5220\u9664\uFF0C\u8BF7\u5230\u539F Flow \u9879\u76EE\u4E0B\u8F7D\u539F\u4EF6\u5E76\u62D6\u5165\u8FD9\u91CC\u3002\u786E\u8BA4\u5BFC\u5165\u540E\u518D\u6E05\u9664\u672C\u673A\u8BB0\u5F55\uFF0C\u65E0\u9700\u91CD\u65B0\u751F\u6210\u3002", "Switch back to the original local project to check for results. If there was no local project or it was deleted, download the original from Flow and drop it here. Verify the import before clearing the local record. Do not generate again.") : tooLate ? t("\u5DF2\u8D85\u8FC7 7 \u5929\uFF0C\u8BF7\u5728 Flow \u539F\u9879\u76EE\u4E2D\u4E0B\u8F7D\u4F5C\u54C1\uFF0C\u518D\u62D6\u5165\u8FD9\u91CC\u3002", "After 7 days, download the result from Flow and drop it here.") : openedOriginal ? t("\u8BF7\u786E\u8BA4 Chrome \u5DF2\u663E\u793A\u539F\u9879\u76EE\u7684\u7D20\u6750\u5E93\uFF0C\u518D\u5237\u65B0\u4F5C\u54C1\u3002", "Once the original project\u2019s library appears in Chrome, refresh results here.") : review?.needsOpen ? t("\u672A\u627E\u5230\u539F\u9879\u76EE\u3002\u8BF7\u6253\u5F00\u539F\u9879\u76EE\uFF0C\u7B49\u7D20\u6750\u5E93\u663E\u793A\u540E\u518D\u5237\u65B0\u3002", "Open the original project, wait for its library, then refresh here.") : review?.pending ? t("Flow \u4ECD\u5728\u751F\u6210\u3002\u7A0D\u540E\u5237\u65B0\u4F5C\u54C1\uFF0C\u65E0\u9700\u91CD\u65B0\u63D0\u4EA4\u3002", "Flow is still working. Refresh later without resubmitting.") : review?.blocked === "duplicate" ? duplicateHelp() : review?.blocked === "filename" ? t("\u5DF2\u770B\u5230\u65B0\u4F5C\u54C1\uFF0C\u4F46\u65E0\u6CD5\u6838\u5BF9\u6587\u4EF6\u540D\u3002\u8BF7\u6253\u5F00\u539F\u9879\u76EE\u4E0B\u8F7D\u539F\u4EF6\uFF0C\u518D\u70B9\u300C\u5BFC\u5165\u4F5C\u54C1\u300D\u3002\u65E0\u9700\u91CD\u65B0\u751F\u6210\u3002", "A new result is visible, but its filename cannot be verified. Download the original from the project and choose Import media. No need to generate again.") : review && !review.items.length ? t("\u6682\u672A\u627E\u5230\u65B0\u4F5C\u54C1\u3002\u7A0D\u540E\u5237\u65B0\uFF0C\u6216\u6253\u5F00\u539F\u9879\u76EE\u6838\u5BF9\u7ED3\u679C\u3002", "No new results found yet. Refresh later or check the original project.") : review ? t("\u8BF7\u6838\u5BF9\u4F5C\u54C1\u6807\u9898\u540E\u518D\u53D6\u56DE\u3002", "Check the title before importing.") : expired ? t("\u5DF2\u8D85\u8FC7 30 \u5206\u949F\uFF0C\u81EA\u52A8\u68C0\u67E5\u5DF2\u7ED3\u675F\u3002\u63D0\u4EA4\u540E 7 \u5929\u5185\u4ECD\u53EF\u67E5\u627E\u4F5C\u54C1\uFF0C\u65E0\u9700\u91CD\u65B0\u751F\u6210\u3002", "The 30-minute automatic check has ended. Find results for 7 days after submission without creating again.") : resumable ? t("\u63D0\u4EA4\u540E 30 \u5206\u949F\u5185\u53EF\u7EE7\u7EED\u81EA\u52A8\u68C0\u67E5\uFF0C7 \u5929\u5185\u53EF\u624B\u52A8\u67E5\u627E\u3002\u4E0D\u4F1A\u91CD\u590D\u6263\u5206\u3002", "Resume automatic checks within 30 minutes or find results manually for 7 days. No new charge.") : t("\u63D0\u4EA4\u540E 7 \u5929\u5185\u53EF\u4EE5\u67E5\u627E\u4F5C\u54C1\u3002\u67E5\u627E\u4E0D\u4F1A\u91CD\u65B0\u751F\u6210\u6216\u6263\u5206\u3002", "Find results for 7 days after submission without creating again or spending credits.");
+      const help = different ? t("\u8BF7\u5207\u56DE\u539F\u6765\u7684\u672C\u5730\u5DE5\u7A0B\uFF0C\u518D\u67E5\u627E\u4F5C\u54C1\u3002\u5982\u679C\u5F53\u65F6\u6CA1\u6709\u672C\u5730\u5DE5\u7A0B\uFF0C\u6216\u5DE5\u7A0B\u5DF2\u5220\u9664\uFF0C\u8BF7\u5230\u539F Flow \u9879\u76EE\u4E0B\u8F7D\u539F\u4EF6\u5E76\u62D6\u5165\u8FD9\u91CC\u3002\u786E\u8BA4\u5BFC\u5165\u540E\u518D\u6E05\u9664\u672C\u673A\u8BB0\u5F55\uFF0C\u65E0\u9700\u91CD\u65B0\u751F\u6210\u3002", "Switch back to the original local project to check for results. If there was no local project or it was deleted, download the original from Flow and drop it here. Verify the import before clearing the local record. Do not generate again.") : tooLate ? t("\u5DF2\u8D85\u8FC7 7 \u5929\uFF0C\u8BF7\u5728 Flow \u539F\u9879\u76EE\u4E2D\u4E0B\u8F7D\u4F5C\u54C1\uFF0C\u518D\u62D6\u5165\u8FD9\u91CC\u3002", "After 7 days, download the result from Flow and drop it here.") : openedOriginal ? t("\u8BF7\u786E\u8BA4 Chrome \u5DF2\u663E\u793A\u539F\u9879\u76EE\u7684\u7D20\u6750\u5E93\uFF0C\u518D\u5237\u65B0\u4F5C\u54C1\u3002", "Once the original project\u2019s library appears in Chrome, refresh results here.") : review?.needsOpen ? t("\u672A\u627E\u5230\u539F\u9879\u76EE\u3002\u8BF7\u6253\u5F00\u539F\u9879\u76EE\uFF0C\u7B49\u7D20\u6750\u5E93\u663E\u793A\u540E\u518D\u5237\u65B0\u3002", "Open the original project, wait for its library, then refresh here.") : review?.pending ? t("Flow \u4ECD\u5728\u751F\u6210\u3002\u7A0D\u540E\u5237\u65B0\u4F5C\u54C1\uFF0C\u65E0\u9700\u91CD\u65B0\u63D0\u4EA4\u3002", "Flow is still working. Refresh later without resubmitting.") : review?.blocked === "duplicate" ? duplicateHelp() : review?.blocked === "filename" ? t("\u5DF2\u770B\u5230\u65B0\u4F5C\u54C1\uFF0C\u4F46\u65E0\u6CD5\u6838\u5BF9\u6587\u4EF6\u540D\u3002\u8BF7\u6253\u5F00\u539F\u9879\u76EE\u4E0B\u8F7D\u539F\u4EF6\uFF0C\u518D\u70B9\u300C\u5BFC\u5165\u4F5C\u54C1\u300D\u3002\u65E0\u9700\u91CD\u65B0\u751F\u6210\u3002", "A new result is visible, but its filename cannot be verified. Download the original from the project and choose Import media. No need to generate again.") : review && !review.items.length ? t("\u6682\u672A\u627E\u5230\u65B0\u4F5C\u54C1\u3002\u7A0D\u540E\u5237\u65B0\uFF0C\u6216\u6253\u5F00\u539F\u9879\u76EE\u6838\u5BF9\u7ED3\u679C\u3002", "No new results found yet. Refresh later or check the original project.") : review ? t("\u8BF7\u6838\u5BF9\u4F5C\u54C1\u6807\u9898\u540E\u518D\u53D6\u56DE\u3002", "Check the title before importing.") : connection.recovery?.siteError ? siteErrorHelp() : expired ? t("\u5DF2\u8D85\u8FC7 30 \u5206\u949F\uFF0C\u81EA\u52A8\u68C0\u67E5\u5DF2\u7ED3\u675F\u3002\u63D0\u4EA4\u540E 7 \u5929\u5185\u4ECD\u53EF\u67E5\u627E\u4F5C\u54C1\uFF0C\u65E0\u9700\u91CD\u65B0\u751F\u6210\u3002", "The 30-minute automatic check has ended. Find results for 7 days after submission without creating again.") : resumable ? t("\u63D0\u4EA4\u540E 30 \u5206\u949F\u5185\u53EF\u7EE7\u7EED\u81EA\u52A8\u68C0\u67E5\uFF0C7 \u5929\u5185\u53EF\u624B\u52A8\u67E5\u627E\u3002\u4E0D\u4F1A\u91CD\u590D\u6263\u5206\u3002", "Resume automatic checks within 30 minutes or find results manually for 7 days. No new charge.") : t("\u63D0\u4EA4\u540E 7 \u5929\u5185\u53EF\u4EE5\u67E5\u627E\u4F5C\u54C1\u3002\u67E5\u627E\u4E0D\u4F1A\u91CD\u65B0\u751F\u6210\u6216\u6263\u5206\u3002", "Find results for 7 days after submission without creating again or spending credits.");
       const items = different || tooLate || review?.needsOpen ? [] : review?.items || [];
       const selected = items.find((item) => item.index === reviewIndex);
       return `<div class="cf-flow-connect cf-flow-review">
@@ -29925,8 +30656,9 @@ container holding the app. Specify either width or maxWidth, and either height o
     </div>`;
       return `${header}
       <div class="cf-flow-connect">
-        ${direct && !setup ? currentAccount(esc3, pending || connection.accountRequired ? void 0 : connection.account, disabled) : ""}
+        ${direct && !setup ? currentAccount(esc3, pending || connection.accountRequired ? void 0 : connection.account, disabled, title) : ""}
         ${direct && !setup && connection.accountRequired ? `<p>${t("\u8BF7\u5728 Chrome \u6253\u5F00\u6240\u9009\u8D26\u53F7\u7684 Flow \u9879\u76EE\uFF0C\u70B9\u300C\u68C0\u67E5\u8FDE\u63A5\u300D\u6838\u5BF9\u540E\u518D\u67E5\u4EF7\u3002", "Open the correct Flow project in Chrome and use Check connection before checking the cost.")}</p>` : ""}
+        ${!pending && !setup && !connected ? host.setupWarning?.() || "" : ""}
         ${showSetup ? `${loginCard(disabled)}
           ${!setup && !connection.paused && (host.canAsk() || connection.helper) ? `<details class="cf-flow-signin"><summary>${t("\u5176\u4ED6\u8FDE\u63A5\u65B9\u5F0F", "Other connection options")}</summary>
           ${host.canAsk() ? `<button type="button" class="cf-chip" data-switch-browser ${disabled}>${t("\u6539\u7528\u5185\u7F6E\u6D4F\u89C8\u5668", "Use built-in browser")}</button>` : ""}
@@ -30326,7 +31058,7 @@ container holding the app. Specify either width or maxWidth, and either height o
         details = t("\u5DF2\u5B89\u88C5 ", "Installed ") + r.version + t("\u3002\u8BF7\u5728 Antigravity \u4E2D\u4EC5\u91CD\u542F Craft Flow \u670D\u52A1\uFF0C\u518D\u6253\u5F00\u9762\u677F\u3002\u65E7\u7248\u5907\u4EFD\u5728 .gemini/config/craft-flow-backups/", ". Restart just the Craft Flow service in Antigravity, then reopen the panel. Backup in .gemini/config/craft-flow-backups/") + r.backup;
         actions = "";
       } else if (r?.state === "available") {
-        details = t("\u53EF\u66F4\u65B0\u81F3 ", "Update available \xB7 ") + r.version + " \xB7 " + ((r.size || 0) / 1048576).toFixed(1) + " MB";
+        details = (r.switching ? t("\u5207\u6362\u5230\u6B63\u5F0F\u7248 ", "Switch to stable ") : t("\u53EF\u66F4\u65B0\u81F3 ", "Update available \xB7 ")) + r.version + (r.size ? " \xB7 " + (r.size / 1048576).toFixed(1) + " MB" : "");
         if (phase === "confirm") {
           details += local ? t("\u3002\u6309 GitHub \u6458\u8981\u6821\u9A8C ", ". Check against GitHub's digest for ") + local.name : t("\u3002\u4ECE GitHub \u4E0B\u8F7D\u5E76\u6821\u9A8C", ". Download from GitHub and verify");
           details += t("\u3002\u5907\u4EFD\u65E7\u7248\uFF0C\u4FDD\u7559\u5DE5\u7A0B\u548C\u8BBE\u7F6E\u3002\u5B89\u88C5\u540E\u9700\u91CD\u542F\u63D2\u4EF6\u670D\u52A1\u3002", ". Back up the previous version and keep projects and settings. Restart the plugin service afterwards.");
@@ -30334,10 +31066,13 @@ container holding the app. Specify either width or maxWidth, and either height o
           actions = button("cancel", t("\u53D6\u6D88", "Cancel")) + button("install", t("\u786E\u8BA4\u5B89\u88C5", "Confirm install"), true);
         } else {
           if (r.reason === "download") details += t("\u3002\u4E0B\u8F7D\u4E2D\u65AD\uFF0C\u8BF7\u91CD\u8BD5\u6216\u9009\u62E9\u4ECE GitHub \u4E0B\u8F7D\u7684\u540C\u7248 ZIP\u3002", ". Download interrupted. Retry or select the same ZIP from GitHub.");
-          actions = button("check", t("\u91CD\u65B0\u68C0\u67E5", "Recheck")) + ((r.size || 0) <= 4194304 ? '<input type="file" accept=".zip" hidden data-update-file>' + button("file", t("\u9009\u62E9 ZIP", "Choose ZIP")) : "") + button("review", t("\u66F4\u65B0", "Update"), true);
+          actions = button("check", r.switching ? t("\u8FD4\u56DE\u9884\u89C8\u7248", "Back to preview") : t("\u91CD\u65B0\u68C0\u67E5", "Recheck")) + ((r.size || 0) <= 4194304 ? '<input type="file" accept=".zip" hidden data-update-file>' + button("file", t("\u9009\u62E9 ZIP", "Choose ZIP")) : "") + button("review", r.switching ? t("\u5207\u6362\u7248\u672C", "Switch channel") : t("\u66F4\u65B0", "Update"), true);
         }
-      } else if (r?.state === "current") details = t("\u5F53\u524D\u5DF2\u662F\u6B64\u6E20\u9053\u7684\u6700\u65B0\u7248\u672C\u3002", "Up to date on this channel.");
+      } else if (r?.state === "current") details = r.switching ? t("\u6B63\u5F0F\u7248\u6BD4\u5F53\u524D\u9884\u89C8\u7248\u65E7\uFF0C\u5DF2\u4FDD\u7559\u9884\u89C8\u7248\u3002", "Stable is older. Keeping the current preview.") : t("\u5F53\u524D\u5DF2\u662F\u6B64\u6E20\u9053\u7684\u6700\u65B0\u7248\u672C\u3002", "Up to date on this channel.");
       else if (r?.state === "error") details = explanation(r.reason);
+      if (r?.web) details += t("\uFF08\u7248\u672C\u4FE1\u606F\u6765\u81EA GitHub \u53D1\u5E03\u9875\uFF09", " (via GitHub Releases)");
+      if (phase === "idle" && r?.canSwitch && !r.switching && r.state !== "installed")
+        actions += button("stable", t("\u5207\u6362\u5230\u6B63\u5F0F\u7248", "Switch to stable"));
       return "<div><strong>" + esc3(title) + '</strong><div class="cf-update-note">' + esc3(details) + "</div></div>" + (actions ? '<div class="cf-update-actions">' + actions + "</div>" : "");
     }
     function refresh() {
@@ -30356,7 +31091,7 @@ container holding the app. Specify either width or maxWidth, and either height o
       try {
         if (install && !await prepare()) result = { current, state: "error", reason: "unsaved" };
         else if (install && local) {
-          if (local.size !== result?.size || local.size > 4194304) {
+          if (result?.size != null && local.size !== result.size || !local.size || local.size > 4194304) {
             result = { current, state: "error", reason: "checksum" };
             return;
           }
@@ -30392,7 +31127,7 @@ container holding the app. Specify either width or maxWidth, and either height o
         if (action === "file") return panel.querySelector("[data-update-file]")?.click();
         if (action === "review") phase = "confirm";
         else if (action === "cancel") dismiss();
-        else if (action === "check" || action === "install") return void run(action);
+        else if (action === "check" || action === "stable" || action === "install") return void run(action);
         else return;
         refresh();
       };
@@ -31502,655 +32237,6 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
         });
       });
     }
-  }
-
-  // src/ui/modules/audio-panel.ts
-  var VOICE_EN_LABELS = {
-    Kore: "Kore \xB7 Calm & Articulate",
-    Puck: "Puck \xB7 Bright & Natural",
-    Charon: "Charon \xB7 Deep & Resonant",
-    Aoede: "Aoede \xB7 Warm Narrator",
-    Fenrir: "Fenrir \xB7 Cinematic Trailer",
-    Zephyr: "Zephyr \xB7 Crisp & Airy",
-    Leda: "Leda \xB7 Soft & Relaxed",
-    Orus: "Orus \xB7 Sharp Broadcast"
-  };
-  var MiB = 1024 * 1024;
-  var MUSIC_CHECK_DELAYS = [12e3, 18e3, 25e3, 35e3];
-  function hasGeminiKey(state2) {
-    const api = state2.apiStatus;
-    return api?.configured && api.effectiveAuthMode !== "vertex_adc" && api.hasApiKey !== false;
-  }
-  function canChooseKeyOnce(state2) {
-    const api = state2.apiStatus;
-    return api?.effectiveAuthMode === "vertex_adc" && api.hasApiKey === true && api.baseUrl === "https://generativelanguage.googleapis.com";
-  }
-  function draftFor(state2) {
-    if (!state2.audDraft || state2.audDraft.projectId !== state2.project?.id) {
-      if (state2.audDraft) {
-        stopMusicChecks(state2.audDraft);
-        state2.audMusicPrompt = state2.audTtsText = "";
-      }
-      state2.audDraft = {
-        projectId: state2.project?.id,
-        source: state2.audioTab === "tts" ? "tts" : hasGeminiKey(state2) ? "music" : "flow",
-        model: "lyria-4",
-        instrumental: true
-      };
-    }
-    const draft = state2.audDraft;
-    if (draft.flowPending && draft.backgroundUntil) {
-      const saved = state2.project?.audioTracks?.find((track) => track.musicJobId === draft.flowPending);
-      if (saved) {
-        disconnectMusic(draft);
-        draft.flowPending = draft.flowPrompt = draft.flowPromptProfile = draft.backgroundUntil = void 0;
-        draft.flowNote = state2.project.timeline?.bgmPath === saved.path ? t("\u914D\u4E50\u5DF2\u4FDD\u5B58\u5E76\u52A0\u5165\u65F6\u95F4\u7EBF\u3002", "Track saved and added to the timeline.") : t("\u65B0\u914D\u4E50\u5DF2\u4FDD\u5B58\u5230\u5DE5\u7A0B\u97F3\u8F68\uFF0C\u4FDD\u7559\u4E86\u539F\u914D\u4E50\u3002", "Track saved. Existing timeline music was kept.");
-      }
-    }
-    return draft;
-  }
-  function editable(track) {
-    return track?.kind === "music" && track.model === "lyria-4" && track.canEdit === true;
-  }
-  function renderMusicSession({ esc: esc3 }, draft) {
-    const { flowConnection: page, flowPending, flowApproval } = draft;
-    const balance2 = page?.credits == null ? t("\u672A\u77E5", "unknown") : String(page.credits);
-    const promptLabel = t("\u914D\u4E50\u63CF\u8FF0", "Music description");
-    return `
-    <div class="cf-aud-actions">
-      <button type="button" class="cf-btn ${page || flowPending ? "" : "cf-btn-primary"}" id="btn-music-connect">${t("\u8FDE\u63A5\u5F53\u524D\u97F3\u4E50\u5BF9\u8BDD", "Connect current music chat")}</button>
-      ${!flowPending && !flowApproval ? `<button type="button" class="cf-chip" id="btn-music-existing">${t("\u67E5\u627E\u5BF9\u8BDD\u91CC\u7684\u6210\u66F2", "Find existing track")}</button>` : ""}
-      ${page || flowPending || draft.song ? "" : `<span class="cf-card-sub">${t("Chrome \u5DF2\u663E\u793A\u97F3\u4E50\u5BF9\u8BDD\u65F6\uFF0C\u76F4\u63A5\u8FDE\u63A5\u5373\u53EF\u3002\u82E5\u505C\u5728\u9996\u9875\uFF0C\u70B9\u300C\u6253\u5F00 Flow Music\u300D\u8FDB\u5165\u5DE5\u4F5C\u5BA4\uFF0C\u6309\u5B98\u7F51\u63D0\u793A\u767B\u5F55\u3002", "If your chat is already open in Chrome, connect here. From the homepage, choose Open Flow Music to enter the studio. Sign in only if prompted.")}</span>`}
-    </div>
-    ${draft.song ? `<div class="cf-aud-actions">
-      <strong>@${esc3(draft.song.profile)} \xB7 ${esc3(draft.song.title)} \xB7 ${draft.song.durationSec}s</strong>
-      <button type="button" id="btn-music-receive" class="cf-btn cf-btn-primary">${t("\u53D6\u56DE\u8FD9\u9996 MP3", "Import this MP3")}</button>
-      <p class="cf-card-sub">${t("\u53EA\u53D6\u56DE\u5F53\u524D\u5BF9\u8BDD\u6700\u540E\u4E00\u6761\u8BF7\u6C42\u5BF9\u5E94\u7684\u6B4C\u66F2\u3002\u8BF7\u5728\u4E24\u5206\u949F\u5185\u786E\u8BA4\uFF0C\u6700\u591A\u7B49\u5F85\u4E0B\u8F7D 60 \u79D2\u3002\u4E0D\u53D1\u9001\u65B0\u8BF7\u6C42\u3002", "Check the last song in this chat and confirm within two minutes. Download waits up to 60 seconds. No new generation.")}</p>
-    </div>` : ""}
-    ${page ? `<div>
-      <p class="cf-card-title">@${esc3(page.profile)} \xB7 ${esc3(page.model || t("\u672A\u8BC6\u522B\u6A21\u578B", "Model unknown"))}${page.plan ? " \xB7 " + esc3(page.plan) : ""}</p>
-      <p class="cf-card-sub">${t("\u97F3\u4E50\u79EF\u5206\u4F59\u989D", "Music credit balance")} ${esc3(balance2)} \xB7 ${t("\u5355\u6B21\u6263\u70B9\u672A\u77E5\uFF0C\u4F59\u989D\u53EF\u80FD\u5EF6\u8FDF\u66F4\u65B0\u3002\u4E0E\u56FE\u7247\u3001\u89C6\u9891\u5206\u5F00\u8BA1\u7B97\u3002", "Cost per request unknown. Balance updates may be delayed. Music credits are separate from images and videos.")}</p>
-      ${page.grantPending ? `<p class="cf-card-sub">${t("\u5B98\u7F51\u63D0\u793A\u5C1A\u672A\u6388\u6743 Google One \u4F1A\u5458\u6743\u76CA\u3002\u9700\u8981\u4F7F\u7528\u4F1A\u5458\u6743\u76CA\u65F6\uFF0C\u8BF7\u5728\u5B98\u7F51\u6388\u6743\u540E\u91CD\u65B0\u8FDE\u63A5\u3002", "Google One access is pending. To use your benefits, grant access on the site and reconnect.")}</p>` : ""}
-    </div>` : ""}
-    ${draft.flowNote ? `<p class="cf-card-sub" role="status">${esc3(draft.flowNote)}</p>` : ""}
-    ${flowApproval || flowPending ? `<p class="cf-card-sub">${t("\u53EA\u4E0B\u8F7D\u552F\u4E00\u5339\u914D\u7684 MP3\uFF0C\u6700\u591A 60 \u79D2\u5185\u53EA\u8BC6\u522B\u672C\u6B21\u4E0B\u8F7D\u3002\u65F6\u95F4\u7EBF\u6CA1\u6709\u914D\u4E50\u65F6\u81EA\u52A8\u52A0\u5165\uFF0C\u5DF2\u6709\u914D\u4E50\u65F6\u4EC5\u4FDD\u5B58\u5230\u5DE5\u7A0B\u97F3\u8F68\u3002", "Only a unique MP3 match is downloaded. Craft Flow watches for that download alone for up to 60 seconds. If the timeline already has music, the new track stays in Project tracks. Otherwise it goes straight to the timeline.")}</p>` : ""}
-    ${flowPending ? `
-      <p class="cf-card-sub">${draft.backgroundUntil && Date.now() < draft.backgroundUntil ? t("\u53EF\u5207\u6362\u9762\u677F\u3002\u63D2\u4EF6\u5C06\u5728 30 \u5206\u949F\u5185\u5C1D\u8BD5\u67E5\u6536\uFF0C\u4FDD\u7559 Chrome \u539F\u5BF9\u8BDD\u3002\u624B\u52A8\u68C0\u67E5\u5C06\u63A5\u7BA1\u672C\u6B21\u67E5\u6536\u3002", "You can switch panels. Keep the original Chrome chat selected for checks over the next 30 minutes. A manual check takes over.") : draft.flowCheck ? t("\u6B63\u5728\u7B49\u5F85\u81EA\u52A8\u53D6\u56DE\u3002\u8BF7\u4FDD\u6301\u672C\u9762\u677F\u6253\u5F00\uFF0C\u5E76\u5728 Chrome \u9009\u4E2D\u539F\u5BF9\u8BDD\u3002\u624B\u52A8\u68C0\u67E5\u4F1A\u505C\u6B62\u81EA\u52A8\u67E5\u6536\u3002", "Waiting to retrieve your music automatically. Keep this panel open and the original Chrome chat selected. Checking manually stops automatic checks.") : t("\u8BF7\u9009\u4E2D\u539F\u5BF9\u8BDD\uFF0C\u70B9\u51FB\u300C\u68C0\u67E5\u4F5C\u54C1\u300D\u53D6\u56DE\u914D\u4E50\uFF0C\u4E5F\u53EF\u624B\u52A8\u5BFC\u5165\u3002", "Select the original chat and check for your track, or import it manually.")}</p>
-      <div class="cf-aud-actions">
-        <button type="button" class="cf-btn cf-btn-primary" id="btn-music-collect">${t("\u68C0\u67E5\u4F5C\u54C1", "Check track")}</button>
-        <button type="button" class="cf-chip" id="btn-music-forget">${t("\u7ED3\u675F\u672C\u673A\u8DDF\u8E2A", "Stop tracking locally")}</button>
-      </div>
-      <p class="cf-card-sub">${t("\u7ED3\u675F\u8DDF\u8E2A\u540E\u65E0\u6CD5\u518D\u81EA\u52A8\u53D6\u56DE\uFF0C\u4E0D\u4F1A\u53D6\u6D88\u5B98\u7F51\u521B\u4F5C\u3002", "Stopping tracking prevents retrieval here. Creation on the site will continue.")}</p>` : page?.model ? `
-      <textarea id="inp-music-prompt" class="cf-prompt-textarea" rows="3" maxlength="4000" aria-label="${promptLabel}"
-        placeholder="${t("\u63CF\u8FF0\u914D\u4E50\uFF0C\u4F8B\u5982\u8F7B\u67D4\u7684\u94A2\u7434\u72EC\u594F\uFF0C\u65E0\u4EBA\u58F0", "Describe the music, e.g. soft solo piano without vocals")}">${esc3(draft.flowPrompt || "")}</textarea>
-      ${flowApproval ? `<p class="cf-card-sub">${t("\u8349\u7A3F\u5DF2\u5199\u5165\u5B98\u7F51\uFF0C\u5C1A\u672A\u53D1\u9001\u3002\u8BF7\u6838\u5BF9\u8D26\u53F7\u548C\u63CF\u8FF0\u3002\u53D1\u9001\u53EF\u80FD\u6D88\u8017\u97F3\u4E50\u79EF\u5206\uFF0C\u968F\u540E\u4F1A\u81EA\u52A8\u53D6\u56DE\u914D\u4E50\u3002", "Draft ready on the site. Check your account and description. Sending may spend music credits and starts automatic retrieval.")}</p>
-        <div class="cf-aud-actions"><button type="button" class="cf-btn cf-btn-primary" id="btn-music-send">${t("\u53D1\u9001\u4E00\u6B21 \xB7 \u6263\u70B9\u672A\u77E5", "Send once \xB7 cost unknown")}</button></div>` : `<div class="cf-aud-actions">
-          <button type="button" class="cf-btn" id="btn-music-draft">${t("\u51C6\u5907\u5B98\u7F51\u8349\u7A3F", "Prepare draft")}</button>
-          <span class="cf-card-sub">${t("\u4EC5\u5199\u5165\u5B98\u7F51\u8F93\u5165\u6846\uFF0C\u4E0D\u53D1\u9001\u3002", "Fills the website composer without sending.")}</span>
-        </div>`}` : page ? `<p class="cf-card-sub">${t("\u8BF7\u5728\u5B98\u7F51\u9009\u62E9 Lyria 4 \u540E\u91CD\u65B0\u8FDE\u63A5\u3002", "Choose Lyria 4 on the site and reconnect.")}</p>` : ""}`;
-  }
-  function renderFlowMusic(host, draft) {
-    const enabled = host.state.runtimeHealth?.musicSession === true;
-    return `
-    <div>
-      <h3 class="cf-card-title">Google Flow Music \xB7 ${t("\u514D Key", "No API key")}</h3>
-      ${enabled ? "" : `<p class="cf-card-sub">${t(
-      "\u5728\u5B98\u7F51\u9009\u62E9 Lyria 4\uFF0C\u751F\u6210\u5E76\u4E0B\u8F7D\u97F3\u4E50\uFF0C\u518D\u5BFC\u5165\u8FD9\u91CC\u3002\u53EF\u6309\u9700\u6388\u6743 Google One \u4F1A\u5458\u6743\u76CA\u3002\u97F3\u4E50\u79EF\u5206\u4E0E\u56FE\u7247\u3001\u89C6\u9891\u79EF\u5206\u5206\u5F00\u8BA1\u7B97\u3002",
-      "Choose Lyria 4 on the site, generate and download your track, then import it here. Google One access is optional. Music credits are separate from image and video credits."
-    )}</p>`}
-    </div>
-    ${enabled ? renderMusicSession(host, draft) : ""}
-    <div class="cf-aud-actions">
-      <button class="cf-btn" id="btn-aud-open">${t("\u6253\u5F00 Flow Music \u2197", "Open Flow Music \u2197")}</button>
-      <button class="cf-btn ${enabled ? "" : "cf-btn-primary"}" id="btn-aud-import">${t("\u5BFC\u5165\u672C\u5730\u97F3\u4E50", "Import audio")}</button>
-      <input type="file" id="inp-aud-import" accept=".mp3,.wav" hidden />
-    </div>
-    <p class="cf-card-sub">${t("MP3 \u6216 WAV\uFF0C\u6700\u5927 64 MiB\u3002\u5BFC\u5165\u53EA\u5728\u672C\u673A\u5904\u7406\u3002", "MP3 or WAV up to 64 MiB. Imports stay on this device.")}</p>`;
-  }
-  function renderMusicApi({ state: state2, esc: esc3, icons }, draft) {
-    const v4 = draft.model === "lyria-4";
-    const oneTimeKey = v4 && canChooseKeyOnce(state2);
-    const ready = v4 ? hasGeminiKey(state2) || oneTimeKey : state2.apiStatus?.configured;
-    const gateway = state2.apiStatus?.baseUrl && state2.apiStatus.baseUrl !== "https://generativelanguage.googleapis.com" && state2.apiStatus.effectiveAuthMode !== "vertex_adc";
-    const billing = gateway ? t("\u5F53\u524D\u4F7F\u7528\u81EA\u5B9A\u4E49\u7F51\u5173\uFF0C\u5B9E\u9645\u8D39\u7528\u4EE5\u7F51\u5173\u4E3A\u51C6\u3002", "Your custom gateway sets the actual price.") : v4 ? t("Gemini API \u6BCF\u6B21\u751F\u6210\u6216\u4FEE\u6539 $0.10\uFF0C\u4E0D\u4F7F\u7528\u4F1A\u5458\u79EF\u5206\u3002", "Gemini API charges $0.10 per generation or edit. Membership credits do not apply.") : state2.apiStatus?.effectiveAuthMode === "vertex_adc" ? t("Vertex AI \u5355\u72EC\u8BA1\u8D39\uFF0C\u4E0D\u4F7F\u7528\u4F1A\u5458\u79EF\u5206\u3002", "Vertex AI bills separately from membership credits.") : t("Gemini API \u6BCF\u6B21\u751F\u6210 $0.08\uFF0C\u4E0D\u4F7F\u7528\u4F1A\u5458\u79EF\u5206\u3002", "Gemini API charges $0.08 per generation. Membership credits do not apply.");
-    const edit = state2.project?.audioTracks?.find((tr) => tr.id === draft.editTrackId && editable(tr));
-    const editing = Boolean(draft.editTrackId);
-    const placeholder = editing ? t("\u4F8B\u5982\u628A\u7B2C 20\u201330 \u79D2\u7684\u9F13\u70B9\u6362\u6210\u8F7B\u6253\u51FB\u4E50\uFF0C\u4FDD\u7559\u65CB\u5F8B", "Change the drums at 0:20\u20130:30 to light percussion. Keep the melody.") : t("\u63CF\u8FF0\u914D\u4E50\u98CE\u683C\uFF0C\u4F8B\u5982\u6E29\u6696\u7684\u5408\u6210\u5668\u94FA\u5E95\uFF0C\u9F13\u70B9\u7531\u6162\u5230\u5FEB", "Describe the sound, e.g. warm synth pads and a gradually building beat");
-    return `
-    <div class="cf-prompt-controls">
-      <select class="cf-select" id="sel-aud-model" aria-label="${t("\u914D\u4E50\u6A21\u578B", "Music model")}" ${editing ? "disabled" : ""}>
-        <option value="lyria-4" ${v4 ? "selected" : ""}>Lyria 4</option>
-        <option value="lyria-3.5" ${v4 ? "" : "selected"}>Lyria 3.5</option>
-      </select>
-      <span class="cf-card-sub">${v4 ? t("\u7EA6 45 \u79D2\u81F3 5 \u5206\u949F \xB7 48 kHz", "~45 sec to 5 min \xB7 48 kHz") : t("\u6700\u957F\u7EA6 3 \u5206\u949F \xB7 44.1 kHz", "Up to ~3 min \xB7 44.1 kHz")}</span>
-    </div>
-    ${editing ? `<div class="cf-aud-actions">
-      <span class="cf-aud-name">${edit ? t("\u4FEE\u6539", "Edit") + " \xB7 " + esc3(edit.title) : t("\u539F\u97F3\u8F68\u4E0D\u53EF\u7528\uFF0C\u8BF7\u9000\u51FA\u4FEE\u6539", "Original track unavailable. Exit editing.")}</span>
-      <button class="cf-chip" id="btn-aud-cancel-edit">${t("\u9000\u51FA\u4FEE\u6539", "Exit edit")}</button>
-    </div>` : ""}
-    <textarea id="inp-aud-prompt" class="cf-prompt-textarea" rows="3" aria-label="${editing ? t("\u4FEE\u6539\u6307\u4EE4", "Edit instructions") : t("\u914D\u4E50\u63CF\u8FF0", "Music description")}"
-      placeholder="${esc3(placeholder)}">${esc3((editing ? draft.editPrompt : state2.audMusicPrompt) || "")}</textarea>
-    ${editing ? "" : `
-    <div class="cf-aud-actions">
-      <input id="inp-aud-mood" class="cf-input" value="${esc3(state2.audMood || "")}" placeholder="${t("\u60C5\u7EEA\uFF08\u53EF\u9009\uFF09", "Mood (optional)")}" aria-label="${t("\u60C5\u7EEA", "Mood")}" />
-      <label class="cf-aud-inline"><input id="inp-aud-bpm" class="cf-input mono" type="number" min="1" value="${esc3(String(state2.audBpm ?? ""))}" /> BPM</label>
-      <label class="cf-aud-inline"><input type="checkbox" id="inp-aud-instrumental" ${draft.instrumental ? "checked" : ""} />${t("\u7EAF\u97F3\u4E50", "Instrumental")}</label>
-    </div>
-    ${v4 ? `<div class="cf-aud-actions">
-      <input type="file" id="inp-aud-ref" accept=".mp3,.wav" hidden />
-      ${draft.reference ? `<span class="cf-aud-name">${esc3(draft.reference.name)}</span><button class="cf-chip" id="btn-aud-remove-ref">${t("\u79FB\u9664\u53C2\u8003", "Remove reference")}</button>` : `<button class="cf-chip" id="btn-aud-ref">${t("\uFF0B \u6DFB\u52A0\u5668\u4E50\u53C2\u8003", "+ Instrumental reference")}</button>`}
-      <span class="cf-card-sub">${draft.reference ? t("\u70B9\u51FB\u751F\u6210\u624D\u4F1A\u5C06\u6B64\u6587\u4EF6\u53D1\u9001\u5230\u6240\u914D\u7F6E\u7684 API\u3002", "The file is sent to your configured API only when you generate.") : t("\u4EC5\u9650\u7EAF\u5668\u4E50\uFF0C\u5EFA\u8BAE 3\u201330 \u79D2 \xB7 MP3 / WAV \u2264 6 MiB", "No vocals. 3\u201330 sec recommended \xB7 MP3 / WAV \u2264 6 MiB")}</span>
-    </div>` : ""}`}
-    <div class="cf-prompt-controls cf-aud-submit">
-      <span class="cf-card-sub">${oneTimeKey ? t("\u672C\u6B21\u4F7F\u7528\u5DF2\u914D\u7F6E\u7684 Gemini Key\uFF0C\u5176\u4ED6\u5DE5\u5177\u4ECD\u7528 Vertex\u3002", "Uses your Gemini key for this request only. Other tools stay on Vertex. ") : ""}${billing}${!ready && v4 ? t(" \u9700\u4F7F\u7528\u5DF2\u5F00\u901A\u4ED8\u8D39\u7684 Gemini API Key\u3002", " Requires a paid Gemini API key.") : ""}</span>
-      ${ready ? `<button class="cf-btn cf-btn-primary" id="btn-aud-run" ${editing && !edit ? "disabled" : ""}>${icons.spark} ${oneTimeKey ? t("\u7528 Gemini Key \u751F\u6210", "Generate with Gemini key") : editing ? t("\u751F\u6210\u65B0\u7248\u672C", "Create revision") : t("\u751F\u6210\u914D\u4E50", "Generate music")}</button>` : `<button class="cf-btn" id="btn-aud-settings">${t("\u6253\u5F00 API \u8BBE\u7F6E", "API settings")}</button>`}
-    </div>`;
-  }
-  function renderVoice({ state: state2, esc: esc3, icons }) {
-    const voices = state2.ttsVoices?.length ? state2.ttsVoices : Object.keys(VOICE_EN_LABELS).map((id) => ({ id, label: id }));
-    return `
-    <p class="cf-card-sub">${t("Gemini 3.8 Flash TTS \xB7 WAV \u65C1\u767D\uFF0CAPI \u5355\u72EC\u8BA1\u8D39\u3002", "Gemini 3.8 Flash TTS \xB7 WAV voiceover, billed through the API.")}</p>
-    <textarea id="inp-aud-tts" class="cf-prompt-textarea" rows="3" aria-label="${t("\u65C1\u767D\u6587\u7A3F", "Voiceover script")}"
-      placeholder="${t("\u8F93\u5165\u4E2D\u6587\u6216\u82F1\u6587\u65C1\u767D\u6587\u7A3F\u2026", "Enter a voiceover script in Chinese or English\u2026")}">${esc3(state2.audTtsText || "")}</textarea>
-    <div class="cf-prompt-controls">
-      <select id="sel-aud-voice" class="cf-select" aria-label="${t("\u65C1\u767D\u97F3\u8272", "Voice")}">
-        ${voices.map((v) => `<option value="${esc3(v.id)}" ${(state2.audVoice || "Kore") === v.id ? "selected" : ""}>${esc3(isEn() ? v.enLabel || VOICE_EN_LABELS[v.id] || v.label || v.id : v.label)}</option>`).join("")}
-      </select>
-      ${state2.apiStatus?.configured ? `<button class="cf-btn cf-btn-primary" id="btn-aud-run">${icons.spark} ${t("\u751F\u6210 WAV \u65C1\u767D", "Generate voiceover")}</button>` : `<button class="cf-btn" id="btn-aud-settings">${t("\u6253\u5F00 API \u8BBE\u7F6E", "API settings")}</button>`}
-    </div>`;
-  }
-  function renderTrack({ state: state2, esc: esc3 }, track) {
-    const src = state2.imageCache.get(track.path);
-    const field = track.kind === "music" ? "bgmPath" : "voicePath";
-    const assigned = state2.project?.timeline?.[field] === track.path;
-    const label = track.musicJobId ? "Flow Music" : track.kind === "tts" ? t("\u65C1\u767D", "Voice") : track.model === "lyria-4" ? "Lyria 4" : track.model === "lyria-3.5" ? "Lyria 3.5" : track.operation === "import" ? t("\u672C\u5730", "Local") : t("\u914D\u4E50", "Music");
-    const seconds = Math.round(track.durationSec);
-    const duration3 = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0") : "";
-    return `<div class="cf-media-row">
-    <div class="cf-aud-track">
-      <span class="cf-role-pill">${label}</span>
-      <strong class="cf-aud-name" title="${esc3(track.path)}">${esc3(track.title)}</strong>
-      <span class="mono">${duration3}</span>
-    </div>
-    ${src ? `<audio controls preload="metadata" aria-label="${esc3(track.title)}" src="${esc3(src)}"></audio>` : ""}
-    <div class="cf-aud-actions">
-      ${src ? "" : `<button class="cf-chip" data-aud-load="${esc3(track.path)}">${state2.assetErrors?.has(track.path) ? t("\u91CD\u8BD5\u8BD5\u542C", "Retry preview") : t("\u8BD5\u542C", "Listen")}</button>`}
-      ${editable(track) ? `<button class="cf-chip" data-aud-edit="${esc3(track.id)}">${t("\u4FEE\u6539 \xB7 API", "Edit \xB7 API")}</button>` : ""}
-      <button class="cf-chip" data-aud-assign="${esc3(track.id)}" ${assigned ? "disabled" : ""}>${assigned ? t("\u5DF2\u6302\u5165\u65F6\u95F4\u7EBF", "On timeline") : t("\u6302\u5165\u65F6\u95F4\u7EBF", "Add to timeline")}</button>
-    </div>
-  </div>`;
-  }
-  function renderAudioView(host) {
-    const draft = draftFor(host.state);
-    const tracks = host.state.project?.audioTracks || [];
-    const sources = [["flow", "Flow Music"], ["music", "Lyria API"], ["tts", t("\u65C1\u767D", "Voice")]];
-    return `<div class="cf-module-shell cf-aud-studio">
-    <div class="cf-module-main">
-      <section class="cf-card">
-        <div class="cf-card-head">
-          <h3 class="cf-card-title">${t("\u97F3\u8F68\u5DE5\u574A", "Audio Studio")}</h3>
-          <div class="cf-seg" role="group" aria-label="${t("\u97F3\u9891\u6765\u6E90", "Audio source")}">
-            ${sources.map(([id, label]) => `<button class="cf-seg-btn ${draft.source === id ? "is-active" : ""}" id="btn-aud-${id}" aria-pressed="${draft.source === id}">${label}</button>`).join("")}
-          </div>
-        </div>
-        ${draft.source === "flow" ? renderFlowMusic(host, draft) : draft.source === "music" ? renderMusicApi(host, draft) : renderVoice(host)}
-      </section>
-      <section class="cf-card">
-        <h3 class="cf-card-title">${t("\u5DE5\u7A0B\u97F3\u8F68", "Project tracks")} \xB7 ${tracks.length}</h3>
-        <div class="cf-media-list">
-          ${tracks.length ? [...tracks].reverse().map((track) => renderTrack(host, track)).join("") : `<p class="cf-card-sub">${t("\u5BFC\u5165\u6216\u751F\u6210\u97F3\u8F68\u540E\uFF0C\u53EF\u5728\u8FD9\u91CC\u8BD5\u542C\u5E76\u6302\u5165\u65F6\u95F4\u7EBF\u3002", "Import or generate a track to preview it and add it to the timeline.")}</p>`}
-        </div>
-      </section>
-    </div>
-  </div>`;
-  }
-  function validateAudio(file2, maxMiB) {
-    if (!/\.(mp3|wav)$/i.test(file2.name) || !file2.size || file2.size > maxMiB * MiB)
-      throw new Error(t(`\u8BF7\u9009\u62E9\u975E\u7A7A\u7684 MP3 \u6216 WAV \u6587\u4EF6\uFF0C\u6700\u5927 ${maxMiB} MiB\u3002`, `Choose a non-empty MP3 or WAV up to ${maxMiB} MiB.`));
-  }
-  function readAudio(blob) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => reject(new Error(t("\u65E0\u6CD5\u8BFB\u53D6\u97F3\u9891\u6587\u4EF6\u3002", "Could not read the audio file.")));
-      reader.readAsDataURL(blob);
-    });
-  }
-  function requireCurrent(state2, draft, signal) {
-    signal?.throwIfAborted();
-    if (state2.project?.id !== draft.projectId || state2.audDraft !== draft)
-      throw new Error(t("\u5DE5\u7A0B\u5DF2\u5207\u6362\uFF0C\u64CD\u4F5C\u5DF2\u505C\u6B62\u3002", "The project changed. Operation stopped."));
-  }
-  async function importMusic(host, draft, file2, signal) {
-    const partSize = 3 * MiB;
-    const { callTool: callTool2, state: state2 } = host;
-    const projectId = draft.projectId;
-    let transferId;
-    try {
-      for (let offset = 0; offset < file2.size; offset += partSize) {
-        requireCurrent(state2, draft, signal);
-        const part = await readAudio(file2.slice(offset, offset + partSize));
-        requireCurrent(state2, draft, signal);
-        const res = await callTool2("studio_flow_music", {
-          action: "import",
-          projectId,
-          name: file2.name,
-          total: file2.size,
-          offset,
-          transferId,
-          chunk: part.split(",")[1]
-        });
-        if (res.audio && offset + partSize >= file2.size) return res;
-        transferId = res.transferId || transferId;
-        if (!transferId || res.offset !== offset + partSize)
-          throw new Error(t("\u5BFC\u5165\u8FDB\u5EA6\u4E0D\u4E00\u81F4\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u6587\u4EF6\u3002", "Import interrupted. Choose your file again."));
-      }
-      throw new Error(t("\u97F3\u9891\u5BFC\u5165\u672A\u5B8C\u6210\u3002", "Audio import incomplete."));
-    } catch (error62) {
-      if (transferId) await callTool2("studio_flow_music", { action: "cancel", transferId }).catch(() => {
-      });
-      throw error62;
-    }
-  }
-  async function generateTrack(host, draft, signal) {
-    const { state: state2, callTool: callTool2 } = host;
-    const { projectId, source, model, reference, editTrackId } = draft;
-    requireCurrent(state2, draft, signal);
-    if (source === "tts") {
-      return callTool2("generate_audio", {
-        projectId,
-        kind: "tts",
-        prompt: state2.audTtsText.trim(),
-        voiceName: state2.audVoice || "Kore"
-      });
-    }
-    const oneTimeKey = model === "lyria-4" && canChooseKeyOnce(state2);
-    if (source !== "music" || !oneTimeKey && (!state2.apiStatus?.configured || model === "lyria-4" && !hasGeminiKey(state2)))
-      throw new Error(t("\u8BF7\u5148\u68C0\u67E5 API \u8BBE\u7F6E\u3002", "Check API settings first."));
-    const args = { projectId, kind: "music", model };
-    if (oneTimeKey) args.useGeminiKey = true;
-    if (editTrackId) {
-      if (model !== "lyria-4" || !state2.project?.audioTracks?.some((tr) => tr.id === editTrackId && editable(tr)))
-        throw new Error(t("\u539F\u97F3\u8F68\u4E0D\u53EF\u7528\uFF0C\u65E0\u6CD5\u4FEE\u6539\u3002", "The original track is unavailable for editing."));
-      args.prompt = draft.editPrompt?.trim();
-      args.editTrackId = editTrackId;
-    } else {
-      args.prompt = state2.audMusicPrompt.trim();
-      args.mood = state2.audMood?.trim() || void 0;
-      args.bpm = state2.audBpm || void 0;
-      args.instrumental = draft.instrumental;
-      if (model === "lyria-4" && reference) {
-        const mime = /\.mp3$/i.test(reference.name) ? "audio/mpeg" : "audio/wav";
-        args.referenceDataUrl = await readAudio(reference.slice(0, reference.size, mime));
-        requireCurrent(state2, draft, signal);
-      }
-    }
-    return callTool2("generate_audio", args);
-  }
-  async function runAudio(host, draft, file2) {
-    const { state: state2, setBusy: setBusy2, getBusySignal, clearBusy: clearBusy2, toast, ensureAsset, hydrate } = host;
-    if (state2.busy || state2.audDraft !== draft || draft.projectId !== state2.project?.id) return;
-    const voice = draft.source === "tts";
-    if (file2) {
-      if (draft.source !== "flow") return;
-      try {
-        validateAudio(file2, 64);
-      } catch (e) {
-        return toast(e.message, "error");
-      }
-    } else {
-      if (draft.source === "flow") return;
-      const prompt = voice ? state2.audTtsText : draft.editTrackId ? draft.editPrompt : state2.audMusicPrompt;
-      if (!prompt?.trim()) return toast(voice ? t("\u8BF7\u8F93\u5165\u65C1\u767D\u6587\u7A3F\u3002", "Enter a voiceover script.") : draft.editTrackId ? t("\u8BF7\u8F93\u5165\u4FEE\u6539\u6307\u4EE4\u3002", "Enter edit instructions.") : t("\u8BF7\u8F93\u5165\u914D\u4E50\u63CF\u8FF0\u3002", "Describe the music."), "error");
-    }
-    const model = draft.model === "lyria-4" ? "Lyria 4" : "Lyria 3.5";
-    if (file2) setBusy2(t("Flow Music \xB7 \u6B63\u5728\u5BFC\u5165\u672C\u5730\u97F3\u4E50", "Flow Music \xB7 Importing local music"), file2.name);
-    else if (voice) setBusy2(t("Gemini 3.8 Flash TTS \u6B63\u5728\u5408\u6210\u65C1\u767D", "Generating voiceover with Gemini 3.8 Flash TTS"), "WAV");
-    else setBusy2(t(`${model} \u6B63\u5728\u521B\u4F5C\u914D\u4E50`, `Composing with ${model}`), t("\u751F\u6210\u53EF\u80FD\u9700\u8981\u51E0\u5206\u949F\uFF0C\u8BF7\u52FF\u91CD\u590D\u63D0\u4EA4\u3002", "This can take a few minutes. Please submit only once."));
-    const signal = getBusySignal?.();
-    try {
-      const result = file2 ? await importMusic(host, draft, file2, signal) : await generateTrack(host, draft, signal);
-      if (!result?.audio?.path || !result.project) throw new Error(t("\u672A\u6536\u5230\u97F3\u8F68\uFF0C\u8BF7\u68C0\u67E5\u539F\u5DE5\u7A0B\u3002", "No track returned. Check the original project."));
-      if (state2.project?.id !== draft.projectId || draft.projectId && result.project.id !== draft.projectId || state2.audDraft !== draft)
-        return toast(t("\u97F3\u8F68\u5DF2\u4FDD\u5B58\uFF0C\u8BF7\u56DE\u539F\u5DE5\u7A0B\u67E5\u770B\u3002", "Track saved. Return to the original project to view it."), "info");
-      draft.editTrackId = draft.editPrompt = void 0;
-      draft.reference = void 0;
-      hydrate(file2 ? { ...result, audioPreviewFile: file2 } : result);
-      const preview = await ensureAsset(result.audio.path);
-      if (state2.project?.id !== result.project.id) return;
-      if (!preview) toast(t("\u97F3\u8F68\u5DF2\u4FDD\u5B58\uFF0C\u6682\u65F6\u65E0\u6CD5\u8BD5\u542C\u3002\u53EF\u7A0D\u540E\u91CD\u8BD5\u8BD5\u542C\u3002", "Track saved. Preview is unavailable. Try listening again later."), "info");
-      else toast(file2 ? t("\u5DF2\u5BFC\u5165\u672C\u5730\u97F3\u4E50\u3002", "Local track imported.") : t("\u5DF2\u4FDD\u5B58\u65B0\u97F3\u8F68\u3002", "New track saved."), "accent");
-    } catch (err) {
-      if (!signal?.aborted) toast(err?.message || t("\u97F3\u9891\u5904\u7406\u5931\u8D25\u3002", "Audio operation failed."), "error");
-    } finally {
-      clearBusy2();
-    }
-  }
-  function stopMusicChecks(draft) {
-    if (draft.flowCheck?.timer != null) clearTimeout(draft.flowCheck.timer);
-    draft.flowCheck = void 0;
-  }
-  function musicPanelActive(state2, draft) {
-    return state2.audDraft === draft && state2.project?.id === draft.projectId && state2.activeModule === "audio" && draft.source === "flow" && state2.runtimeHealth?.musicSession === true;
-  }
-  function scheduleMusicCheck(host, draft, check2) {
-    if (draft.flowCheck !== check2) return;
-    const pendingId = draft.flowPending;
-    const delay = MUSIC_CHECK_DELAYS[check2.attempt++];
-    if (!pendingId || !musicPanelActive(host.state, draft) || !delay || Date.now() + delay > check2.deadline) {
-      stopMusicChecks(draft);
-      return;
-    }
-    check2.timer = setTimeout(() => {
-      if (draft.flowCheck !== check2) return;
-      check2.timer = void 0;
-      const active = musicPanelActive(host.state, draft) && draft.flowPending === pendingId && document.getElementById("btn-music-collect");
-      if (!active || host.state.busy || Date.now() > check2.deadline) {
-        stopMusicChecks(draft);
-        if (active) host.render();
-        return;
-      }
-      return runMusicSession(host, draft, "collect", check2);
-    }, delay);
-  }
-  function disconnectMusic(draft) {
-    stopMusicChecks(draft);
-    draft.song = draft.flowConnection = draft.flowApproval = draft.flowNote = void 0;
-  }
-  async function runMusicSession(host, draft, action, auto) {
-    const { state: state2, callTool: callTool2, toast } = host;
-    if (state2.busy || state2.runtimeHealth?.musicSession !== true || draft.source !== "flow" || state2.audDraft !== draft || state2.project?.id !== draft.projectId) return;
-    const { flowConnection: page, flowApproval: approval, flowPending: pendingId } = draft;
-    const prompt = page && page.profile === draft.flowPromptProfile ? draft.flowPrompt?.trim() || "" : "";
-    const args = { action };
-    if (action === "reviewExisting" || action === "collectExisting") {
-      if (pendingId || approval) return;
-      if (action === "collectExisting") {
-        if (!draft.song || !draft.projectId) return;
-        args.selectionId = draft.song.selectionId;
-      }
-      disconnectMusic(draft);
-    } else if (action === "collect" || action === "forget") {
-      if (!pendingId) return;
-      args.pendingId = pendingId;
-    } else if (action === "draft" || action === "confirmSend") {
-      if (pendingId || !page?.connectionId || !page.model) return;
-      if (!prompt) return toast(t("\u8BF7\u8F93\u5165\u914D\u4E50\u63CF\u8FF0\u3002", "Describe the music."), "error");
-      args.prompt = prompt;
-      if (action === "draft") {
-        if (approval) return;
-        args.connectionId = page.connectionId;
-      } else {
-        if (!approval) return;
-        if (approval.prompt !== prompt || approval.expiresAt <= Date.now()) {
-          disconnectMusic(draft);
-          draft.flowNote = t("\u786E\u8BA4\u5DF2\u5931\u6548\u3002\u8BF7\u68C0\u67E5\u5B98\u7F51\u8349\u7A3F\uFF0C\u6E05\u7A7A\u540E\u91CD\u65B0\u8FDE\u63A5\u3002", "Confirmation expired. Review and clear the draft on the site, then reconnect.");
-          return host.render();
-        }
-        args.approvalId = approval.id;
-        args.acceptUnpriced = true;
-        if (state2.runtimeHealth.backgroundMusic === true) args.background = true;
-      }
-    }
-    if (!auto) stopMusicChecks(draft);
-    if (action === "inspect" || action === "confirmSend") disconnectMusic(draft);
-    const check2 = action === "confirmSend" ? draft.flowCheck = { attempt: 0, deadline: Date.now() + 12e4 } : auto;
-    const busy = {
-      reviewExisting: t("\u6838\u5BF9\u5F53\u524D\u97F3\u4E50\u5BF9\u8BDD", "Checking current chat"),
-      collectExisting: t("\u53D6\u56DE\u5DF2\u6709\u6B4C\u66F2", "Importing track"),
-      inspect: t("\u8FDE\u63A5\u97F3\u4E50\u5BF9\u8BDD", "Connecting to music chat"),
-      draft: t("\u51C6\u5907\u5B98\u7F51\u8349\u7A3F", "Preparing draft"),
-      confirmSend: t("\u53D1\u9001\u4E00\u6B21\uFF0C\u8BF7\u52FF\u91CD\u590D\u63D0\u4EA4", "Sending once. Do not resubmit."),
-      collect: t("\u68C0\u67E5\u4F5C\u54C1\u53CA\u672C\u6B21\u4E0B\u8F7D", "Checking track and download"),
-      forget: t("\u7ED3\u675F\u672C\u673A\u8DDF\u8E2A", "Stopping local tracking")
-    };
-    host.setBusy("Flow Music", busy[action]);
-    const signal = host.getBusySignal?.();
-    try {
-      requireCurrent(state2, draft, signal);
-      if (!draft.projectId && (action === "inspect" || action === "reviewExisting")) {
-        const fresh = await callTool2("studio_create_project", { mode: "audio", title: t("Flow Music \u914D\u4E50", "Flow Music soundtrack") });
-        requireCurrent(state2, draft, signal);
-        if (!fresh?.project?.id) throw new Error(t("\u672A\u80FD\u521B\u5EFA\u672C\u5730\u5DE5\u7A0B\u3002", "Could not create a local project."));
-        draft.projectId = fresh.project.id;
-        host.hydrate({ ...fresh, requestedMode: "audio" });
-        requireCurrent(state2, draft, signal);
-      }
-      if (!draft.projectId) return;
-      const result = await callTool2("studio_flow_music", { ...args, projectId: draft.projectId });
-      requireCurrent(state2, draft, signal);
-      if (draft.source !== "flow" || state2.runtimeHealth?.musicSession !== true) {
-        stopMusicChecks(draft);
-        return;
-      }
-      const invalid = t("\u65E0\u6CD5\u6838\u5BF9\u97F3\u4E50\u4EFB\u52A1\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002", "Could not verify this music request. Reconnect to check.");
-      if (result?.pending && (result.pending !== true || typeof result.pendingId !== "string" || !result.pendingId))
-        throw new Error(invalid);
-      draft.backgroundUntil = Number.isSafeInteger(result?.backgroundUntil) ? result.backgroundUntil : void 0;
-      if (action === "reviewExisting") {
-        if (!result?.selectionId || !result.profile || !result.title || !Number.isSafeInteger(result.durationSec)) throw new Error(invalid);
-        draft.song = result;
-      } else if (action === "inspect" || action === "draft") {
-        if (!result?.connectionId || !result.profile || action === "draft" && (page?.profile !== result.profile || page?.model !== result.model || prompt !== draft.flowPrompt?.trim())) throw new Error(invalid);
-        const { connectionId, profile, model, credits, plan, grantPending } = result;
-        if (draft.flowPromptProfile !== profile) {
-          draft.flowPrompt = draft.flowPromptProfile = draft.flowApproval = void 0;
-        }
-        draft.flowConnection = { connectionId, profile, model, credits, plan, grantPending };
-        draft.flowPending = result.pending ? result.pendingId : void 0;
-        draft.flowNote = void 0;
-        if (action === "draft" && !draft.flowPending) {
-          if (result.approvalId && Number.isSafeInteger(result.expiresAt) && result.expiresAt > Date.now() && Number.isSafeInteger(credits) && credits > 0) {
-            draft.flowApproval = { id: result.approvalId, expiresAt: result.expiresAt, prompt };
-          } else {
-            disconnectMusic(draft);
-            draft.flowNote = t("\u8349\u7A3F\u5DF2\u5199\u5165\uFF0C\u5C1A\u672A\u53D1\u9001\u3002\u5F53\u524D\u53EA\u80FD\u5728\u5B98\u7F51\u6838\u5BF9\u5E76\u53D1\u9001\uFF0C\u518D\u624B\u52A8\u5BFC\u5165\u4F5C\u54C1\u3002", "Draft prepared, not sent. Review and send on the site, then import the track manually.");
-          }
-        }
-      } else if (action === "forget") {
-        if (!result?.forgotten) throw new Error(invalid);
-        disconnectMusic(draft);
-        draft.flowPending = void 0;
-        draft.flowNote = t("\u5DF2\u7ED3\u675F\u672C\u673A\u8DDF\u8E2A\uFF0C\u5B98\u7F51\u521B\u4F5C\u4E0D\u53D7\u5F71\u54CD\u3002", "Local tracking stopped. Creation on the site is unaffected.");
-      } else if (result?.pending) {
-        if (pendingId && result.pendingId !== pendingId) throw new Error(invalid);
-        draft.flowPending = result.pendingId;
-        const retryable = result.retryable === true && !result.downloadAttempted;
-        if (!draft.backgroundUntil && check2 && (action === "confirmSend" || retryable)) scheduleMusicCheck(host, draft, check2);
-        else stopMusicChecks(draft);
-        draft.flowNote = action === "confirmSend" ? t("\u5DF2\u53D1\u9001\u4E00\u6B21\uFF0C\u8BF7\u52FF\u91CD\u590D\u53D1\u9001\u3002", "Sent once. Do not send again.") : draft.flowCheck ? t("\u5C1A\u672A\u5339\u914D\u5230\u4F5C\u54C1\uFF0C\u8BF7\u52FF\u91CD\u590D\u53D1\u9001\u3002", "No matching track yet. Do not resend.") : t(
-          result.message || "\u672A\u80FD\u53D6\u56DE\u914D\u4E50\u3002\u8BF7\u5148\u6838\u5BF9\u539F\u5BF9\u8BDD\u548C\u4E0B\u8F7D\uFF0C\u907F\u514D\u91CD\u590D\u64CD\u4F5C\u3002",
-          retryable ? "No unique match yet. Check later or import manually. Do not resend." : "Check the original chat and your downloads before trying again."
-        );
-      } else {
-        if (action !== "collect" && action !== "collectExisting" || !result?.audio?.path || result.project?.id !== draft.projectId) throw new Error(invalid);
-        disconnectMusic(draft);
-        draft.flowPending = draft.flowPrompt = draft.flowPromptProfile = void 0;
-        const bgm = result.project.timeline?.bgmPath;
-        draft.flowNote = bgm && bgm !== result.audio.path ? t("\u914D\u4E50\u5DF2\u4FDD\u5B58\uFF0C\u65F6\u95F4\u7EBF\u4FDD\u7559\u539F\u914D\u4E50\u3002\u53EF\u5728\u5DE5\u7A0B\u97F3\u8F68\u4E2D\u5207\u6362\u3002", "Track saved. Your existing timeline music was kept. Switch it in Project tracks.") : bgm ? t("\u914D\u4E50\u5DF2\u4FDD\u5B58\u5E76\u52A0\u5165\u65F6\u95F4\u7EBF\u3002", "Track saved and added to the timeline.") : t("\u914D\u4E50\u5DF2\u4FDD\u5B58\uFF0C\u53EF\u4ECE\u5DE5\u7A0B\u97F3\u8F68\u52A0\u5165\u65F6\u95F4\u7EBF\u3002", "Track saved. Add it to the timeline from Project tracks.");
-        host.hydrate(result);
-        const preview = await host.ensureAsset(result.audio.path).catch(() => null);
-        requireCurrent(state2, draft, signal);
-        if (!preview) toast(t("\u914D\u4E50\u5DF2\u4FDD\u5B58\uFF0C\u6682\u65F6\u65E0\u6CD5\u8BD5\u542C\u3002", "Track saved. Preview unavailable."), "info");
-      }
-    } catch (err) {
-      stopMusicChecks(draft);
-      if (state2.audDraft !== draft || state2.project?.id !== draft.projectId) return;
-      if (auto && draft.flowPending) {
-        draft.flowNote = t("\u81EA\u52A8\u67E5\u6536\u5DF2\u505C\u6B62\u3002\u8BF7\u5148\u6838\u5BF9\u539F\u5BF9\u8BDD\u548C\u4E0B\u8F7D\uFF0C\u907F\u514D\u91CD\u590D\u64CD\u4F5C\u3002", "Automatic checks stopped. Check the original chat and your downloads before trying again.");
-      }
-      if (action === "confirmSend" || action === "draft") {
-        disconnectMusic(draft);
-        draft.flowNote = action === "confirmSend" ? t("\u53D1\u9001\u72B6\u6001\u672A\u786E\u8BA4\u3002\u8BF7\u91CD\u65B0\u8FDE\u63A5\u5E76\u6838\u5BF9\u539F\u5BF9\u8BDD\uFF0C\u907F\u514D\u91CD\u590D\u53D1\u9001\u3002", "Send status uncertain. Reconnect and check the original chat before sending again.") : t("\u8BF7\u68C0\u67E5\u5B98\u7F51\u8F93\u5165\u6846\uFF0C\u786E\u8BA4\u8349\u7A3F\u540E\u91CD\u65B0\u8FDE\u63A5\u3002", "Check the draft on the site, then reconnect.");
-      }
-      if (!signal?.aborted) toast(err?.message || t("\u97F3\u4E50\u64CD\u4F5C\u5931\u8D25\u3002", "Music operation failed."), "error");
-    } finally {
-      host.clearBusy();
-    }
-  }
-  function bindAudioEvents(host) {
-    const { state: state2, render: render2, callTool: callTool2, ensureAsset, scheduleSave, toast } = host;
-    const draft = draftFor(state2);
-    const el = (id) => document.getElementById(id);
-    const current = () => !state2.busy && state2.project?.id === draft.projectId && state2.audDraft === draft;
-    if (host.renderSignal) {
-      host.renderSignal.addEventListener("abort", () => {
-        if (!musicPanelActive(state2, draft)) stopMusicChecks(draft);
-      }, { once: true });
-      window.addEventListener("pagehide", () => stopMusicChecks(draft), { once: true, signal: host.renderSignal });
-    }
-    function select(source, editTrackId) {
-      if (!current() || source === draft.source && !editTrackId) return;
-      state2.audioTab = source === "tts" ? "tts" : "music";
-      disconnectMusic(draft);
-      draft.source = source;
-      draft.reference = draft.editPrompt = void 0;
-      draft.editTrackId = editTrackId;
-      if (editTrackId) draft.model = "lyria-4";
-      render2();
-      if (editTrackId) el("inp-aud-prompt")?.focus();
-    }
-    for (const source of ["flow", "music", "tts"]) {
-      el(`btn-aud-${source}`)?.addEventListener("click", () => select(source));
-    }
-    el("btn-aud-settings")?.addEventListener("click", () => host.openSettingsModal?.());
-    const { flowApproval, flowPending, flowConnection } = draft;
-    for (const [name, action] of [
-      ["connect", "inspect"],
-      ["draft", "draft"],
-      ["send", "confirmSend"],
-      ["existing", "reviewExisting"],
-      ["receive", "collectExisting"],
-      ["collect", "collect"],
-      ["forget", "forget"]
-    ]) {
-      el(`btn-music-${name}`)?.addEventListener("click", (event) => {
-        if (event.detail > 1 || draft.flowApproval !== flowApproval || draft.flowPending !== flowPending) return;
-        return runMusicSession(host, draft, action);
-      });
-    }
-    el("inp-music-prompt")?.addEventListener("input", (event) => {
-      if (!current() || draft.source !== "flow" || !flowConnection || draft.flowConnection !== flowConnection) return;
-      const input2 = event.target;
-      draft.flowPromptProfile = flowConnection.profile;
-      draft.flowPrompt = input2.value;
-      if (draft.flowApproval) {
-        draft.flowApproval = void 0;
-        draft.flowNote = t("\u63CF\u8FF0\u5DF2\u6539\u52A8\u3002\u8BF7\u6E05\u7A7A\u5B98\u7F51\u65E7\u8349\u7A3F\u540E\u91CD\u65B0\u51C6\u5907\u3002", "Description changed. Clear the previous draft on the site before preparing again.");
-        render2();
-        const next = el("inp-music-prompt");
-        next?.focus();
-        next?.setSelectionRange?.(input2.selectionStart, input2.selectionEnd);
-      }
-    });
-    el("btn-aud-open")?.addEventListener("click", async (event) => {
-      if (!current() || draft.source !== "flow" || event.detail > 1) return;
-      if (draft.flowConnection || draft.flowCheck) {
-        disconnectMusic(draft);
-        render2();
-      }
-      try {
-        await callTool2("studio_flow_music", { action: "open" });
-      } catch (err) {
-        toast(err?.message || t("\u65E0\u6CD5\u6253\u5F00 Flow Music\u3002", "Could not open Flow Music."), "error");
-      }
-    });
-    el("btn-aud-import")?.addEventListener("click", () => {
-      if (!current()) return;
-      if (draft.flowCheck) {
-        stopMusicChecks(draft);
-        render2();
-      }
-      el("inp-aud-import")?.click();
-    });
-    el("inp-aud-import")?.addEventListener("change", (event) => {
-      const file2 = event.target.files?.[0];
-      event.target.value = "";
-      if (file2 && current()) {
-        stopMusicChecks(draft);
-        if (draft.flowApproval) {
-          disconnectMusic(draft);
-          render2();
-        }
-        return runAudio(host, draft, file2);
-      }
-    });
-    el("sel-aud-model")?.addEventListener("change", (event) => {
-      if (!current() || draft.editTrackId) return;
-      draft.model = event.target.value === "lyria-3.5" ? "lyria-3.5" : "lyria-4";
-      draft.reference = void 0;
-      render2();
-    });
-    el("btn-aud-ref")?.addEventListener("click", () => el("inp-aud-ref")?.click());
-    el("inp-aud-ref")?.addEventListener("change", (event) => {
-      const file2 = event.target.files?.[0];
-      event.target.value = "";
-      if (!file2 || !current() || draft.source !== "music" || draft.model !== "lyria-4" || draft.editTrackId) return;
-      try {
-        validateAudio(file2, 6);
-        draft.reference = file2;
-        render2();
-      } catch (err) {
-        toast(err.message, "error");
-      }
-    });
-    el("btn-aud-remove-ref")?.addEventListener("click", () => {
-      draft.reference = void 0;
-      render2();
-    });
-    el("btn-aud-cancel-edit")?.addEventListener("click", () => {
-      draft.editTrackId = draft.editPrompt = void 0;
-      render2();
-    });
-    el("inp-aud-prompt")?.addEventListener("input", (event) => {
-      const value = event.target.value;
-      if (draft.editTrackId) draft.editPrompt = value;
-      else state2.audMusicPrompt = value;
-    });
-    el("inp-aud-mood")?.addEventListener("input", (event) => {
-      state2.audMood = event.target.value;
-    });
-    el("inp-aud-bpm")?.addEventListener("input", (event) => {
-      state2.audBpm = Number(event.target.value) || "";
-    });
-    el("inp-aud-instrumental")?.addEventListener("change", (event) => {
-      draft.instrumental = event.target.checked;
-    });
-    el("inp-aud-tts")?.addEventListener("input", (event) => {
-      state2.audTtsText = event.target.value;
-    });
-    el("sel-aud-voice")?.addEventListener("change", (event) => {
-      state2.audVoice = event.target.value;
-    });
-    el("btn-aud-run")?.addEventListener("click", () => runAudio(host, draft));
-    document.querySelectorAll("[data-aud-load]").forEach((button) => {
-      button.addEventListener("click", async () => {
-        if (!current()) return;
-        const path = button.dataset.audLoad;
-        state2.failedAssets?.delete(path);
-        const preview = await ensureAsset(path);
-        if (!current()) return;
-        if (!preview) toast(state2.assetErrors?.get(path) || t("\u6682\u65F6\u65E0\u6CD5\u8BD5\u542C\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002", "Preview is unavailable. Please try again later."), "error");
-        render2();
-      });
-    });
-    document.querySelectorAll("[data-aud-edit]").forEach((button) => {
-      button.addEventListener("click", () => select("music", button.dataset.audEdit));
-    });
-    document.querySelectorAll("[data-aud-assign]").forEach((button) => {
-      button.addEventListener("click", () => {
-        const track = state2.project?.audioTracks?.find((tr) => tr.id === button.dataset.audAssign);
-        if (!current() || !track) return;
-        const timeline = state2.project.timeline ||= { clips: [] };
-        if (track.kind === "music") {
-          if (timeline.bgmPath !== track.path) timeline.bgmStartSec = 0;
-          timeline.bgmPath = track.path;
-        } else timeline.voicePath = track.path;
-        scheduleSave(false);
-        render2();
-        toast(t("\u5DF2\u6302\u5165\u65F6\u95F4\u7EBF\u3002", "Added to timeline."), "accent");
-      });
-    });
   }
 
   // src/ui/modules/studio-panels.ts
@@ -34034,7 +34120,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
 
   // src/ui/app.ts
   var mockBridge = window.__CRAFT_FLOW_MOCK__ || null;
-  var appInfo = { name: "Craft Flow", version: "0.5.0" };
+  var appInfo = { name: "Craft Flow", version: "0.5.1" };
   var mcpApp = mockBridge ? null : new l(appInfo, {});
   var updates = updatePanel(
     appInfo.version,
@@ -34097,6 +34183,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
       }
     },
     runtimeHealth: null,
+    flowSetup: void 0,
     dirty: false,
     saveError: false,
     saveErrorMsg: "",
@@ -34254,6 +34341,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
     render();
   }
   var NON_FLUSH_TOOLS = /* @__PURE__ */ new Set([
+    "studio_flow_tasks",
     "studio_plugin_update",
     "studio_google_account",
     "studio_save_project",
@@ -34620,6 +34708,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
     if (Array.isArray(payload.workflows)) state.workflows = payload.workflows;
     if (payload.workflowRoots) state.workflowRoots = payload.workflowRoots;
     if (payload.plaza) state.plaza = payload.plaza;
+    if (payload.flowSetup) state.flowSetup = payload.flowSetup;
     if (payload.runtimeHealth) state.runtimeHealth = payload.runtimeHealth;
     if (payload.requestedFlowsTab === "plaza" || payload.requestedFlowsTab === "installed") {
       state.flowsTab = payload.requestedFlowsTab;
@@ -36671,6 +36760,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
     bindModalEvents();
   }
   var studio = flowStudioPanel({
+    setupWarning: () => setupStatus(state.flowSetup, true),
     canAsk: () => state.canMessage && !!(mockBridge?.sendMessage || mcpApp),
     ask: async (text) => {
       const sender = mockBridge || mcpApp;
@@ -36878,6 +36968,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       <div class="cf-header-actions">
         ${activeRefs > 0 ? `<button class="cf-chip is-active cf-header-refs" data-module="ingredients" title="${t("\u5DF2\u542F\u7528\u7684 Characters & Ingredients \u53C2\u8003\u56FE", "Active Characters & Ingredients references")}">${ICONS.ingredients} Refs ${activeRefs}/14</button>` : ""}
         ${state.project && !isCoreCanvas ? `<button class="cf-icon-btn" id="btn-header-export" title="${t("\u5BFC\u51FA\u5F53\u524D\u5DE5\u7A0B\u6210\u54C1", "Export current project")}">${ICONS.download}</button>` : ""}
+        <button class="cf-chip" id="btn-flow-tasks" title="${t("\u67E5\u770B Flow \u4EFB\u52A1\u4E0E\u53D6\u56DE\u8BB0\u5F55", "View Flow tasks and imports")}">${t("\u4EFB\u52A1", "Tasks")}</button>
         <button class="cf-icon-btn" id="btn-sync-studio" title="${t("\u540C\u6B65\u78C1\u76D8\u4E0E Agent \u6700\u65B0\u6539\u52A8", "Sync latest disk & Agent edits")}">${ICONS.reset}</button>
         <button class="cf-chip mono" id="btn-lang-toggle" title="${t("\u5207\u6362\u754C\u9762\u8BED\u8A00 (English / \u7B80\u4F53\u4E2D\u6587)", "Switch UI language (English / \u7B80\u4F53\u4E2D\u6587)")}" style="height:28px;padding:0 8px;font-size:11px;font-weight:600;">${langEn ? "\u4E2D" : "EN"}</button>
         ${state.conflictServerProject ? `<button class="cf-chip is-active" id="btn-conflict-keep-mine" title="${t("\u4EE5\u5F53\u524D\u672C\u5730\u8349\u7A3F\u8986\u76D6\u670D\u52A1\u7AEF\u6700\u65B0\u7248\u672C", "Overwrite server version with your local draft")}" style="border-color:rgba(232,84,50,0.75);color:var(--cf-accent-hover);">${t("\u51B2\u7A81 \xB7 \u4FDD\u7559\u6211\u7684\u4FEE\u6539", "Conflict \xB7 Keep Mine")}</button>
@@ -37863,6 +37954,8 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
     let content = "";
     if (state.modal.kind === "flowStudio") {
       content = studio.modal(ICONS.close);
+    } else if (state.modal.kind === "flowTasks") {
+      content = taskModal(state.modal.data, !!state.modal.failed, esc2, ICONS.close);
     } else if (state.modal.kind === "account") {
       content = google.modal(ICONS.close);
     } else if (state.modal.kind === "settings") {
@@ -37986,6 +38079,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
             </label>
           </div>
         </div>
+        ${setupStatus(state.flowSetup)}
         ${depBlock}
         ${google.settings()}
         <div class="cf-modal-foot">
@@ -38286,6 +38380,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
     document.getElementById("btn-hud-cancel")?.addEventListener("click", () => {
       cancelActiveBusy();
     });
+    document.getElementById("btn-flow-tasks")?.addEventListener("click", showTasks);
     document.getElementById("btn-sync-studio")?.addEventListener("click", async () => {
       try {
         const bootData = await callTool("studio_bootstrap", {
@@ -39404,7 +39499,68 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       bindModalEvents();
     });
   }
+  async function showTasks() {
+    if (state.busy || state.modal?.kind === "flowTasks" && state.modal.opening) return;
+    const panel = { kind: "flowTasks" };
+    state.modal = panel;
+    renderModal();
+    bindModalEvents();
+    try {
+      const data = await callTool("studio_flow_tasks");
+      if (!Array.isArray(data?.pending) || !Array.isArray(data?.recent)) throw new Error();
+      panel.data = data;
+    } catch {
+      panel.failed = true;
+    }
+    if (state.modal === panel) {
+      renderModal();
+      bindModalEvents();
+    }
+  }
+  async function openTask(key) {
+    const panel = state.modal;
+    if (panel?.kind !== "flowTasks" || panel.opening || state.busy || !panel.data) return;
+    const pending = key[0] === "p";
+    const row = (pending ? panel.data.pending : panel.data.recent)[Number(key.slice(1))];
+    if (!row?.projectId) return;
+    panel.opening = true;
+    try {
+      if (!await flushPendingSave()) throw new Error(t("\u8BF7\u5148\u89E3\u51B3\u5DE5\u7A0B\u4FDD\u5B58\u51B2\u7A81\u3002", "Resolve save conflicts first."));
+      if (pending) {
+        const current = await callTool("studio_flow_tasks");
+        if (!current.pending.some((item) => item.projectId === row.projectId && item.mode === row.mode && item.time === row.time && item.state === row.state)) {
+          if (state.modal === panel) {
+            panel.data = current;
+            renderModal();
+            bindModalEvents();
+          }
+          return;
+        }
+      }
+      if (state.modal !== panel || state.busy) return;
+      const res = await callTool("studio_open_project", { projectId: row.projectId });
+      if (state.modal !== panel || state.busy) return;
+      if (res?.project?.id !== row.projectId) throw new Error(t("\u8BF7\u5237\u65B0\u4EFB\u52A1\u5217\u8868\u3002", "Refresh the task list."));
+      hydrateFromPayload(res);
+      state.modal = null;
+      if (row.mode === "music") showFlowMusic(state);
+      else if (!pending && row.state === "saved") state.activeModule = row.mode === "image" ? "extract" : "video";
+      render();
+      if (pending && row.mode !== "music") {
+        state.modal = { kind: "flowStudio" };
+        studio.begin(row.mode, void 0, true);
+      } else if (pending) showToast(t("\u9009\u4E2D\u539F\u97F3\u4E50\u5BF9\u8BDD\uFF0C\u8FDE\u63A5\u540E\u68C0\u67E5\u4F5C\u54C1\u3002", "Select the original music chat, connect and check for the track."), "info");
+    } catch (error62) {
+      showToast(error62?.message || t("\u8BF7\u5237\u65B0\u4EFB\u52A1\u5217\u8868\u3002", "Refresh the task list."), "error");
+    } finally {
+      panel.opening = false;
+    }
+  }
   function bindModalEvents() {
+    document.getElementById("btn-tasks-refresh")?.addEventListener("click", showTasks);
+    document.querySelectorAll("[data-task-row]").forEach((button) => {
+      button.onclick = () => void openTask(button.dataset.taskRow);
+    });
     updates.bind();
     document.getElementById("btn-cf-diagnostics")?.addEventListener("click", async () => {
       const box = document.querySelector("#cf-diagnostics textarea");
@@ -39557,6 +39713,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       try {
         const res = await callTool("studio_bootstrap", { projectId: state.project?.id, refreshRuntime: true });
         if (res?.runtimeHealth) state.runtimeHealth = res.runtimeHealth;
+        if (res?.flowSetup) state.flowSetup = res.flowSetup;
         showToast(t("\u672C\u673A\u5A92\u4F53\u8FD0\u884C\u73AF\u5883\u5DF2\u91CD\u65B0\u63A2\u6D4B", "Local media runtime re-checked"), "info");
         renderModal();
         bindModalEvents();
@@ -39683,7 +39840,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       document.documentElement.setAttribute("data-theme", mockBridge.theme || "dark");
       state.canMessage = Boolean(mockBridge.capabilities?.message);
       state.canUpdateContext = Boolean(mockBridge.capabilities?.updateModelContext);
-      const data = await callTool("studio_bootstrap");
+      const data = await callTool("studio_bootstrap", { flowSetup: true });
       hydrateFromPayload(data);
       state.ready = true;
       render();
@@ -39740,7 +39897,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       const caps = mcpApp.getHostCapabilities() || {};
       state.canMessage = Boolean(caps.message);
       state.canUpdateContext = Boolean(caps.updateModelContext);
-      const bootData = await callTool("studio_bootstrap");
+      const bootData = await callTool("studio_bootstrap", { flowSetup: true });
       hydrateFromPayload(bootData, { preserveMode: hasReceivedInitialToolInput });
     } catch (err) {
       showToast(err?.message || t("\u5BBF\u4E3B\u8FDE\u63A5\u521D\u59CB\u5316\u5931\u8D25", "Host connection initialization failed"), "error");

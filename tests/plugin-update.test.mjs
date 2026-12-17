@@ -223,3 +223,78 @@ test("Mac stable upgrades verify the two-file checksum manifest and refuse a pre
   assert.equal((await setup(t,{stable:true,zip:archive(t)}).install()).reason,"invalid");
   assert.equal((await setup(t,{zip}).install()).reason,"invalid");
 });
+
+function webFixture({row,data},change=s=>s){
+  const base="https://github.com/ZSeven-W/craft-flow/releases",tag=row.tag_name;
+  const calls=[];
+  const get=async url=>{
+    calls.push(url);
+    if(url===api)throw Object.assign(new Error(),{updateReason:"limit"});
+    if(url===base)return Buffer.from('<section id="release-'+tag+'" data-release-anchor="release-'+tag+'">'+
+      '<a href="/ZSeven-W/craft-flow/releases/tag/'+tag+'"><span>'+(row.prerelease?"Pre-release":"Latest")+'</span></a>'+
+      '<include-fragment src="'+base+'/expanded_assets/'+tag+'"></include-fragment></section>');
+    if(url===base+"/expanded_assets/"+tag)return Buffer.from(change(row.assets.map(a=>
+      '<li class="asset"><a href="'+new URL(a.browser_download_url).pathname+'"></a>'+
+      '<span>'+a.digest+'</span><clipboard-copy aria-label="Copy to clipboard digest for '+a.name+
+      '" value="'+a.digest+'"></clipboard-copy></li>').join("")));
+    if(!data.has(url))throw new Error("unexpected request");
+    return data.get(url);
+  };
+  return {get,calls};
+}
+
+for(const win of [true,false])test("quota fallback pins both public digests on "+(win?"Windows":"Mac"),{skip:!zipAvailable},async t=>{
+  const zip=archive(t,win),source=release(win?"win":"preview","0.10.0",zip);
+  const {get,calls}=webFixture(source);
+  const f=setup(t,{win,override:{get}});
+  const a=await f.update({action:"auto"}),b=await f.update({action:"check"});
+  assert.ok(a.web && b.web && b.id && a.id!==b.id);
+  assert.equal(calls.filter(u=>u===api).length,1);
+  assert.equal(calls.length,5);
+  assert.equal((await f.update({action:"install",id:a.id})).reason,"expired");
+  assert.equal((await f.update({action:"install",id:b.id})).state,"installed");
+  for(const change of [s=>s+s,s=>s.replace("sha256:","sha256:0"),s=>s.split("</li>")[0],s=>s.replace("SHA256.txt","other")]){
+    const bad=setup(t,{win,override:webFixture(source,change)});
+    assert.equal((await bad.update({action:"check"})).state,"error");
+    assert.equal(fs.readFileSync(bad.manifest,"utf8"),bad.original);
+  }
+  source.data.set(source.row.assets[0].browser_download_url,Buffer.from("other"));
+  assert.equal((await setup(t,{win,override:{get}}).install()).reason,"checksum");
+});
+
+test("Mac preview requires an explicit stable offer, allows equal versions, and never downgrades",{skip:!zipAvailable},async t=>{
+  for(const version of ["0.9.8","0.9.9","0.10.0"]){
+    const zip=archive(t,false,{"plugin.json":JSON.stringify({name:"craft-flow",displayName:"Craft Flow",version})});
+    const {row,data}=release("stable",version,zip);
+    const f=setup(t,{override:{get:async url=>url===api?Buffer.from(JSON.stringify([row,release().row])):data.get(url)}});
+    const offer=await f.update({action:"stable"});
+    assert.equal(offer.switching,true);
+    assert.equal(offer.channel,"preview");
+    assert.equal(fs.readFileSync(f.manifest,"utf8"),f.original);
+    if(version==="0.9.8"){assert.equal(offer.state,"current");assert.ok(!offer.id);continue;}
+    const normal=await f.update({action:"auto"});
+    assert.equal(normal.switching,false);
+    assert.equal((await f.update({action:"install",id:offer.id})).reason,"expired");
+    const again=await f.update({action:"stable"});
+    assert.equal((await f.update({action:"install",id:again.id})).state,"installed");
+    assert.equal(JSON.parse(fs.readFileSync(f.manifest)).displayName,"Craft Flow");
+  }
+  for(const options of [{win:true},{stable:true}]){
+    const f=setup(t,options);
+    assert.equal((await f.update({action:"stable"})).reason,"unsupported");
+    assert.deepEqual(f.calls,[]);
+  }
+});
+
+test("unknown sizes stay bounded and ordinary network errors never trigger web discovery",async t=>{
+  const zip=Buffer.from("small zip");
+  assert.equal(await releaseBytes("https://github.com/test.zip",null,undefined,async (url,options)=>{
+    assert.equal(options.maxBytes,24*1024*1024);
+    assert.equal(options.headers.Range,undefined);
+    return {status:200,buffer:zip};
+  }),zip);
+  let count=0;
+  const {update}=setup(t,{override:{get:async()=>{count++;throw new Error();}}});
+  assert.equal((await update({action:"auto"})).reason,"network");
+  assert.equal(count,1);
+});

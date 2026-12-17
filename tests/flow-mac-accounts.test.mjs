@@ -45,7 +45,7 @@ function fixture(t) {
         const found=state.windows.find(w=>w.ref.url===q.url);
         return found?snapshot(found):{missing:true};
       }
-      case "wait":
+      case "wait":return {...snapshot(target(q.ref)),siteNotice:state.notice};
       case "status":return snapshot(target(q.ref));
       case "accounts":return {refs:state.windows.map(({ref:{pid,window,doc,url}})=>({pid,window,doc,url}))};
       case "account":{
@@ -471,8 +471,10 @@ test("A pending generation blocks all account changes, including in another serv
 test("Switching the website account after the result is ready cannot consume an import attempt",async t=>{
   const {send,connect,quote,a,state,receipt,ops}=fixture(t);
   const {linkId}=await send("generate",await quote(await connect()));
-  a.items.unshift({mode:"image",title:"New paper boat"});
   const args={linkId,mode:"image"};
+  state.notice=true;
+  assert.equal((await send("macTrack",args)).siteNotice,true);
+  a.items.unshift({mode:"image",title:"New paper boat"});
   assert.equal((await send("macTrack",args)).stage,"ready");
   const ready=receipt.readForReview(state.now);
   a.account.email=bob;

@@ -1,6 +1,12 @@
 # Windows x64 预览版验收 · Windows x64 preview verification
 
-本清单供测试人员使用。首次安装请按照 [快速上手](./WINDOWS_QUICKSTART.md) 复制插件文件夹。两个 Windows 组件尚未签名。已在 Windows 11 和 Chrome 158 上用已登录的项目验证了连接、账号和余额读取、模式切换及图片和视频查价。0.4.7 在 Windows 11 上选对 Chrome 下载位置后，已从旧任务取回一张图片作为图层，并将已有的 8.043 秒原片导入时间线。首次登录、付费生成和新任务无人值守回传仍待验证。若 Windows 或单位策略阻止运行，请记录提示并停止，保持安全保护开启。
+本清单供测试人员使用。首次安装请按照[快速上手](./WINDOWS_QUICKSTART.md)复制插件文件夹。两个 Windows 组件尚未签名。若 Windows 或单位策略阻止运行，请记录提示并停止，保持安全保护开启。
+
+## 0.5.1 预览版验收
+
+Windows 11 已用 0.5.1 插件服务在已登录的 Chats 项目提交一张报价 0 积分的图片，约 52 秒后自动导入图层，重启服务后仍可读取。首次登录、付费生成及新视频和新音乐的自动回传仍待实测。 本次在隔离工程直接调用插件服务，未逐步点击面板。重开工程后，唯一的 2720 × 1530 图层与原图摘要相同，待取回任务为零。官网临时报错的恢复逻辑另用模拟测试覆盖。
+
+打开「任务」核对待取回和已保存记录。在同一个账号和项目里只进行一次生成。已确认提交后若看到官网报错，保持原页打开，切勿点击重试。自动检查从原提交时间起最多持续 30 分钟。
 
 ## 0.4.8 预览版验收
 
@@ -32,9 +38,9 @@
 
 ## 音乐控件只读检查
 
-在常用 Chrome 里打开 [Flow Music 工作室](https://www.flowmusic.app/session)，按官网提示登录。确认原对话和曲库已加载，保持这个标签页选中，窗口未最小化。用 0.4.8 预览包里的 `.\verify-windows.ps1 -Music` 单独检查。Profile、Composer、Producer 和 Settings 各显示 1 表示四项控件可见。它不会打开设置、填写草稿、发送或下载。没有已登录的对话时可跳过此项。
+在常用 Chrome 里打开 [Flow Music 工作室](https://www.flowmusic.app/session)，按官网提示登录。确认原对话和曲库已加载，保持这个标签页选中，窗口未最小化。用 0.5.1 预览包里的 `.\verify-windows.ps1 -Music` 单独检查。Profile、Composer、Producer 和 Settings 各显示 1 表示四项控件可见。它不会打开设置、填写草稿、发送或下载。没有已登录的对话时可跳过此项。
 
-In the 0.4.8 preview, open the [studio](https://www.flowmusic.app/session) in regular Chrome, wait for the original chat and library to load and run `.\verify-windows.ps1 -Music`. A count of 1 for each control verifies visibility only. It never opens menus, writes a draft, sends or downloads.
+In the 0.5.1 preview, open the [studio](https://www.flowmusic.app/session) in regular Chrome, wait for the original chat and library to load and run `.\verify-windows.ps1 -Music`. A count of 1 for each control verifies visibility only. It never opens menus, writes a draft, sends or downloads.
 
 ## 可选诊断
 
@@ -64,6 +70,8 @@ In the 0.4.8 preview, open the [studio](https://www.flowmusic.app/session) in re
 
 ## English
 
+On Windows 11, the 0.5.1 plugin service submitted one image quoted at zero credits in a signed-in Chats project. It imported the image as a layer in about 52 seconds and reopened it after a service restart. First sign-in, paid generation and automatic return of newly generated videos and music still need device testing. The service ran in isolation without panel clicks. After restart the project had one 2720 × 1530 layer with the original checksum and no pending tasks. A separate simulation covered temporary site errors after submission. Keep the original project open, check **Tasks** and avoid retrying during the 30-minute window.
+
 The 0.4.8 preview imported an existing 35.184-second MP3 on Windows 11. It remained the background track after reopening the project. No new music was requested.
 
 Distinguish an unavailable download folder from a 60-second timeout. Check the project and Chrome’s actual download folder before requesting another download. Both cases should retain the original job. Confirm that finding the work, downloading it and importing the layer each succeeded separately. Never resubmit to test recovery.
@@ -72,7 +80,7 @@ For Chrome 158 and 159, use the script and helper from the same ZIP. Switch from
 
 **Classic Flow Agent** · With the side panel or bottom toggle active, expect `AgentSettings 1` and `Turn off Flow Agent`. The bottom toggle may hide the prompt (`Prompt 0`). Turn Agent off and check for `DirectSettings 1` and `Prompt 1` before requesting a quote. If both types of settings are visible, the diagnostic stops. Wait and check again.
 
-This optional test plan follows the [Windows quick start](./WINDOWS_QUICKSTART.md). Both Windows helpers are unsigned. On Windows 11 with Chrome 158, we checked a signed-in project, account and balance display, mode switching and both image and video quotes. On Windows 11, 0.4.7 recovered an earlier image into a layer and imported an existing 8.043-second clip to the timeline after the import folder matched Chrome. First sign-in, paid generation and unattended return of new work still need testing.
+This optional test plan follows the [Windows quick start](./WINDOWS_QUICKSTART.md). Both Windows helpers are unsigned. On Windows 11 with Chrome 158, we checked a signed-in project, account and balance display, mode switching and both image and video quotes. On Windows 11, 0.4.7 recovered an earlier image into a layer and imported an existing 8.043-second clip to the timeline after the import folder matched Chrome.
 
 - Check plugin discovery and panel startup with Antigravity App 2.34.0 or later and regular Chrome under a standard Windows x64 account. On first sign-in, complete verification yourself and check that signing in alone creates no project. Use an existing project if possible. Only the account owner should confirm creation of a new one. Compare the account, balance and project with Flow. Missing credits must stay unknown.
 - Check both image and video prices without confirming. Verify no submission. If two accounts are available, switch between projects in separate windows. Verify the old quote is gone. Record manual file import separately from automatic retrieval.

@@ -1,4 +1,4 @@
-import {flowModels} from "./flow-controls.mjs";
+import {controls,flowModels} from "./flow-controls.mjs";
 import path from "node:path";
 import {setTimeout as wait} from "node:timers/promises";
 import {failFlow as fail} from "./flow-mac.mjs";
@@ -100,6 +100,10 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
           layout=page.layout=identity.layout;
           if(layout==="classic" && page.hasAgentSettings && (q.op==="quote" || q.op==="submit"))fail("DRAFT");
         }
+        // Flow can show Try again while the original is still rendering.
+        // Block a new send, but keep returning the inventory to the observer.
+        page.siteNotice=page.find("Text",controls.siteError).length>0 && page.find("Button",controls.retry).length>0;
+        if(page.siteNotice && (q.op==="quote" || q.op==="submit"))fail("SITE_ERROR");
         return page;
       }
       async function action(node,verb="press",text=""){
@@ -156,7 +160,7 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
       if(q.op==="wait"){
         if(page.pending.length>1)fail("ITEM");
         const item=page.pending[0];
-        return {items:page.media,pending:page.pending.length,queued:!!item?.queued,
+        return {items:page.media,pending:page.pending.length,queued:!!item?.queued,...(page.siteNotice?{siteNotice:true}:{}),
           percent:item && (q.onlyPending || item.text?.includes(q.prompt)) ? item.percent : null};
       }
       if(q.op==="wakeQueue"){

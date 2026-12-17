@@ -29,6 +29,8 @@ function fixture({picker=false,zh=false}={}){
     start.AXEnabled=!!input.AXValue;
     const controls=[make("AXLink","All media"),make("AXLink","Chats"),
       make("AXHeading","All media",{AXValue:2}),make("AXHeading","Yesterday",{AXValue:2}),input,start];
+    if(s.notice)controls.push(make("AXStaticText","",{AXValue:s.notice}));
+    if(s.retry)controls.push(button(s.retry));
     if(s.kind==="chat")controls.push(button("Agent settings, Standard"));
     else controls.push(button("Remove command"),settings);
     const video=s.kind==="video";
@@ -265,4 +267,21 @@ test("Mac reads only unique current-mode models and quotes the user's selection 
   assert.match(execute({...req,model:"Nano Banana 2"}).details,/^Nano Banana 2 ·/);
   assert.throws(()=>execute({...req,model:"Veo 3.1"}),{code:"MODEL"});
   assert.ok(!s.events.includes("write") && !s.events.includes("Start generation"));
+});
+
+test("Mac exposes a retry notice during observation but still blocks a new submission",()=>{
+  const {s,ref,execute}=fixture();
+  const wait=()=>execute({op:"wait",ref,onlyPending:true});
+  s.notice="Something went wrong. Please try again.";
+  assert.equal(wait().siteNotice,undefined);
+  s.retry="Try again";
+  assert.equal(wait().siteNotice,true);
+  assert.throws(()=>execute({op:"quote",mode:"image",ref}),{code:"SITE_ERROR"});
+  assert.throws(()=>execute({op:"submit",mode:"image",ref}),{code:"SITE_ERROR"});
+  s.notice="Chat: Something went wrong. Please try again.";
+  assert.equal(wait().siteNotice,undefined);
+  s.notice="发生错误，请重试。";
+  s.retry="重试";
+  assert.equal(wait().siteNotice,true);
+  assert.deepEqual(s.events,[]);
 });

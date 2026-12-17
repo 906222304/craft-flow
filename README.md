@@ -15,10 +15,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.0/Craft-Flow-0.5.0-Mac.zip"><strong>Download Mac 0.5.0 stable ZIP</strong></a> &middot;
-  <a href="https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.8-windows-preview"><strong>Windows x64 0.4.8 preview</strong></a><br />
-  <sub>Mac 0.5.0 includes Google Flow Chats, in-panel updates and experimental Flow Music support.</sub><br />
-  <a href="https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.0/Craft-Flow-Mac.html">Offline Mac Demo</a> &middot;
+  <a href="https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.1/Craft-Flow-0.5.1-Mac.zip"><strong>Download Mac 0.5.1 stable ZIP</strong></a> &middot;
+  <a href="https://github.com/ZSeven-W/craft-flow/releases/tag/v0.5.1-windows-preview"><strong>Windows x64 0.5.1 preview</strong></a><br />
+  <sub>Track pending imports in Tasks. If Flow briefly shows an error after submission, Craft Flow keeps checking without resubmitting.</sub><br />
+  <a href="https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.1/Craft-Flow-Mac.html">Offline Mac Demo</a> &middot;
   <a href="docs/CREATIVE_TOOLS.md">Creative Tools &amp; Gallery</a> &middot;
   <a href="docs/FLOW_QUICKSTART.md">Mac Setup</a> &middot;
   <a href="docs/WINDOWS_QUICKSTART.md">Windows Setup</a> &middot;
@@ -100,22 +100,22 @@ To create new images or videos with **Google Flow credits**, sign in through reg
 
 ## Choose your installer
 
-**[Download Craft Flow 0.5.0 for Mac](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.0/Craft-Flow-0.5.0-Mac.zip)** · [Mac setup](docs/FLOW_QUICKSTART.md) · [Windows x64 preview guide](docs/WINDOWS_QUICKSTART.md) · [Mac release and checksums](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.5.0)
+**[Download Craft Flow 0.5.1 for Mac](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.1/Craft-Flow-0.5.1-Mac.zip)** · [Mac setup](docs/FLOW_QUICKSTART.md) · [Windows x64 preview guide](docs/WINDOWS_QUICKSTART.md) · [Mac release and checksums](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.5.1)
 
 Use [Antigravity App 2.34.0 or later](https://antigravity.google/docs/mcp-apps/), regular Google Chrome and an [eligible Google Flow account](https://support.google.com/flow/answer/16353333?hl=en). Google requires a verified age of at least 18 and a supported region. Some features require a subscription. The IDE and CLI alone do not display the interactive panel.
 
 | Platform | Installer | Before you start |
 | --- | --- | --- |
-| Mac | [Download 0.5.0 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.0/Craft-Flow-0.5.0-Mac.zip) · [Setup and removal](docs/FLOW_QUICKSTART.md) | Connecting Chrome requires Accessibility access for Antigravity. The app can use its bundled Node.js. English or Simplified Chinese works best for Chrome and Flow controls. |
-| Windows x64 | [Download 0.4.8 preview ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.4.8-windows-preview/Craft-Flow-0.4.8-Windows-x64-preview.zip) · [Setup](docs/WINDOWS_QUICKSTART.md) · [Checklist](docs/WINDOWS_VERIFY.md) | Both helpers are unsigned. On Windows 11 with 0.4.6, we connected to Chats, checked both quotes, generated one image quoted at zero credits and found it again after 30 minutes. On Windows 11, 0.4.7 recovered an earlier image into a layer and imported an existing 8.043-second clip to the timeline after the import folder matched Chrome. First sign-in, paid generation and unattended return of new work still need testing. If blocked, stop and keep security protections enabled. |
+| Mac | [Download 0.5.1 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.1/Craft-Flow-0.5.1-Mac.zip) · [Setup and removal](docs/FLOW_QUICKSTART.md) | Connecting Chrome requires Accessibility access for Antigravity. The app can use its bundled Node.js. English or Simplified Chinese works best for Chrome and Flow controls. |
+| Windows x64 | [Download 0.5.1 preview ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.1-windows-preview/Craft-Flow-0.5.1-Windows-x64-preview.zip) · [Setup](docs/WINDOWS_QUICKSTART.md) · [Checklist](docs/WINDOWS_VERIFY.md) | Both helpers are unsigned. On Windows 11, the 0.5.1 plugin service submitted one image quoted at zero credits in a signed-in Chats project. It imported the image as a layer in about 52 seconds and reopened it after a service restart. First sign-in, paid generation and automatic return of newly generated videos and music still need device testing. If blocked, stop and keep security protections enabled. |
 
 **Walkthrough** · [Sign in, match the download folder, recover queued work and import music](docs/PREVIEW_WALKTHROUGH.md). Screenshots use the Windows preview and sample data.
 
 **Recover a download** · If the folder is unavailable, use **Choose folder** to select Chrome’s actual download location, then **Find completed work**. If no match arrives within 60 seconds, check the project and the folder. Drop an existing original into the panel without generating again.
 
-**Upgrading to Mac 0.5.0** · Install the stable ZIP manually once from 0.3.6 or a 0.4.x preview. Earlier previews only check the preview channel. Save your project and finish active jobs. Move the old `craft-flow` folder outside the plugins directory as a backup, then copy in the new folder. Keep the data directory intact. Restart only the Craft Flow **studio** service and reopen the panel. Use **Settings → Check for updates** for future stable releases.
+**Upgrading to Mac 0.5.1** · From 0.5.0 stable, use **Settings → Check for updates**. Install the stable ZIP manually once from 0.3.6 or a 0.4.x preview. Earlier previews only check the preview channel. Save your project and finish active jobs. Move the old `craft-flow` folder outside the plugins directory as a backup, then copy in the new folder. Keep the data directory intact. Restart only the Craft Flow **studio** service and reopen the panel. Use **Settings → Check for updates** for future stable releases.
 
-**Windows updates** · Use **Settings → Check for updates** from 0.4.6 or 0.4.7 to install the 0.4.8 preview. Install the Windows ZIP manually from earlier versions.
+**Windows updates** · From previews 0.4.6 through 0.4.8, use **Settings → Check for updates** to install the 0.5.1 preview. Install the Windows ZIP manually from earlier versions.
 
 **Windows classic layout** · You can connect and check your account with Flow Agent on. Turn it off in Flow before requesting a quote. If both generation settings and Agent settings appear, Craft Flow stops before submitting. Wait for the controls to settle and request a new quote.
 
@@ -123,7 +123,9 @@ Use [Antigravity App 2.34.0 or later](https://antigravity.google/docs/mcp-apps/)
 2. On Mac, press **⇧⌘G** in Finder and paste `~/.gemini/config/plugins/`. On Windows, paste `%USERPROFILE%\.gemini\config\plugins\` into File Explorer. Create any missing folders.
 3. Copy the whole `craft-flow` folder there. Avoid nesting two copies. In Antigravity, open **Plugins → Craft Flow**. Choose **Sign in to Google Flow**. The button reads **Google Flow** once Craft Flow recognizes a saved or connected project. After an upgrade, wait for jobs to finish, restart Craft Flow’s **studio** service and reopen the panel.
 
-[Download the offline Mac demo](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.0/Craft-Flow-Mac.html) and open it in your browser to see a sample image and a separate eight-second video with sound. The demo includes a Chinese setup walkthrough.
+[Download the offline Mac demo](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.1/Craft-Flow-Mac.html) and open it in your browser to see a sample image and a separate eight-second video with sound. The demo includes a Chinese setup walkthrough.
+
+**New in 0.5.1** · Open **Tasks** to review pending imports and recent results. See the [illustrated guide](docs/PREVIEW_WALKTHROUGH.md), [Mac guide](docs/FLOW_QUICKSTART.md) or [Windows guide](docs/WINDOWS_QUICKSTART.md) for setup checks and recovery steps.
 
 ## Check a price without spending credits
 

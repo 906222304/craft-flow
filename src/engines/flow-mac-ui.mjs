@@ -318,7 +318,9 @@ function execute(q) {
     if((layout && layout!==current) || (boundTitle!==undefined && boundTitle!==null && boundTitle!==title))stop("CHANGED");
     layout=binding.layout=current;
     boundTitle=title;
-    return {get:get,find:find,title:title,kind:kind,items:items,radio:radio,text:text,pending:pending,panels:panels};
+    const siteNotice=text.some(value=>${controls.siteError}.test(value)) && find("AXButton",${controls.retry}).length>0;
+    if(siteNotice && (q.op==="quote" || q.op==="submit"))stop("SITE_ERROR");
+    return {get:get,find:find,title:title,kind:kind,items:items,radio:radio,text:text,pending:pending,panels:panels,siteNotice:siteNotice};
   }
   const trigger=/^(Settings trigger|生成设置|设置触发器)$/i;
   const start=/^(Start generation|开始生成)$/i;
@@ -454,7 +456,9 @@ function execute(q) {
     // attempt while a different Chrome window is in use.
     const deferred=q.onlyPending && (val(win,"AXMinimized") ||
       key(windows[0])!==key(win) && normal[0].active);
-    return {items:media(first),pending:first.pending.length,queued:first.pending.some(t=>t.queued),percent:progress?progress.percent:null,deferred:!!deferred};
+    const result={items:media(first),pending:first.pending.length,queued:first.pending.some(t=>t.queued),percent:progress?progress.percent:null,deferred:!!deferred};
+    if(first.siteNotice)result.siteNotice=true;
+    return result;
   }
   function raiseProject(){
     guard();

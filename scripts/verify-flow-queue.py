@@ -31,7 +31,7 @@ def verify(browser, uri, fixture, screenshots=False):
     def update(page, **values):
         page.evaluate("opts => { Object.assign(queueFixture, opts); }", values)
 
-    def load(locale="zh-CN", age=0, demo=False, **receipt):
+    def load(locale="zh-CN", age=0, demo=False, launch=True, **receipt):
         context = browser.new_context(
             offline=True, service_workers="block", accept_downloads=False,
             viewport={"width": 450 if demo else 320, "height": 840},
@@ -50,7 +50,8 @@ def verify(browser, uri, fixture, screenshots=False):
         if receipt or age:
             update(page, submitted=True, **receipt)
             page.evaluate("ms => { queueFixture.expires -= ms; queueFixture.reviewUntil -= ms; }", age)
-        page.locator("#btn-open-flow").click()
+        if launch:
+            page.locator("#btn-open-flow").click()
         return page
 
     def calls(page):
@@ -102,6 +103,33 @@ def verify(browser, uri, fixture, screenshots=False):
         fits(page)
         quiet(page, expected + ["macReview"])
         return expected + ["macReview"]
+
+    # Refresh must not call Flow, even when a pending receipt is visible.
+    page = load(launch=False, stage="queued")
+    page.locator("#btn-flow-tasks").click()
+    expect(page.locator(".cf-tasks")).to_contain_text("<Paper boat>")
+    expect(page.locator(".cf-tasks")).to_contain_text("下载未完成")
+    assert page.locator(".cf-tasks").evaluate("e => e.scrollWidth <= e.clientWidth")
+    page.locator("#btn-tasks-refresh").click()
+    expect(page.locator("[data-task-row=p0]")).to_be_visible()
+    quiet(page, [])
+    page.locator("[data-task-row=p0]").click()
+    expect(page.locator("[data-resume-tracking]")).to_be_visible()
+    quiet(page, ["status"])
+    page.context.close()
+
+    page = load(launch=False, locale="en-US")
+    page.locator("#btn-api-settings").click()
+    page.locator("[data-update=check]").click()
+    page.locator("[data-update=stable]").click()
+    expect(page.locator("#cf-update")).to_contain_text("Switch to stable 0.5.1")
+    expect(page.locator("#cf-update")).not_to_contain_text("0.0 MB")
+    page.locator("[data-update=review]").click()
+    expect(page.locator("[data-update=install]")).to_be_visible()
+    page.locator("[data-update=cancel]").click()
+    assert page.evaluate("queueFixture.updateCalls") == ["check", "stable"]
+    quiet(page, [])
+    page.context.close()
 
     page = load()
     page.locator("[data-studio-mode=image]").click()
@@ -161,6 +189,58 @@ def verify(browser, uri, fixture, screenshots=False):
     quiet(page, before_close + ["status"])
     resume(page)
     imported(page, before_close + ["status", "macTrack", "macImport"])
+
+    # An acknowledged submission can show Try again, render and then succeed.
+    # The waiting panel and background list must keep their original deadline.
+    page = load(stage="waiting", siteNotice=True)
+    resume(page)
+    expect(page.locator("[data-track-state]")).to_contain_text("正在继续查收")
+    expect(page.locator("#flow-confirm")).to_have_count(0)
+    fits(page)
+    update(page, stage="rendering", percent=38)
+    page.clock.fast_forward(POLL)
+    expect(page.locator("[data-track-state]")).to_contain_text("38%")
+    update(page, stage="ready")
+    page.clock.fast_forward(POLL)
+    imported(page, ["status", "macTrack", "macTrack", "macTrack", "macImport"])
+
+    # A project-backed panel can hand the same receipt to the host on close.
+    # The panel may neither resubmit nor keep polling alongside the host.
+    page = load(stage="waiting", siteNotice=True, canBackground=True, age=29 * 60_000)
+    resume(page)
+    expect(page.locator("[data-track-state]")).to_contain_text("正在继续查收")
+    expect(page.locator("[data-track-clock]")).to_contain_text("自动检查剩余约 1 分钟")
+    expect(page.locator(".cf-flow-panel")).to_contain_text("关闭面板后")
+    page.locator("#btn-close-modal").click()
+    quiet(page, ["status", "macTrack", "macBackground"])
+    assert page.evaluate("queueFixture.handedOff")
+    page.context.close()
+
+    page = load(launch=False, siteNotice=True, locale="en-US")
+    page.locator("#btn-flow-tasks").click()
+    expect(page.locator(".cf-tasks")).to_contain_text("Still checking")
+    update(page, importing=True)
+    page.locator("#btn-tasks-refresh").click()
+    expect(page.locator(".cf-tasks")).to_contain_text("Retrieving the original")
+    expect(page.locator("[data-task-row=p0]")).to_have_count(0)
+    quiet(page, [])
+    page.context.close()
+
+    # Older services can already have marked the receipt as stopped. Never
+    # resume those tasks automatically or assign a subsequent manual result.
+    page = load(checkError="FLOW_SITE_ERROR")
+    resume(page)
+    expect(page.locator(".cf-flow-panel")).to_contain_text("未点击重试")
+    manual(page, ["status", "macTrack"])
+    page = load(launch=False, siteError=True, locale="en-US")
+    page.locator("#btn-flow-tasks").click()
+    expect(page.locator(".cf-tasks")).to_contain_text("Flow showed an error")
+    quiet(page, [])
+    page.locator("[data-task-row=p0]").click()
+    expect(page.locator(".cf-flow-panel")).to_contain_text("paused without retrying")
+    manual(page, ["status"], close=False)
+    review(page, ["status"])
+    page.context.close()
 
     # Allow a stale 60s reader lock to clear. After the last retry, a busy
     # result or a failed import must both stop for manual review.
@@ -340,6 +420,16 @@ def verify(browser, uri, fixture, screenshots=False):
         # the long strings used to check wrapping above.
         folder = ROOT / ".tmp"
         folder.mkdir(exist_ok=True)
+        page = load(launch=False, demo=True, siteNotice=True, stage="waiting", sampleTitle="清晨的纸船")
+        page.locator("#btn-flow-tasks").click()
+        expect(page.locator(".cf-tasks")).to_contain_text("仍在查收")
+        page.locator(".cf-tasks").screenshot(path=folder / "flow-tasks.png", animations="disabled")
+        page.context.close()
+        page = load(demo=True, stage="waiting", siteNotice=True, canBackground=True)
+        resume(page)
+        expect(page.locator("[data-track-state]")).to_contain_text("正在继续查收")
+        page.locator(".cf-flow-panel").screenshot(path=folder / "flow-site-error.png", animations="disabled")
+        page.context.close()
         for mode, titles in (
             ("image", ["晨光中的白色纸船，漂过薄雾笼罩的湖面"]),
             ("video", ["纸船轻轻摇曳，镜头缓缓向前", "雨后湖边，白色纸船划过夕阳的倒影"]),

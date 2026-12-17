@@ -61,6 +61,8 @@ function fixture(t) {
       add(parent,"Group",item.title);
       add("thumbnail"+i,"Image",item.mode==="video"?"Generated video thumbnail":"Tile displaying a user's image",{parent});
     }
+    if(s.notice)add("notice","Text",s.notice);
+    if(s.retry)add("retry","Button",s.retry);
     if(s.progress){
       add("pending","Group","Generating");
       add("progress","Text",s.progress,{parent:"pending"});
@@ -581,4 +583,46 @@ test("Windows reads the verified family menu and checks Veo duration, mode and p
   assert.match(quote.details,/^Veo 3\.1.*720p.*8 Sec/);
   assert.equal(quote.credits,12);
   assert.ok(!actions.includes("input") && !actions.includes("submit"));
+});
+
+test("Windows blocks another send but continues observing media behind a retry notice",async t=>{
+  const {run,connect,s,actions}=fixture(t);
+  const ref=await connect(),wait=()=>run({op:"wait",ref,onlyPending:true});
+  s.retry="Try again";
+  assert.equal((await wait()).siteNotice,undefined);
+  s.notice="Something went wrong. Please try again.";
+  assert.equal((await wait()).siteNotice,true);
+  await assert.rejects(run({op:"quote",ref,mode:"image"}),{macCode:"SITE_ERROR"});
+  await assert.rejects(run({op:"submit",ref,mode:"image"}),{macCode:"SITE_ERROR"});
+  s.items=[{title:"Green boat",mode:"image"}];
+  assert.deepEqual((await wait()).items,s.items);
+  s.retry="Dismiss";
+  assert.equal((await wait()).siteNotice,undefined);
+  assert.deepEqual(actions,[]);
+});
+
+test("Windows Chats recovers a late image after Try again with a single submit and original",async t=>{
+  const {s,run,actions}=fixture(t);
+  s.chats=true;
+  const flow=createMacFlow({run,now,sleep,book:{list:()=>[],remember(){}},
+    watch:title=>{
+      assert.equal(title,"Lime green sailboat");
+      return {result:Promise.resolve(),cancel(){}};
+    }});
+  const send=(action,args={})=>flow.request({projectId:"local",action,...args},{save:async()=>"saved"});
+  const {linkId}=await send("macConnect");
+  const args={linkId,mode:"image"};
+  const {credits,quoteId}=await send("quote",{...args,prompt});
+  const job=await send("generate",{...args,prompt,credits,quoteId,trackInPanel:true});
+  s.progress=null;
+  s.notice="Something went wrong. Please try again.";
+  s.retry="Try again";
+  assert.deepEqual(await send("macTrack",args),{...job,siteNotice:true});
+  s.progress="38%";
+  assert.equal((await send("macTrack",args)).stage,"rendering");
+  s.progress=null;
+  s.items=[{title:"Lime green sailboat",mode:"image"}];
+  assert.equal((await send("macTrack",args)).stage,"ready");
+  assert.equal(await send("macImport",args),"saved");
+  assert.deepEqual(actions.filter(id=>["submit","retry","download","original"].includes(id)),["submit","download","original"]);
 });

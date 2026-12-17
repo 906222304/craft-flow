@@ -90,6 +90,11 @@ function draftFor(state: any): AudioDraft {
   return draft;
 }
 
+export function showFlowMusic(state:any) {
+  state.activeModule="audio";
+  draftFor(state).source="flow";
+}
+
 function editable(track: any) {
   return track?.kind === "music" && track.model === "lyria-4" && track.canEdit === true;
 }

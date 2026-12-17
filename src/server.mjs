@@ -100,6 +100,7 @@ import { OriginalDownloadError } from "./engines/flow-download.mjs";
 import { createWindowsFlowDriver } from "./engines/flow-windows.mjs";
 import { accountBook } from "./engines/flow-account-book.mjs";
 import { macProjectBookmark } from "./engines/flow-mac-start.mjs";
+import { flowTasks, flowSetup } from "./engines/flow-tasks.mjs";
 import { macReceipt } from "./engines/flow-receipt.mjs";
 import { createGoogleAccount } from "./engines/google-account.mjs";
 import { createFlowMusic } from "./engines/flow-music.mjs";
@@ -187,7 +188,7 @@ function musicProject(projectId) {
 }
 const mediaMonitor=resultMonitor();
 const musicMonitor=resultMonitor();
-const pluginInfo = { name: "craft-flow", version: "0.5.0" };
+const pluginInfo = { name: "craft-flow", version: "0.5.1" };
 let activeCalls = 0;
 const updatePlugin = createUpdater({
   root: path.resolve(typeof __dirname === "string" ? __dirname : path.dirname(process.argv[1]), ".."),
@@ -201,7 +202,10 @@ async function checkDesktopDownloads(signal) {
   signal?.throwIfAborted();
   return checkDownloadFolder(dir);
 }
-const studioMusic = createFlowMusic({
+const desktopReceipt=macReceipt(DATA_DIR,atomicWriteJson);
+const tasks=flowTasks({directory:DATA_DIR,write:atomicWriteJson,receipt:desktopReceipt,
+  mediaMonitor,musicMonitor,projects:listAllProjectIds,load:loadProject});
+const requestMusic = createFlowMusic({
   directory: DATA_DIR,
   verifyProject: musicProject,
   downloads: checkDesktopDownloads,
@@ -210,23 +214,47 @@ const studioMusic = createFlowMusic({
     const project = musicProject(projectId);
     const found = project.audioTracks?.find(track => track.musicJobId === musicJobId);
     if (found) return { audio: found, project };
-    return storeAudioTrack(project, result, { kind: "music", title, imported: true, musicJobId });
+    const saved=storeAudioTrack(project, result, { kind: "music", title, imported: true, musicJobId });
+    tasks.record(projectId,"music","saved");
+    return saved;
   },
 });
+async function studioMusic(args,signal){
+  try{
+    const result=await requestMusic(args,signal);
+    tasks.note({...args,mode:"music"},result);
+    return result;
+  }catch(error){
+    if(["confirmSend","collect","collectExisting"].includes(args.action))tasks.failure({...args,mode:"music"},error);
+    throw error;
+  }
+}
 const flowStudio = createFlowStudio(DATA_DIR);
 const windowsFolders=process.platform==="win32" ? windowsDownloads(DATA_DIR,atomicWriteJson) : null;
 const windowsFlow=windowsFolders ? createWindowsFlowDriver({folders:windowsFolders}) : null;
 const desktopFolders=windowsFolders || (process.platform==="darwin" ? macDownloads(DATA_DIR,atomicWriteJson) : null);
 const folderActions=windowsFolders ? ["windowsPickDownloads","windowsResetDownloads"] :
   desktopFolders ? ["macPickDownloads","macResetDownloads"] : [];
-const desktopFlow = createMacFlow({
+const desktopDriver = createMacFlow({
   folders:windowsFlow ? undefined : desktopFolders,
   preflight:checkDesktopDownloads,
   ...windowsFlow,
   book:accountBook(DATA_DIR,atomicWriteJson),
   bookmark:macProjectBookmark(DATA_DIR,atomicWriteJson),
-  receipt:macReceipt(DATA_DIR,atomicWriteJson),
+  receipt:desktopReceipt,
 });
+const desktopFlow={...desktopDriver,async request(args,options){
+  try{
+    const result=await desktopDriver.request(args,options);
+    tasks.note(args,result);
+    return result;
+  }catch(error){
+    if(["generate","macTrack","macCollect","macImport","macRecover","latest"].includes(args.action))tasks.failure(args,error);
+    throw error;
+  }
+}};
+const checkSetup=signal=>flowSetup({platform:process.platform,support:desktopFlow.support,
+  downloads:checkDesktopDownloads,health:getRuntimeHealth,video:canImportFlowVideo},signal);
 const flowBrowser = createFlowBrowser();
 const INDEX_FILE = path.join(DATA_DIR, "index.json");
 const INGREDIENTS_FILE = path.join(DATA_DIR, "ingredients.json");
@@ -3556,13 +3584,20 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
 
     // ── App-Only UI Helpers ──
     {
+      name: "studio_flow_tasks",
+      title: "Flow tasks",
+      description: "App-only local task history and pending imports. Does not contact Flow.",
+      inputSchema: { type:"object",properties:{},additionalProperties:false },
+      _meta: { ui: { visibility: ["app"] } },
+    },
+    {
       name: "studio_plugin_update",
       title: "Craft Flow updates",
       description: "App-only release check and user-confirmed installation.",
       inputSchema: {
         type: "object",
         properties: {
-          action: { type: "string", enum: ["auto", "check", "install"] },
+          action: { type: "string", enum: ["auto", "check", "stable", "install"] },
           id: { type: "string", maxLength: 36 },
           archive: { type: "string", maxLength: 5592408 },
         },
@@ -3574,7 +3609,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
       name: "studio_bootstrap",
       title: "Bootstrap Craft Flow",
       description: "App-only bootstrap payload.",
-      inputSchema: { type: "object", properties: { projectId: { type: "string" }, refreshRuntime: { type: "boolean" } } },
+      inputSchema: { type: "object", properties: { projectId: { type: "string" }, refreshRuntime: { type: "boolean" }, flowSetup: { type: "boolean" } } },
       _meta: { ui: { visibility: ["app"] } },
     },
     {
@@ -3889,6 +3924,10 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
   const signal = extra?.signal || null;
   const onProgress = makeProgressNotifier(request, extra);
 
+  if (name === "studio_flow_tasks") {
+    if(Object.keys(args).length)throw new Error("No task parameters expected.");
+    return {structuredContent:tasks.list(),content:[{type:"text",text:"Local Flow tasks"}]};
+  }
   if (name === "studio_plugin_update") {
     const status = await updatePlugin(args, signal);
     return { structuredContent: status, content: [{ type: "text", text: "Craft Flow update · " + status.state }] };
@@ -6175,6 +6214,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     if (name === "studio_bootstrap") {
       if (args.refreshRuntime === true) refreshRuntimeHealth();
       const payload = await buildBootstrapPayload(args.projectId || null);
+      if(args.flowSetup===true || args.refreshRuntime===true)payload.flowSetup=await checkSetup(signal);
       return { content: [{ type: "text", text: "Craft Flow hydrated." }], structuredContent: payload };
     }
 
@@ -6773,10 +6813,14 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
             signal?.throwIfAborted();
             if (mode === "video") {
               ensureDownloadProject("video");
-              return commitFlowMp4(source, signal, saveClip);
+              const saved=await commitFlowMp4(source, signal, saveClip);
+              tasks.record(saved.project.id,"video","saved");
+              return saved;
             }
             if (fs.statSync(source).size > MAX_INLINE_UPLOAD_BYTES) throw new Error("图片超过 6 MB。");
-            return saveImage(fs.readFileSync(source), true);
+            const saved=await saveImage(fs.readFileSync(source), true);
+            tasks.record(saved.project.id,"image","saved");
+            return saved;
         };
         const options = { signal, save, progress: (progress, total, message) => onProgress({progress, total, message}) };
         if (args.action==="macBackground") {

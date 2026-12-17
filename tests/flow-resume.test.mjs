@@ -121,7 +121,7 @@ test("A failed initial receipt write blocks submission and consumes the one-use 
 });
 
 test("A known pre-submit failure clears the receipt without enabling quote replay", async t => {
-  for (const macCode of ["PRECHECK","COST","INPUT","CHANGED","DRAFT","PERMISSION"]) {
+  for (const macCode of ["PRECHECK","COST","INPUT","CHANGED","DRAFT","PERMISSION","SITE_ERROR"]) {
     const {state,events,file,prepare,request,restart} = fixture(t);
     const {generate} = await prepare();
     state.submit=()=>{throw problem(macCode);};
@@ -596,6 +596,8 @@ test("Ambiguous or changed originals permanently stop automatic tracking, even a
   for(const scenario of ["multiple","wrong-mode","two-pending","changed-tab","replacement","before-download"]){
     const f=await panelJob(t);
     const {state,request,track,collect,events,after,complete,read}=f;
+    state.waits=[{items:before,pending:0,siteNotice:true}];
+    assert.equal((await request(track)).siteNotice,true);
     const replacement={items:[{mode:"image",title:"Replacement"},...before],pending:0};
     let action=track;
     switch(scenario){
@@ -1048,4 +1050,64 @@ test("A stale choice cannot switch to a newer receipt even for identical works i
   assert.deepEqual(read(),previous);
   assert.ok(!events.includes("watch"));
   assert.equal(events.filter(op=>op==="submit").length,2);
+});
+
+test("Notifications keep the same submission alive through restart, then one stable result imports once",async t=>{
+  for(const mode of ["image","video"]){
+    const f=await panelJob(t,mode);
+    const first=f.read(),notice={items:before,pending:0,siteNotice:true};
+    f.state.waits=[problem("SITE_ERROR"),notice];
+    for(let n=0;n<2;n++){
+      f.state.now+=100_000;
+      assert.deepEqual(await f.request(f.track),{...f.start,siteNotice:true});
+      assert.deepEqual(f.read(),first);
+    }
+    assert.ok(!f.events.includes("wakeQueue"));
+    const {request}=f.restart();
+    const status=await request({action:"status",projectId});
+    assert.ok(status.canTrack);
+    assert.equal(status.expires,first.expires);
+    assert.equal(status.reviewUntil,first.expires-1_800_000+reviewLifetime);
+    await assert.rejects(request(f.generate),{macCode:"REVIEW"});
+    f.state.now=first.expires-60_000;
+    const complete={...f.complete,siteNotice:true};
+    f.state.waits=[{...notice,pending:1,percent:38},complete,complete,complete];
+    assert.deepEqual(await request(f.track),{...f.start,stage:"rendering",percent:38});
+    assert.equal((await request(f.track)).stage,"ready");
+    assert.equal(await request(f.collect),mode);
+    assert.equal(f.read(),null);
+    await assert.rejects(request(f.collect),{macCode:"RESUME"});
+    assert.deepEqual(f.events.filter(e=>["submit","download","save"].includes(e)),["submit","download","save"]);
+  }
+});
+
+test("A persistent notice cannot extend the deadline, trigger a retry or claim a later work",async t=>{
+  const f=await panelJob(t);
+  f.state.now=f.start.expires-1;
+  f.state.waits=[{items:before,pending:0,siteNotice:true}];
+  assert.equal((await f.request(f.track)).siteNotice,true);
+  f.state.now++;
+  await checkStopped(f);
+  assert.equal(f.events.filter(e=>e==="submit").length,1);
+  assert.ok(!f.events.includes("watch"));
+});
+
+test("Synchronous callers can also wait past a notification without repeating generation",async t=>{
+  const {state,request,prepare,after,events}=fixture(t,"image");
+  const {generate}=await prepare();
+  const result={items:after,pending:0,siteNotice:true};
+  state.waits=[...Array(110).fill({items:before,pending:0,siteNotice:true}),result,result];
+  assert.equal(await request(generate),"image");
+  assert.deepEqual(events.filter(e=>["submit","download","save"].includes(e)),["submit","download","save"]);
+});
+
+test("Old paused receipts never claim images from a later manual session",async t=>{
+  const f=await panelJob(t);
+  const old={...f.read(),siteError:true};
+  delete old.tracking;
+  fs.writeFileSync(f.file,JSON.stringify(old));
+  f.state.items=f.after;
+  assert.equal((await f.restart().request({action:"status",projectId})).recovery.siteError,true);
+  await checkStopped(f);
+  assert.ok(!f.events.includes("watch"));
 });

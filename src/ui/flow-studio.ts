@@ -12,12 +12,13 @@ type FlowReview = {
 };
 type FlowTracking = {
   tracking:true; canBackground?:boolean; linkId:string; mode:Mode; expires:number;
-  stage:"waiting" | "queued" | "rendering" | "ready"; percent?:number; needsWindow?:boolean;
+  stage:"waiting" | "queued" | "rendering" | "ready"; percent?:number; needsWindow?:boolean; siteNotice?:boolean;
 };
 type ActiveTrack = {
   result:FlowTracking; next:number; timer?:number; clock?:number; busyCount:number;
 };
 export type FlowHost = {
+  setupWarning?: () => string;
   canAsk: () => boolean;
   ask: (message: string) => Promise<void>;
   call: (args: Record<string, unknown>) => Promise<any>;
@@ -50,7 +51,7 @@ export function flowStudioPanel(host: FlowHost) {
     account?:FlowAccount; accountRequired?:boolean; desktop?:string; downloads?:Downloads;
     originals?:boolean; firstVideo?:string; firstImage?:string; direct?:boolean; mac?:string;
     remembered?:boolean; notSaved?:boolean; paused?:{taskId:string;created:boolean;remembered?:boolean;missing?:boolean;switching?:boolean};
-    recovery?:{mode:Mode; uncertain:boolean; otherProject:boolean};
+    recovery?:{mode:Mode; uncertain:boolean; otherProject:boolean; siteError?:boolean};
     canBackground?:boolean; canTrack?:boolean; expires?:number; reviewUntil?:number; attempted?:boolean;
     library?:Record<Mode,LibraryItem[]>;
   } = {connected:false};
@@ -407,6 +408,7 @@ export function flowStudioPanel(host: FlowHost) {
     return t("检测到同名作品，已停止自动取回。请打开原项目，按画面核对并下载原件，再点「导入作品」。无需重新生成。",
       "Multiple results have the same name. Automatic import stopped. Open the original project, check the preview, download the original and choose Import media. No need to generate again.");
   }
+  const siteErrorHelp = () => t("Flow 官网显示出错，已暂停。请核对原项目，勿重复提交。插件未点击重试。","Flow displayed an error. Checks paused without retrying. Review the original project before submitting again.");
   function recover(uncertain = false, reason?: string, verifyImport = false, downloadIssue?: string) {
     pauseTracking();
     clearReview();
@@ -453,6 +455,7 @@ export function flowStudioPanel(host: FlowHost) {
       const progress = typeof percent === "number" && Number.isFinite(percent) && percent >= 0 && percent <= 100 ? " · " + percent + "%" : "";
       return t("官网生成中","Generating in Flow") + progress;
     }
+    if (job.result.siteNotice) return t("官网提示出错，作品仍可能生成。正在继续查收，请勿重试。","Flow showed an error. We’re still checking for the result. Please don’t retry.");
     return t("已提交，正在等待作品","Submitted, waiting for the result");
   }
   function startTracking(result: FlowTracking, resume = false) {
@@ -516,6 +519,10 @@ export function flowStudioPanel(host: FlowHost) {
         job.busyCount = 0;
       } catch (error: any) {
         if (!current()) return;
+        if (error.structuredContent?.errorCode === "FLOW_SITE_ERROR" || error.message?.startsWith("[FLOW_SITE_ERROR]")) {
+          recover(false, siteErrorHelp());
+          return;
+        }
         if (error.structuredContent?.errorCode === "FLOW_DUPLICATE" || error.message?.startsWith("[FLOW_DUPLICATE]")) {
           recover(false, duplicateHelp());
           return;
@@ -603,7 +610,8 @@ export function flowStudioPanel(host: FlowHost) {
     }
   }
 
-  function begin(next: Mode, text?: string) {
+  function begin(next: Mode, text?: string, review = false) {
+    if (review) preferBuiltIn = false;
     accounts = undefined;
     clearLogin();
     pauseTracking();
@@ -739,7 +747,7 @@ export function flowStudioPanel(host: FlowHost) {
       const message = action === "quote" && command ? t(
         "请在 Chrome 原项目的空白聊天框输入 /，点选 " + command + "。不用发送消息，回这里再点「查看所需积分」。",
         "In the same Chrome project, type / in the empty chat and choose " + command + ". Leave it unsent, then return here and select Check credits."
-      ) : error.message?.replace(/^\[FLOW_[A-Z_]+\]\s*/, "") || t("无法连接 Google Flow。", "Could not reach Google Flow.");
+      ) : code === "FLOW_SITE_ERROR" ? siteErrorHelp() : error.message?.replace(/^\[FLOW_[A-Z_]+\]\s*/, "") || t("无法连接 Google Flow。", "Could not reach Google Flow.");
       if (action === "quote" && connection.account) {
         await request("status");
         if (version === nonce + 1 && host.visible() && projectId === host.project() && !recovering) showFailure(message);
@@ -838,6 +846,7 @@ export function flowStudioPanel(host: FlowHost) {
       : review?.blocked === "filename" ? t("已看到新作品，但无法核对文件名。请打开原项目下载原件，再点「导入作品」。无需重新生成。","A new result is visible, but its filename cannot be verified. Download the original from the project and choose Import media. No need to generate again.")
       : review && !review.items.length ? t("暂未找到新作品。稍后刷新，或打开原项目核对结果。","No new results found yet. Refresh later or check the original project.")
       : review ? t("请核对作品标题后再取回。","Check the title before importing.")
+      : connection.recovery?.siteError ? siteErrorHelp()
       : expired ? t("已超过 30 分钟，自动检查已结束。提交后 7 天内仍可查找作品，无需重新生成。","The 30-minute automatic check has ended. Find results for 7 days after submission without creating again.")
       : resumable ? t("提交后 30 分钟内可继续自动检查，7 天内可手动查找。不会重复扣分。","Resume automatic checks within 30 minutes or find results manually for 7 days. No new charge.")
       : t("提交后 7 天内可以查找作品。查找不会重新生成或扣分。","Find results for 7 days after submission without creating again or spending credits.");
@@ -905,8 +914,9 @@ export function flowStudioPanel(host: FlowHost) {
     </div>`;
     return `${header}
       <div class="cf-flow-connect">
-        ${direct && !setup ? currentAccount(esc,pending || connection.accountRequired ? undefined : connection.account,disabled) : ""}
+        ${direct && !setup ? currentAccount(esc,pending || connection.accountRequired ? undefined : connection.account,disabled,title) : ""}
         ${direct && !setup && connection.accountRequired ? `<p>${t("请在 Chrome 打开所选账号的 Flow 项目，点「检查连接」核对后再查价。","Open the correct Flow project in Chrome and use Check connection before checking the cost.")}</p>` : ""}
+        ${!pending && !setup && !connected ? host.setupWarning?.() || "" : ""}
         ${showSetup ? `${loginCard(disabled)}
           ${!setup && !connection.paused && (host.canAsk() || connection.helper) ? `<details class="cf-flow-signin"><summary>${t("其他连接方式","Other connection options")}</summary>
           ${host.canAsk() ? `<button type="button" class="cf-chip" data-switch-browser ${disabled}>${t("改用内置浏览器","Use built-in browser")}</button>` : ""}

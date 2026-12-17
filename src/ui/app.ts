@@ -1,3 +1,5 @@
+import { setupStatus, taskModal, type TaskList, type Setup } from "./flow-tasks";
+import { showFlowMusic } from "./modules/audio-panel";
 import { App, applyDocumentTheme, applyHostStyleVariables } from "@modelcontextprotocol/ext-apps";
 import { diagnosticText } from "./diagnostics";
 import { flowStudioPanel } from "./flow-studio";
@@ -209,7 +211,7 @@ interface MockBridge {
 // ============================================================================
 
 const mockBridge: MockBridge | null = (window as any).__CRAFT_FLOW_MOCK__ || null;
-const appInfo = { name: "Craft Flow", version: "0.5.0" };
+const appInfo = { name: "Craft Flow", version: "0.5.1" };
 const mcpApp = mockBridge ? null : new App(appInfo, {});
 const updates = updatePanel(appInfo.version, esc,
   args => callTool("studio_plugin_update", args, {timeoutMs: 160_000}),
@@ -270,6 +272,7 @@ const state = {
     },
   } as ApiStatus & { veoConfigured?: boolean },
   runtimeHealth: null as any,
+  flowSetup: undefined as Setup | undefined,
   dirty: false,
   saveError: false,
   saveErrorMsg: "",
@@ -403,6 +406,7 @@ const state = {
     | { kind: "settings" }
     | { kind: "account" }
     | { kind: "flowStudio" }
+    | { kind: "flowTasks"; data?:TaskList; failed?:boolean; opening?:boolean }
     | { kind: "export" }
     | { kind: "roadmap"; moduleId: string }
     | { kind: "intake" }
@@ -459,6 +463,7 @@ function safeAsyncRender() {
 // ============================================================================
 
 const NON_FLUSH_TOOLS = new Set([
+  "studio_flow_tasks",
   "studio_plugin_update",
   "studio_google_account",
   "studio_save_project",
@@ -814,6 +819,7 @@ function hydrateFromPayload(payload: any, opts?: { preserveMode?: boolean; allow
   if (Array.isArray(payload.workflows)) state.workflows = payload.workflows;
   if (payload.workflowRoots) state.workflowRoots = payload.workflowRoots;
   if (payload.plaza) state.plaza = payload.plaza;
+  if (payload.flowSetup) state.flowSetup = payload.flowSetup;
   if (payload.runtimeHealth) state.runtimeHealth = payload.runtimeHealth;
   if (payload.requestedFlowsTab === "plaza" || payload.requestedFlowsTab === "installed") {
     state.flowsTab = payload.requestedFlowsTab;
@@ -3231,6 +3237,7 @@ function redrawFlowStudio() {
   bindModalEvents();
 }
 const studio = flowStudioPanel({
+  setupWarning: () => setupStatus(state.flowSetup, true),
   canAsk: () => state.canMessage && !!(mockBridge?.sendMessage || mcpApp),
   ask: async text => {
     const sender = mockBridge || mcpApp;
@@ -3461,6 +3468,7 @@ function renderHeader(): string {
             ? `<button class="cf-icon-btn" id="btn-header-export" title="${t("导出当前工程成品", "Export current project")}">${ICONS.download}</button>`
             : ""
         }
+        <button class="cf-chip" id="btn-flow-tasks" title="${t("查看 Flow 任务与取回记录","View Flow tasks and imports")}">${t("任务","Tasks")}</button>
         <button class="cf-icon-btn" id="btn-sync-studio" title="${t("同步磁盘与 Agent 最新改动", "Sync latest disk & Agent edits")}">${ICONS.reset}</button>
         <button class="cf-chip mono" id="btn-lang-toggle" title="${t("切换界面语言 (English / 简体中文)", "Switch UI language (English / 简体中文)")}" style="height:28px;padding:0 8px;font-size:11px;font-weight:600;">${langEn ? "中" : "EN"}</button>
         ${
@@ -4667,6 +4675,8 @@ function renderModal() {
 
   if (state.modal.kind === "flowStudio") {
     content = studio.modal(ICONS.close);
+  } else if (state.modal.kind === "flowTasks") {
+    content = taskModal(state.modal.data, !!state.modal.failed, esc, ICONS.close);
   } else if (state.modal.kind === "account") {
     content = google.modal(ICONS.close);
   } else if (state.modal.kind === "settings") {
@@ -4800,6 +4810,7 @@ function renderModal() {
             </label>
           </div>
         </div>
+        ${setupStatus(state.flowSetup)}
         ${depBlock}
         ${google.settings()}
         <div class="cf-modal-foot">
@@ -5149,6 +5160,7 @@ function bindEvents() {
     cancelActiveBusy();
   });
 
+  document.getElementById("btn-flow-tasks")?.addEventListener("click", showTasks);
   document.getElementById("btn-sync-studio")?.addEventListener("click", async () => {
     try {
       const bootData = await callTool("studio_bootstrap", {
@@ -6376,7 +6388,60 @@ function bindSvgEditorEvents() {
   });
 }
 
+async function showTasks() {
+  if (state.busy || (state.modal?.kind === "flowTasks" && state.modal.opening)) return;
+  const panel: Extract<NonNullable<typeof state.modal>,{kind:"flowTasks"}> = {kind:"flowTasks"};
+  state.modal=panel;
+  renderModal();
+  bindModalEvents();
+  try {
+    const data=await callTool<TaskList>("studio_flow_tasks");
+    if (!Array.isArray(data?.pending) || !Array.isArray(data?.recent)) throw new Error();
+    panel.data=data;
+  } catch { panel.failed=true; }
+  if (state.modal===panel) { renderModal(); bindModalEvents(); }
+}
+
+async function openTask(key:string) {
+  const panel=state.modal;
+  if (panel?.kind!=="flowTasks" || panel.opening || state.busy || !panel.data) return;
+  const pending=key[0]==="p";
+  const row=(pending?panel.data.pending:panel.data.recent)[Number(key.slice(1))];
+  if (!row?.projectId) return;
+  panel.opening=true;
+  try {
+    if (!(await flushPendingSave())) throw new Error(t("请先解决工程保存冲突。","Resolve save conflicts first."));
+    if (pending) {
+      const current=await callTool<TaskList>("studio_flow_tasks");
+      if(!current.pending.some(item=>item.projectId===row.projectId && item.mode===row.mode && item.time===row.time &&
+        item.state===row.state)) {
+        if (state.modal===panel) { panel.data=current; renderModal(); bindModalEvents(); }
+        return;
+      }
+    }
+    if (state.modal!==panel || state.busy) return;
+    const res=await callTool("studio_open_project",{projectId:row.projectId});
+    if (state.modal!==panel || state.busy) return;
+    if (res?.project?.id!==row.projectId) throw new Error(t("请刷新任务列表。","Refresh the task list."));
+    hydrateFromPayload(res);
+    state.modal=null;
+    if (row.mode==="music") showFlowMusic(state);
+    else if (!pending && row.state==="saved") state.activeModule=row.mode==="image"?"extract":"video";
+    render();
+    if (pending && row.mode!=="music") {
+      state.modal={kind:"flowStudio"};
+      studio.begin(row.mode,undefined,true);
+    } else if (pending) showToast(t("选中原音乐对话，连接后检查作品。","Select the original music chat, connect and check for the track."),"info");
+  } catch (error:any) {
+    showToast(error?.message || t("请刷新任务列表。","Refresh the task list."),"error");
+  } finally { panel.opening=false; }
+}
+
 function bindModalEvents() {
+  document.getElementById("btn-tasks-refresh")?.addEventListener("click",showTasks);
+  document.querySelectorAll<HTMLButtonElement>("[data-task-row]").forEach(button=>{
+    button.onclick=()=>void openTask(button.dataset.taskRow!);
+  });
   updates.bind();
   document.getElementById("btn-cf-diagnostics")?.addEventListener("click", async () => {
     const box = document.querySelector<HTMLTextAreaElement>("#cf-diagnostics textarea")!;
@@ -6541,6 +6606,7 @@ function bindModalEvents() {
     try {
       const res = await callTool("studio_bootstrap", { projectId: state.project?.id, refreshRuntime: true });
       if (res?.runtimeHealth) state.runtimeHealth = res.runtimeHealth;
+      if (res?.flowSetup) state.flowSetup = res.flowSetup;
       showToast(t("本机媒体运行环境已重新探测", "Local media runtime re-checked"), "info");
       renderModal();
       bindModalEvents();
@@ -6684,7 +6750,7 @@ async function boot() {
     document.documentElement.setAttribute("data-theme", mockBridge.theme || "dark");
     state.canMessage = Boolean(mockBridge.capabilities?.message);
     state.canUpdateContext = Boolean(mockBridge.capabilities?.updateModelContext);
-    const data = await callTool("studio_bootstrap");
+    const data = await callTool("studio_bootstrap", {flowSetup:true});
     hydrateFromPayload(data);
     state.ready = true;
     render();
@@ -6748,7 +6814,7 @@ async function boot() {
     state.canMessage = Boolean(caps.message);
     state.canUpdateContext = Boolean(caps.updateModelContext);
 
-    const bootData = await callTool("studio_bootstrap");
+    const bootData = await callTool("studio_bootstrap", {flowSetup:true});
     hydrateFromPayload(bootData, { preserveMode: hasReceivedInitialToolInput });
   } catch (err: any) {
     showToast(err?.message || t("宿主连接初始化失败", "Host connection initialization failed"), "error");

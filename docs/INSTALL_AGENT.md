@@ -6,8 +6,8 @@
 
 | Platform | Setup |
 | --- | --- |
-| [macOS 0.5.0](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.5.0) | [Mac 安装与使用 · Mac quick start](FLOW_QUICKSTART.md). The user must grant Antigravity Accessibility access to control Chrome. Manual import remains available without it. |
-| [Windows x64 preview 0.4.8](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.4.8-windows-preview) | [Windows 安装与使用 · Windows quick start](WINDOWS_QUICKSTART.md) and [device checks](WINDOWS_VERIFY.md). Use the Windows ZIP under a standard user account. Its native helpers are unsigned. On Windows 11, we verified recovery of an existing image, clip and song. First sign-in, paid generation and unattended return of new work still need testing. |
+| [macOS 0.5.1](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.5.1) | [Mac 安装与使用 · Mac quick start](FLOW_QUICKSTART.md). The user must grant Antigravity Accessibility access to control Chrome. Manual import remains available without it. |
+| [Windows x64 preview 0.5.1](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.5.1-windows-preview) | [Windows 安装与使用 · Windows quick start](WINDOWS_QUICKSTART.md) and [device checks](WINDOWS_VERIFY.md). Use the Windows ZIP under a standard user account. Its native helpers are unsigned. On Windows 11, the 0.5.1 plugin service submitted one image quoted at zero credits in a signed-in Chats project. It imported the image as a layer in about 52 seconds and reopened it after a service restart. First sign-in, paid generation and automatic return of newly generated videos and music still need device testing. |
 
 Use the [release assets](https://github.com/ZSeven-W/craft-flow/releases) for the intended version and platform. Check the asset name and published checksum, when available. Skip the automatically generated source archives for a normal install. If the matching package is missing, report that and keep the current installation intact.
 
@@ -19,7 +19,7 @@ Use the [release assets](https://github.com/ZSeven-W/craft-flow/releases) for th
 
 ## Install and verify the ZIP
 
-On Mac, switch from 0.3.6 or a 0.4.x preview to 0.5.0 with one manual ZIP install. The updater stays on the channel of the installed package.
+For Mac 0.5.0 stable and Windows 0.4.6–0.4.8 previews, use **Settings → Check for updates**. Older Mac previews and 0.3.6 need a manual ZIP install to switch to stable. Earlier Windows versions also require a manual install.
 
 1. Confirm the target platform. For upgrades, wait for active downloads to finish and back up the previous plugin outside the discovery directory. Keep project data and pending recovery records intact. For a title that previously failed to import, use **Find completed work** in the original project within 7 days of submission.
 2. Extract the package. Copy the complete `craft-flow` folder, with `plugin.json` directly inside, to the [global plugins directory](https://antigravity.google/docs/plugins/). Use `~/.gemini/config/plugins/` on Mac or `%USERPROFILE%\.gemini\config\plugins\` on Windows. Do not merge old and new copies.

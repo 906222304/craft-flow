@@ -3489,3 +3489,18 @@ input[type="range"]::-moz-range-thumb {
 [data-download-folder] small { flex: 1 1 100%; color: var(--cf-text-2); line-height: 1.5; }
 #cf-diagnostics textarea { width: 100%; min-width: 0; box-sizing: border-box; font-size: 11px; }
 #cf-diagnostics [role=status]:empty { display: none; }
+
+/* Flow task history shares the host's colors and supports a narrow side panel. */
+.cf-tasks { width:min(540px,100%); }
+.cf-tasks > * { flex-shrink:0; }
+.cf-tasks .cf-modal-title { margin-right:auto; }
+.cf-tasks h4, .cf-tasks p, .cf-flow-checks p { margin:0; }
+.cf-tasks h4 { font-size:12px; }
+.cf-tasks ul { list-style:none; padding:0; margin:0; }
+.cf-tasks li { display:flex; flex-wrap:wrap; align-items:center; gap:9px; padding:12px 0; border-top:1px solid var(--cf-line); }
+.cf-tasks li div { display:grid; gap:4px; min-width:0; flex:1 1 155px; overflow-wrap:anywhere; }
+.cf-tasks p, .cf-tasks li, .cf-flow-checks { font-size:12px; line-height:1.55; }
+.cf-tasks p, .cf-tasks small, .cf-flow-checks { color:var(--cf-text-2); }
+.cf-flow-checks > div { display:flex; gap:4px 12px; flex-wrap:wrap; }
+.cf-tasks .cf-task-notice, .cf-flow-checks .cf-task-notice { color:var(--cf-accent-hover); }
+.cf-flow-owner .cf-flow-account-project { overflow-wrap:anywhere; white-space:normal; }

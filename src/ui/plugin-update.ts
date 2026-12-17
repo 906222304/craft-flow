@@ -5,7 +5,10 @@ type Result = {
   current: string;
   platform?: string;
   version?: string;
-  size?: number;
+  size?: number | null;
+  canSwitch?: boolean;
+  switching?: boolean;
+  web?: boolean;
   channel?: "stable" | "preview";
   id?: string;
   reason?: string;
@@ -71,7 +74,8 @@ export function updatePanel(current: string, esc: (s: string) => string,
         t("。请在 Antigravity 中仅重启 Craft Flow 服务，再打开面板。旧版备份在 .gemini/config/craft-flow-backups/", ". Restart just the Craft Flow service in Antigravity, then reopen the panel. Backup in .gemini/config/craft-flow-backups/") + r.backup;
       actions = "";
     } else if (r?.state === "available") {
-      details = t("可更新至 ", "Update available · ") + r.version + " · " + ((r.size || 0) / 1048576).toFixed(1) + " MB";
+      details = (r.switching ? t("切换到正式版 ", "Switch to stable ") : t("可更新至 ", "Update available · ")) +
+        r.version + (r.size ? " · " + (r.size / 1048576).toFixed(1) + " MB" : "");
       if (phase === "confirm") {
         details += local ? t("。按 GitHub 摘要校验 ", ". Check against GitHub's digest for ") + local.name :
           t("。从 GitHub 下载并校验", ". Download from GitHub and verify");
@@ -80,12 +84,17 @@ export function updatePanel(current: string, esc: (s: string) => string,
         actions = button("cancel", t("取消", "Cancel")) + button("install", t("确认安装", "Confirm install"), true);
       } else {
         if (r.reason === "download") details += t("。下载中断，请重试或选择从 GitHub 下载的同版 ZIP。", ". Download interrupted. Retry or select the same ZIP from GitHub.");
-        actions = button("check", t("重新检查", "Recheck")) +
+        actions = button("check", r.switching ? t("返回预览版", "Back to preview") : t("重新检查", "Recheck")) +
           ((r.size || 0) <= 4194304 ? '<input type="file" accept=".zip" hidden data-update-file>' + button("file", t("选择 ZIP", "Choose ZIP")) : "") +
-          button("review", t("更新", "Update"), true);
+          button("review", r.switching ? t("切换版本", "Switch channel") : t("更新", "Update"), true);
       }
-    } else if (r?.state === "current") details = t("当前已是此渠道的最新版本。", "Up to date on this channel.");
+    } else if (r?.state === "current") details = r.switching
+      ? t("正式版比当前预览版旧，已保留预览版。", "Stable is older. Keeping the current preview.")
+      : t("当前已是此渠道的最新版本。", "Up to date on this channel.");
     else if (r?.state === "error") details = explanation(r.reason);
+    if (r?.web) details += t("（版本信息来自 GitHub 发布页）", " (via GitHub Releases)");
+    if (phase === "idle" && r?.canSwitch && !r.switching && r.state !== "installed")
+      actions += button("stable", t("切换到正式版", "Switch to stable"));
     return '<div><strong>' + esc(title) + '</strong><div class="cf-update-note">' + esc(details) + '</div></div>' +
       (actions ? '<div class="cf-update-actions">' + actions + '</div>' : '');
   }
@@ -95,7 +104,7 @@ export function updatePanel(current: string, esc: (s: string) => string,
     const panel = document.getElementById("cf-update");
     if (panel) panel.innerHTML = body();
   }
-  async function run(action: "auto" | "check" | "install") {
+  async function run(action: "auto" | "check" | "stable" | "install") {
     if (phase === "checking" || phase === "installing") return;
     const install = action === "install";
     const id = result?.id;
@@ -105,7 +114,7 @@ export function updatePanel(current: string, esc: (s: string) => string,
     try {
       if (install && !(await prepare())) result = { current, state: "error", reason: "unsaved" };
       else if (install && local) {
-        if (local.size !== result?.size || local.size > 4194304) {
+        if ((result?.size != null && local.size !== result.size) || !local.size || local.size > 4194304) {
           result = {current, state:"error", reason:"checksum"};
           return;
         }
@@ -141,7 +150,7 @@ export function updatePanel(current: string, esc: (s: string) => string,
       if (action === "file") return panel.querySelector<HTMLInputElement>("[data-update-file]")?.click();
       if (action === "review") phase = "confirm";
       else if (action === "cancel") dismiss();
-      else if (action === "check" || action === "install") return void run(action);
+      else if (action === "check" || action === "stable" || action === "install") return void run(action);
       else return;
       refresh();
     };

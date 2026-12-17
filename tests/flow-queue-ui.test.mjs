@@ -47,6 +47,20 @@ function fixture(modules) {
     locale:navigator.language, theme:innerWidth < 600 ? "dark" : "light", capabilities:{message:false},
     async callServerTool(name, args={}) {
       if (name==="studio_bootstrap") return {modules, activeProject:project, apiStatus:{configured:false, source:"none"}};
+      if (name==="studio_flow_tasks") {
+        const row={title:q.sampleTitle || "<Paper boat>",projectId:project.id,mode:q.mode,time:q.expires-1800000};
+        if(q.siteNotice || q.importing)return {pending:[{...row,state:q.importing?"importing":"monitoring",stage:q.importing?undefined:"siteNotice",until:q.reviewUntil}],recent:[]};
+        return {pending:q.submitted?[{...row,state:q.siteError?"siteError":"paused",until:q.reviewUntil}]:[],recent:[{...row,state:q.siteError?"siteError":"downloads"}]};
+      }
+      if (name==="studio_open_project" && args.projectId===project.id) return {project};
+      if (name==="studio_plugin_update") {
+        q.updateCalls ||= [];
+        q.updateCalls.push(args.action);
+        if(args.action==="check")return {state:"current",channel:"preview",canSwitch:true,platform:"Mac"};
+        if(args.action==="stable")return {state:"available",id:"offer",channel:"preview",platform:"Mac",
+          version:"0.5.1",size:null,web:true,switching:true,canSwitch:true};
+        return unexpected("Unexpected install");
+      }
       if (name==="studio_google_account") return {state:"not_configured"};
       if (name==="studio_check_rev") return {changed:false};
       if (name!=="studio_google_flow") return unexpected(name);
@@ -59,9 +73,9 @@ function fixture(modules) {
       }
       if (args.projectId!==project.id) return unexpected("Lost project in " + action);
       if (action==="status") return !q.submitted ? flow : {
-        connected:false, mac:"ready", linkId, canTrack:!q.attempted && Date.now()<q.expires,
-        expires:q.expires, reviewUntil:q.reviewUntil, attempted:q.attempted,
-        recovery:{mode:q.mode, uncertain:!!q.uncertain, otherProject:!!q.other}
+        connected:false, mac:"ready", linkId, canTrack:!q.siteError && !q.attempted && Date.now()<q.expires,
+        expires:q.expires, reviewUntil:q.reviewUntil, attempted:q.attempted, canBackground:!!q.canBackground,
+        recovery:{mode:q.mode, uncertain:!!q.uncertain, otherProject:!!q.other, siteError:!!q.siteError}
       };
       if (action==="image" && q.localImage && args.dataUrl===q.localImage) return imported();
       if (args.mode!==q.mode || args.linkId!==linkId)
@@ -75,6 +89,13 @@ function fixture(modules) {
         return track("waiting");
       }
       if (!q.submitted || q.other || Date.now()>=q.reviewUntil) return unexpected("Invalid receipt");
+      if (action==="macBackground") {
+        if (!q.canBackground || q.handedOff || q.attempted || args.expires!==q.expires ||
+            Date.now()>=q.expires || keys!=="action,expires,linkId,mode,projectId")
+          return unexpected("Invalid handoff");
+        q.handedOff = true;
+        return {running:true};
+      }
       if (action==="macCollect") {
         const item = q.items.find(i=>i.index===args.mediaIndex);
         if (keys!=="action,linkId,mediaIndex,mediaTitle,mode,projectId,taskId" ||
@@ -100,6 +121,7 @@ function fixture(modules) {
         if (q.busy>0) { q.busy--; return error("FLOW_TRACK_BUSY"); }
         if (q.hold) await new Promise(resolve=>{q.release=resolve;});
         const result = track(q.stage);
+        if(q.stage==="waiting" && q.siteNotice)result.siteNotice=true;
         if (q.stage==="rendering") result.percent = q.percent ?? 94;
         if (q.stale) result.linkId = "mac-replaced";
         return result;

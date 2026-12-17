@@ -24,6 +24,7 @@ function receipt(job, now) {
       (mediaHash !== undefined && !isHash(mediaHash)) ||
       (candidateHash !== undefined && (!isHash(candidateHash) || (mediaHash !== undefined && mediaHash !== candidateHash))) ||
       (reopened !== undefined && typeof reopened !== "boolean") ||
+      (job.siteError !== undefined && (job.siteError !== true || tracking || uncertain)) ||
       (tracking !== undefined && tracking !== true) || (woke !== undefined && woke !== true) ||
       !Array.isArray(beforeHashes) || beforeHashes.length > 1800) return null;
   const result = {id, url, mode, projectHash, titleHash, beforeHashes:[], expires, uncertain};
@@ -36,6 +37,7 @@ function receipt(job, now) {
   if (candidateHash !== undefined) result.candidateHash = candidateHash;
   if (reopened !== undefined) result.reopened = reopened;
   if (tracking) result.tracking = true;
+  if (job.siteError) result.siteError = true;
   if (woke) result.woke = true;
   if (attempt) result.attempt = attempt;
   if (job.accountHash) result.accountHash = job.accountHash;
@@ -87,6 +89,8 @@ export function macReceipt(directory, writeJson) {
   }
   return {
     lock,
+    // Observers never acquire the generation lock or clear an expired receipt.
+    peek(now = Date.now()) { return readRecord(now); },
     read(now = Date.now()) {
       const job = readRecord(now);
       return job && now < job.expires ? job : null;
