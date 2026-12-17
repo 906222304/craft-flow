@@ -104,6 +104,20 @@ jobs:
                 @{role='Button'; name='Settings trigger'}
               )
               Test-CraftFlowProjectControls -Controls ($library + $direct) -DocumentTitle $caption
+              if ([version]$env:CRAFT_FLOW_VERSION -ge [version]'0.5.3') {
+                $trigger = @{role='Button'; name=[regex]::Unescape('\u8a2d\u5b9a\u89f8\u767c\u689d\u4ef6')}
+                $sidebar = @{role='Button'; name=[regex]::Unescape('\u8a2d\u5b9a')}
+                $tw = $library + @($direct[0], $direct[1], $trigger, $sidebar)
+                $report = @(Test-CraftFlowProjectControls -Controls $tw -DocumentTitle $caption)
+                if ($report -notcontains 'DirectSettings 1') { throw 'Expected one Traditional Chinese generation settings button' }
+                try {
+                  Test-CraftFlowProjectControls -Controls ($library + @($direct[0], $direct[1], $sidebar)) -DocumentTitle $caption
+                  throw 'Accepted sidebar settings as generation settings'
+                } catch {
+                  if ($_.Exception.Message -ne 'Project controls incomplete. No action was taken.') { throw }
+                }
+                "Traditional Chinese generation settings and sidebar checks passed for $kind"
+              }
               foreach ($invalid in @(
                 @{Controls=($library + $direct); DocumentTitle='Yesterday'}
                 @{Controls=($library + $chat + $direct); DocumentTitle=$caption}

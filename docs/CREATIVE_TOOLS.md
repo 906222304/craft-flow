@@ -15,9 +15,9 @@
 
 <a id="lyria-4"></a>
 
-## Score a clip with Lyria 4 · Mac 0.5.2 and Windows 0.5.2 preview
+## Score a clip with Lyria 4 · Mac 0.5.3 and Windows 0.5.3 preview
 
-**This section applies to Mac 0.5.2 and Windows 0.5.2 preview. Flow Music in Chrome is experimental.** Select **Audio** in the sidebar and choose a source in **Audio Studio**.
+**This section applies to Mac 0.5.3 and Windows 0.5.3 preview. Flow Music in Chrome is experimental.** Select **Audio** in the sidebar and choose a source in **Audio Studio**.
 
 ### Flow Music without an API key
 
@@ -154,6 +154,6 @@ If the plugin cannot find a tool, check the environment used by the plugin servi
 
 **Why did import fail?** The Google Flow panel accepts PNG, JPEG and WebP up to 6 MiB and MP4 up to 128 MiB. For larger images, use a local path in a tool that accepts one. SVG projects have a 128 MiB disk limit, a 6 MiB per-image limit and a 7,500,000-byte transfer budget for the SVG text after separating large rasters. Simplify very large paths if the SVG still exceeds this budget.
 
-**Missing FFmpeg on Mac?** Mac 0.5.2 also checks `~/.local/bin` for ffmpeg and ffprobe. Keep both executables in the same folder and restart the Craft Flow service. Use **Settings → Copy diagnostics** to check detection.
+**Missing FFmpeg on Mac?** Mac 0.5.3 also checks `~/.local/bin` for ffmpeg and ffprobe. Keep both executables in the same folder and restart the Craft Flow service. Use **Settings → Copy diagnostics** to check detection.
 
 **Why did saving or export fail?** For `UNSUPPORTED_STORAGE`, choose local storage with hard link support. For MP4 export, check that FFmpeg can decode the source. Valid WebM or QuickTime sources can be transcoded. Renaming a damaged clip will not repair it.

@@ -1067,6 +1067,16 @@ int main(int argc, char **argv) {
               directLabel(L"描述影片") && promptLabel(L"請說明圖片") && promptLabel(L"您想創作什麼？") &&
               generateButton(L"開始生成") && createButton(L"新建專案") &&
               ownSlash(L"/\n") && !ownSlash(L"/draft"), "CONTROL");
+      Node control{};
+      control.enabled = true;
+      control.type = UIA_ButtonControlTypeId;
+      control.name = L"設定觸發條件";
+      require(permittedPress(control, Route::Project) && !permittedPress(control, Route::Home), "CONTROL");
+      control.name = L"設定";
+      require(!permittedPress(control, Route::Project), "CONTROL");
+      control.type = UIA_ComboBoxControlTypeId;
+      control.name = L"選取模型系列";
+      require(permittedPress(control, Route::Project) && !permittedPress(control, Route::Home), "CONTROL");
       Automation automation;
       reply("{\"ok\":true}");
       return 0;

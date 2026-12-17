@@ -35339,7 +35339,7 @@ var import_node_path19 = __toESM(require("node:path"), 1);
 
 // src/engines/flow-controls.mjs
 var controls = {
-  trigger: /^(Settings trigger|生成设置|生成設定|设置触发器|設定觸發器)$/i,
+  trigger: /^(Settings trigger|生成设置|生成設定|设置触发器|設定觸發器|設定觸發條件)$/i,
   start: /^(Start generation|开始生成|開始生成)$/i,
   prompt: /^(What do you want to create\?|[你您](?:想|希望)(?:创作什么|創作什麼)[？?])$/i,
   agent: /^Flow (?:Agent|智能体|智慧代理|智能體)$/i,
@@ -35348,7 +35348,7 @@ var controls = {
   account: /^(Account settings|账号设置|帳戶設定|帳號設定)$/i,
   close: /^(Close account panel|关闭账号面板|關閉帳號面板|關閉帳戶面板|選擇帳戶面板)$/i,
   switch: /^(Switch account|切换账号|切換帳號|切換帳戶)$/i,
-  family: /^(Select model family|选择模型系列|选择模型|選擇模型系列|選擇模型)$/i,
+  family: /^(Select model family|选择模型系列|选择模型|選擇模型系列|選擇模型|選取模型系列)$/i,
   download: /^(Download|下载|下載)$/i,
   original: /^(?:(?:\d{3,4}p|[1248]K)\s*)?(?:Original size|原始尺寸|原始大小|原始分辨率|原始解析度)(?:\s*[（(](?:\d{3,4}p|[1248]K)[)）])?$/i,
   newProject: /^(New project|新建项目|创建项目|新项目|新建專案|建立專案|新專案)$/i,
@@ -35357,7 +35357,7 @@ var controls = {
   movie: /^(Generated video|生成的视频|生成的影片|產生的影片)$/,
   videoTile: /^(Generated video thumbnail|生成的视频缩略图|生成的影片縮圖|產生的影片縮圖)$/,
   imageTile: /^(Tile displaying a user's image|显示用户图片的图块|顯示使用者圖片的圖塊)$/,
-  aspect: /^(Aspect ratio|宽高比|画幅|長寬比|寬高比|畫幅)[：:]/i,
+  aspect: /^(Aspect ratio|宽高比|画幅|長寬比|寬高比|畫幅|顯示比例)[：:]/i,
   modes: /^(Image|Video|图片|图像|视频|圖片|圖像|影片)$/i,
   videoName: /(?:video|视频|影片)$/,
   balance: /^(\d{1,3}(?:,\d{3})+|\d+)\s*(?:[个個點]\s*)?Google Flow\s*(?:credits?|点数|點數|积分|積分|點)$/i,
@@ -40630,7 +40630,7 @@ function musicProject(projectId) {
 }
 var mediaMonitor = resultMonitor();
 var musicMonitor = resultMonitor();
-var pluginInfo = { name: "craft-flow", version: "0.5.2" };
+var pluginInfo = { name: "craft-flow", version: "0.5.3" };
 var activeCalls = 0;
 var updatePlugin = createUpdater({
   root: import_node_path27.default.resolve(typeof __dirname === "string" ? __dirname : import_node_path27.default.dirname(process.argv[1]), ".."),
