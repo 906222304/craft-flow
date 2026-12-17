@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {macScript} from "../src/engines/flow-mac-ui.mjs";
+import {controls} from "../src/engines/flow-controls.mjs";
 
 // Run the shipped JXA logic against an in-memory accessibility tree. No native
 // calls, browser access or network requests. The simulated app stays in front.
-function fixture({picker=false,zh=false,tw=false,chrome159=false}={}){
+function fixture({picker=false,zh=false,tw=false,chrome159=false,labels={}}={}){
   const array=items=>({count:items.length,objectAtIndex:i=>items[i]});
   let next=0;
   const make=(role,name,props={})=>({id:++next,AXRole:role,AXTitle:name,AXEnabled:true,...props});
@@ -62,7 +63,7 @@ function fixture({picker=false,zh=false,tw=false,chrome159=false}={}){
       "Describe your goal, @ to add media, / for direct prompting":"請說明目標，輸入 @ 可新增媒體，輸入 / 可直接輸入提示詞",
       "Describe the image":"描述圖片","Describe the video":"請說明影片","Agent settings, Standard":"智慧代理設定",
       "Remove command":"刪除指令","Settings trigger":"生成設定","Start generation":"開始生成",
-      "Select model family":"選擇模型系列","Aspect ratio: 16:9":"長寬比：16:9"})[c.AXTitle]||c.AXTitle;
+      "Select model family":"選擇模型系列","Aspect ratio: 16:9":"長寬比：16:9",...labels})[c.AXTitle]||c.AXTitle;
     if(zh)for(const c of controls)c.AXTitle=({"All media":"所有媒体","Chats":"聊天",
       "Describe your goal, @ to add media, / for direct prompting":"描述目标，@ 添加媒体，/ 直接输入提示词",
       "Describe the image":"描述图片","Describe the video":"描述视频","Agent settings, Standard":"智能体设置，标准",
@@ -339,4 +340,21 @@ test("Mac Chrome 159 ignores static commands outside the picker and only undoes 
     assert.equal(s.input.AXValue,draft);
     assert.deepEqual(s.events,[]);
   }
+});
+
+test("Mac zh-TW quotes live 設定觸發條件, 選取模型系列 and 顯示比例 labels without matching bare 設定",()=>{
+  const live={"Settings trigger":"設定觸發條件","Select model family":"選取模型系列","Aspect ratio: 16:9":"顯示比例：16:9"};
+  const {s,quote}=fixture({picker:true,tw:true,chrome159:true,labels:live});
+  for(const mode of ["image","video"]){
+    s.priceText=mode==="image"?"0 點":"15 點";
+    const result=quote(mode);
+    assert.equal(result.direct,mode);
+    assert.equal(result.credits,mode==="image"?0:15);
+    assert.ok(result.details.includes("16:9"));
+  }
+  assert.ok(s.events.includes("設定觸發條件") && s.events.includes("選取模型系列"));
+  assert.ok(!s.events.includes("開始生成") && !s.events.includes("write"));
+  const sidebar=fixture({picker:true,tw:true,chrome159:true,labels:{"Settings trigger":"設定"}});
+  assert.ok(!controls.trigger.test("設定"));
+  assert.throws(()=>sidebar.quote("image"),{code:"CONTROL"});
 });

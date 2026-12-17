@@ -664,9 +664,9 @@ bool permittedPress(const Node &node, Route scope) {
   if ((button || type == UIA_ComboBoxControlTypeId || role == L"combobox") &&
       equalAny(name, {L"Account details",L"账号详情",L"帳號詳細資料",L"帳戶詳細資料",
         L"Close account panel",L"关闭账号面板",L"關閉帳號面板",L"關閉帳戶面板",L"選擇帳戶面板",
-        L"Settings trigger",L"生成设置",L"设置触发器",L"生成設定",L"設定觸發器"})) return true;
+        L"Settings trigger",L"生成设置",L"设置触发器",L"生成設定",L"設定觸發器",L"設定觸發條件"})) return true;
   if ((button || type == UIA_ComboBoxControlTypeId || role == L"combobox") &&
-      equalAny(name, {L"Select model family", L"选择模型系列", L"选择模型",L"選擇模型系列",L"選擇模型"})) return true;
+      equalAny(name, {L"Select model family", L"选择模型系列", L"选择模型",L"選擇模型系列",L"選擇模型",L"選取模型系列"})) return true;
   if (type == UIA_RadioButtonControlTypeId || role == L"radio") {
     wstring count = name;
     count.erase(std::remove(count.begin(), count.end(), L' '), count.end());

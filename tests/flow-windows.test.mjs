@@ -671,3 +671,28 @@ test("Windows never substitutes sidebar Settings for generation or clears an exi
   await assert.rejects(request(),{macCode:"DRAFT"});
   assert.ok(!actions.includes("remove") && !actions.includes("submit"));
 });
+
+test("Windows zh-TW quotes live 設定觸發條件, 選取模型系列 and 顯示比例：16:9 labels",async t=>{
+  const {s,run,connect,actions}=fixture(t);
+  Object.assign(s,{chats:true,caption:"Google Flow：紙船",balance:"1,000 點 Google Flow 點數"});
+  const names={
+    "Chats":"對話","All media":"所有媒體","Describe the video":"描述影片","Describe the image":"描述圖片",
+    "Describe your goal, @ to add media, / for direct prompting":"請說明目標，輸入 @ 可新增媒體，輸入 / 可直接輸入提示詞",
+    "Remove command":"移除指令","Commands":"指令",
+    "/image Generate an image directly":"/image 直接生成圖片","/video Generate a video directly":"/video 直接生成影片",
+    "Settings trigger":"設定觸發條件","Start generation":"開始生成","Select model family":"選取模型系列",
+    "Account details":"帳戶詳細資料","Account settings":"帳戶設定","Switch account":"切換帳戶","Close account panel":"選擇帳戶面板",
+    "Aspect ratio: 16:9":"顯示比例：16:9","8 Sec":"5 秒"
+  };
+  s.mutate=nodes=>nodes.map(n=>({...n,name:names[n.name]??n.name}));
+  const ref=await connect();
+  for(const mode of ["image","video"]){
+    s.priceText=mode==="image"?"0 點":"15 點";
+    const result=await run({op:"quote",mode,ref,expectedEmail:email});
+    assert.equal(result.direct,mode);
+    assert.equal(result.account.credits,1000);
+    assert.equal(result.credits,mode==="image"?0:15);
+    assert.ok(result.details.includes("16:9"));
+  }
+  assert.ok(!actions.includes("submit") && !actions.includes("input"));
+});

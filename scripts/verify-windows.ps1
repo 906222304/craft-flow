@@ -48,7 +48,7 @@ function Test-CraftFlowProjectControls([object[]]$Controls, [string]$DocumentTit
         Prompt = @($edits | Where-Object { $null -ne $_.value }).Count
         Buttons = @($controls | Where-Object { $_.role -eq 'Button' }).Count
         AgentSettings = $agentSettings.Count
-        DirectSettings = @($buttons | Where-Object { $_.name -match '^(Settings trigger|\u751f\u6210\u8bbe\u7f6e|\u751f\u6210\u8a2d\u5b9a|\u8bbe\u7f6e\u89e6\u53d1\u5668|\u8a2d\u5b9a\u89f8\u767c\u5668)$' }).Count
+        DirectSettings = @($buttons | Where-Object { $_.name -match '^(Settings trigger|\u751f\u6210\u8bbe\u7f6e|\u751f\u6210\u8a2d\u5b9a|\u8bbe\u7f6e\u89e6\u53d1\u5668|\u8a2d\u5b9a\u89f8\u767c\u5668|\u8a2d\u5b9a\u89f8\u767c\u689d\u4ef6)$' }).Count
         Start = @($buttons | Where-Object { ($_.role -eq 'Button' -or $_.aria -eq 'button') -and $_.name -match '^(Start generation|\u5f00\u59cb\u751f\u6210|\u958b\u59cb\u751f\u6210)$' }).Count
     }
     if ($modern) {
