@@ -6,7 +6,6 @@ import {flowPriceLabel} from "./flow-price.mjs";
 // unloaded values or conflicting signals never select an arbitrary fallback.
 export const labels={
   ...controls,
-  agentSettings:/^(?:Agent settings|(?:智能体|Agent|代理)设置|智慧代理設定|智能體設定)(?:[，,：:]\s*(?:Standard|Deep thinking|标准|標準|深入思考|深度思考|深度思维|深度思維))?$/i,
 };
 export const clean=value=>String(value??"").replace(/[\u200b\ufeff]/g,"").trim();
 export function unique(list,fail,code="CONTROL"){

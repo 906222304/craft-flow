@@ -47,7 +47,7 @@ function execute(q) {
   // Trusted clients can still see just the browser frame until Chrome
   // publishes its web accessibility tree. Either hint may be unsupported.
   for(const attribute of ["AXEnhancedUserInterface","AXManualAccessibility"]){
-    try { $.AXUIElementSetAttributeValue(app,$(attribute),$.kCFBooleanTrue); } catch {}
+    try { $.AXUIElementSetAttributeValue(app,$(attribute),$(true)); } catch {}
   }
   const windows=list(app,"AXWindows");
   function hostWindow(active){
@@ -244,6 +244,7 @@ function execute(q) {
     return {created:true};
   }
   const chatPrompt=${controls.chat}, directPrompt=${controls.direct}, agentMenu=${controls.chatSettings};
+  const trigger=${controls.trigger}, agentSettings=${controls.agentSettings};
   const removeCommand=${controls.remove}, clearPrompt=${controls.clear}, commandList=${controls.commands};
   const option=q.mode==="video"?${controls.video}:${controls.image};
   let boundTitle=ref && ref.title, layout=ref && ref.layout;
@@ -323,11 +324,12 @@ function execute(q) {
     if((layout && layout!==current) || (boundTitle!==undefined && boundTitle!==null && boundTitle!==title))stop("CHANGED");
     layout=binding.layout=current;
     boundTitle=title;
+    const agentControls=find("AXButton",agentSettings).concat(find("AXPopUpButton",agentSettings));
+    if(agentControls.length>1 || (agentControls.length && find("AXButton",trigger).concat(find("AXPopUpButton",trigger)).length))stop("DRAFT");
     const siteNotice=text.some(value=>${controls.siteError}.test(value)) && find("AXButton",${controls.retry}).length>0;
     if(siteNotice && (q.op==="quote" || q.op==="submit"))stop("SITE_ERROR");
-    return {get:get,find:find,title:title,kind:kind,items:items,radio:radio,text:text,pending:pending,panels:panels,siteNotice:siteNotice};
+    return {get:get,find:find,title:title,kind:kind,items:items,radio:radio,text:text,pending:pending,panels:panels,hasAgentSettings:agentControls.length===1,siteNotice:siteNotice};
   }
-  const trigger=${controls.trigger};
   const start=${controls.start};
   const prompt=${controls.prompt};
   const mode=q.mode==="video"?${controls.videoMode}:${controls.imageMode};
@@ -336,30 +338,53 @@ function execute(q) {
   function buttons(s,re){return s.find("AXButton",re).concat(s.find("AXPopUpButton",re));}
   function actionButton(s,re){return unique(buttons(s,re),"CONTROL").e;}
   function safeMode(s){
-    if(s.kind==="classic")return val(s.get("AXCheckBox",${controls.agent}),"AXValue")===0;
+    if(s.kind==="classic")return !s.hasAgentSettings && val(s.get("AXCheckBox",${controls.agent}),"AXValue")===0;
     return s.kind===q.mode && !buttons(s,agentMenu).length && buttons(s,removeCommand).length===1;
   }
   function editor(s,empty,allowSwitch) {
-    const input=s.get("AXTextArea",s.kind==="classic"?prompt:s.kind==="chat"?chatPrompt:directPrompt);
     const submit=s.get("AXButton",start);
+    if(s.kind==="classic"){
+      const settings=buttons(s,trigger);
+      if(settings.length!==1){
+        // New classic projects can open with Flow Agent active (either in the right
+        // side panel or via the bottom Flow Agent toggle), which replaces Settings
+        // trigger with Agent settings. Allow connecting/reading the project while
+        // keeping quote/submit blocked with DRAFT until Flow Agent is turned off.
+        const toggles=s.find("AXCheckBox",${controls.agent}).concat(s.find("AXButton",${controls.agent}));
+        const prompts=s.find("AXTextArea",prompt);
+        const agentActive=settings.length===0 && s.hasAgentSettings && toggles.length<=1 &&
+          (prompts.length===1 || (prompts.length===0 && toggles.length===1 && val(toggles[0].e,"AXValue")===1));
+        if(!agentActive)stop("CONTROL");
+        if(empty)stop("DRAFT");
+        return {kind:"agent",submit:submit};
+      }
+      const input=s.get("AXTextArea",prompt);
+      if(empty){
+        const value=val(input,"AXValue");
+        if(val(submit,"AXEnabled")!==false || clean(value) ||
+           buttons(s,clearPrompt).length || typeof value!=="string" || !safeMode(s))stop("DRAFT");
+      }
+      return {kind:"classic",input:input,submit:submit};
+    }
+    const input=s.get("AXTextArea",s.kind==="chat"?chatPrompt:directPrompt);
     if(s.kind==="chat"){
       actionButton(s,agentMenu);
       if(buttons(s,trigger).length || buttons(s,removeCommand).length)stop("CONTROL");
     }else{
       actionButton(s,trigger);
-      if(s.kind!=="classic" && (buttons(s,agentMenu).length || buttons(s,removeCommand).length!==1))stop("CONTROL");
+      if(buttons(s,agentMenu).length || buttons(s,removeCommand).length!==1)stop("CONTROL");
     }
     if(empty){
       const value=val(input,"AXValue");
       if(val(submit,"AXEnabled")!==false || clean(value) ||
          buttons(s,clearPrompt).length)stop("DRAFT");
-      if(!allowSwitch && s.kind!=="classic" && s.kind!==q.mode){
+      if(!allowSwitch && s.kind!==q.mode){
         if(q.op!=="quote")stop("CHANGED");
         stop(q.mode==="video"?"DIRECT_VIDEO":"DIRECT_IMAGE");
       }
-      if(typeof value!=="string" || (s.kind==="classic" && !safeMode(s)))stop("DRAFT");
+      if(typeof value!=="string")stop("DRAFT");
     }
-    return {input:input,submit:submit};
+    return {kind:s.kind,input:input,submit:submit};
   }
   function media(s) {return s.items.map(i=>({title:i.title,mode:i.mode}));}
   // Read only the site's Account settings group, not arbitrary text on
@@ -669,6 +694,7 @@ function execute(q) {
   if($.AXUIElementSetAttributeValue(input,$("AXValue"),$(q.prompt))!==0)stop("INPUT");
   delay(.55);
   const after=snapshot(), ready=editor(after,false);
+  if(ready.kind==="agent")stop("DRAFT");
   if(key(ready.input)!==key(input)||clean(val(ready.input,"AXValue"))!==q.prompt||
      !safeMode(after)||
      val(ready.submit,"AXEnabled")!==true || JSON.stringify(media(before))!==JSON.stringify(media(after))||
