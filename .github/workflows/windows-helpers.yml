@@ -23,9 +23,30 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP"
           archive=zig-x86_64-linux-0.15.2.tar.xz
-          curl --fail --location --proto '=https' --retry 3 --max-time 180 \
-            "https://ziglang.org/download/0.15.2/$archive" --output "$archive"
-          echo "02aa270f183da276e5b5920b1dac44a63f1a49e55050ebde3aecc9eb82f93239  $archive" | sha256sum -c -
+          sha=02aa270f183da276e5b5920b1dac44a63f1a49e55050ebde3aecc9eb82f93239
+          key=RWSGOq2NVecA2UPNdBUZykf1CCb147pkmdtYxgb3Ti+JO/wCYvhbAb/U
+          if ! command -v minisign >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install --no-install-recommends -y minisign
+          fi
+          # Use a small allowlist from ziglang.org/download/community-mirrors.txt.
+          # Only the toolchain is downloaded. No source or build output is sent.
+          sources=(https://ziglang.freetls.fastly.net https://pkg.hexops.org/zig https://zigmirror.hryx.net/zig)
+          mapfile -t mirrors < <(printf '%s\n' "${sources[@]}" | shuf)
+          fetch() {
+            curl --fail --silent --show-error --location --proto '=https' \
+              --connect-timeout 10 --max-time 90 "$1" --output "$2"
+          }
+          for base in "${mirrors[@]}" https://ziglang.org/download/0.15.2; do
+            echo "Checking $base"
+            fetch "$base/$archive.minisig" "$archive.minisig" || continue
+            fetch "$base/$archive" "$archive.part" || continue
+            echo "$sha  $archive.part" | sha256sum -c - || continue
+            minisign -Vm "$archive.part" -x "$archive.minisig" -P "$key" || continue
+            mv "$archive.part" "$archive"
+            break
+          done
+          test -f "$archive"
           tar -xf "$archive"
           echo "$RUNNER_TEMP/zig-x86_64-linux-0.15.2" >> "$GITHUB_PATH"
 
