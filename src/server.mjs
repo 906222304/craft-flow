@@ -188,7 +188,7 @@ function musicProject(projectId) {
 }
 const mediaMonitor=resultMonitor();
 const musicMonitor=resultMonitor();
-const pluginInfo = { name: "craft-flow", version: "0.5.5" };
+const pluginInfo = { name: "craft-flow", version: "0.5.6" };
 let activeCalls = 0;
 const updatePlugin = createUpdater({
   root: path.resolve(typeof __dirname === "string" ? __dirname : path.dirname(process.argv[1]), ".."),
@@ -3750,7 +3750,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
           action: { type: "string", enum: ["open", "image", "upload", "cancel", "disconnect", "status", "quote", "generate", "latest",
             "browserStart", "browserStatus", "browserConfirm", "browserStop", "browserReceive",
             ...folderActions,
-            "macAccounts", "macSwitch", "macAddAccount", "macForgetAccount",
+            "macAccounts", "macProjects", "macSwitch", "macAddAccount", "macForgetAccount",
             "macConnect", "macModels", "macBackground", "macTrack", "macImport", "macRecover", "macReview", "macOpenOriginal", "macCollect", "macEndRecovery", "macOpen", "macPermission", "macStart", "macPoll",
             "macCreate", "macShow", "macSelect", "macUseWindow", "macStop", "macResume", "macContinue", "macForget"] },
           accountId: { type:"string", maxLength:36 },

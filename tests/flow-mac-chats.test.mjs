@@ -21,7 +21,7 @@ function fixture({picker=false,zh=false,tw=false,chrome159=false,labels={}}={}){
   const browser={active:true,bundleURL:{path:"Chrome"},processIdentifier:100,activationPolicy:0};
   const input=make("AXTextArea","",{AXValue:""});
   const start=button("Start generation"),settings=button("Settings trigger"),family=button("Select model family");
-  const s={title,doc,input,win,kind:"chat",events:[],credits:0,hints:[],delays:[],
+  const s={title,doc,input,win,app,browser,kind:"chat",events:[],credits:0,hints:[],delays:[],
     documents(...docs){win.AXChildren=array(docs);},
     windows(...wins){app.AXWindows=array(wins);},
     window:name=>make("AXWindow",name)};
@@ -32,6 +32,7 @@ function fixture({picker=false,zh=false,tw=false,chrome159=false,labels={}}={}){
   }
   if(chrome159)input.AXValue="\n";
   const tree=()=>{
+    if(s.loading)return array([]);
     input.AXTitle=s.kind==="chat"?"Describe your goal, @ to add media, / for direct prompting":"Describe the "+s.kind;
     start.AXEnabled=!!input.AXValue?.trim();
     const controls=[make("AXLink","All media"),make("AXLink","Chats"),
@@ -174,6 +175,60 @@ test("Mac requests web accessibility after trust and retries a missing document 
   assert.deepEqual(s.events,[]);
 });
 
+test("Mac direct selection follows the actual Chrome window even when AXWindows is out of order",()=>{
+  for(const attr of ["AXMainWindow","AXFocusedWindow"]){
+    const {s,execute,ref}=fixture();
+    const unrelated=s.window("Other tab - Google Chrome");
+    s.windows(unrelated,s.win);
+    s.app[attr]=s.win;
+    assert.deepEqual(execute({op:"connect",frontOnly:true}).ref,ref);
+    assert.equal(execute({op:"useWindow"}).target.window,ref.window);
+    s.windows(s.win,unrelated);
+    s.app[attr]=unrelated;
+    assert.throws(()=>execute({op:"connect",frontOnly:true}),{code:"CONNECT"});
+    assert.throws(()=>execute({op:"useWindow"}),{code:"HOME"});
+    assert.deepEqual(s.events,[]);
+  }
+});
+
+test("Mac never guesses a document when the window signals conflict or change mid-read",()=>{
+  const {s,execute}=fixture();
+  const duplicate=s.window(s.win.AXTitle);
+  s.windows(s.win,duplicate);
+  assert.throws(()=>execute({op:"connect"}),{code:"CONNECT"});
+  assert.throws(()=>execute({op:"useWindow"}),{code:"HOME"});
+  s.app.AXFocusedWindow=duplicate;
+  s.app.AXMainWindow=s.win;
+  assert.throws(()=>execute({op:"connect"}),{code:"CONNECT"});
+  s.app.AXFocusedWindow=s.win;
+  s.documents();
+  s.onDelay=()=>{s.documents(s.doc);s.app.AXFocusedWindow=s.app.AXMainWindow=duplicate;};
+  assert.throws(()=>execute({op:"connect"}),{code:"CHANGED"});
+  assert.deepEqual(s.events,[]);
+});
+
+test("Mac tolerates an empty Chrome tree only while the original document is still selected",()=>{
+  for(const op of ["connect","find"]){
+    const {s,execute,ref}=fixture();
+    s.loading=true;
+    s.onDelay=()=>{s.loading=false;};
+    assert.deepEqual(execute({op,url:ref.url}).ref,ref);
+    s.loading=true;
+    s.onDelay=()=>{s.loading=false;s.documents({...s.doc,id:9901});};
+    assert.throws(()=>execute({op,url:ref.url}),{code:"CHANGED"});
+    assert.deepEqual(s.events,[]);
+  }
+});
+
+test("Mac direct connection tolerates a late document with an unchanged front window",()=>{
+  const {s,execute,ref}=fixture();
+  s.documents();
+  s.onDelay=()=>{if(s.delays.length===2)s.documents(s.doc);};
+  assert.deepEqual(execute({op:"connect"}).ref,ref);
+  assert.deepEqual(s.delays,[.25,.4]);
+  assert.deepEqual(s.events,[]);
+});
+
 test("Mac document retry never accepts missing, ambiguous or changed projects",()=>{
   const {s,execute,ref}=fixture();
   s.documents();
@@ -181,7 +236,7 @@ test("Mac document retry never accepts missing, ambiguous or changed projects",(
   assert.throws(()=>execute({op:"connect"}),{code:"CONNECT"});
   s.documents(s.doc,s.doc);
   assert.throws(()=>execute({op:"connect"}),{code:"CONNECT"});
-  assert.deepEqual(s.delays,[.25,.25]);
+  assert.deepEqual(s.delays,[.25,.25,.4]);
   s.documents();
   s.onDelay=()=>s.documents({...s.doc,id:999});
   assert.throws(()=>execute({op:"quote",ref,mode:"image"}),{code:"CHANGED"});
@@ -381,11 +436,14 @@ function classicFixture({zh=false}={}){
   const details=button(zh?"账号详情":"Account details");
   const closeAcct=button(zh?"关闭账号面板":"Close account panel");
   const agentBox=make("AXCheckBox",zh?"Flow 智能体":"Flow Agent",{AXValue:0});
-  const s={title,doc,win,input,events:[],settings:false,menu:false,accountOpen:false,variant:null,overlap:false,missingSettings:false,
+  const s={title,doc,win,input,app,browser,events:[],settings:false,menu:false,accountOpen:false,variant:null,overlap:false,missingSettings:false,
+    windows(...wins){app.AXWindows=array(wins);},
     email:"user@example.com",credits:1050};
   const tree=()=>{
     start.AXEnabled=!!input.AXValue?.trim();
-    const list=[make("AXHeading",title,{AXValue:1}),details,start];
+    const list=[make("AXHeading",title,{AXValue:1}),start];
+    if(!s.hideDetails)list.push(details);
+    if(s.loading)return array([]);
     if(s.accountOpen){
       list.push(make("AXGroup",zh?"账号设置":"Account settings",{AXChildren:array([
         make("AXStaticText","",{AXValue:s.email}),
@@ -421,7 +479,12 @@ function classicFixture({zh=false}={}){
       if(value===undefined)return 1;
       r[0]=value;return 0;
     },
-    AXUIElementPerformAction(e){
+    AXUIElementPerformAction(e,action){
+      if(action==="AXRaise"){
+        s.events.push("raise:"+e.id);
+        s.windows(e,...Array.from({length:app.AXWindows.count},(_,i)=>app.AXWindows.objectAtIndex(i)).filter(w=>w!==e));
+        return 0;
+      }
       s.events.push(e.AXTitle||e.AXValue);
       s.onAction?.(e);
       if(e===details)s.accountOpen=true;
@@ -442,9 +505,56 @@ function classicFixture({zh=false}={}){
     }
   });
   const ObjC={import(){},unwrap:v=>v,castRefToObject:r=>r};
-  const execute=Function("$","ObjC","Ref","delay",macScript+"\nreturn execute;")($,ObjC,()=>[],()=>{});
+  const execute=Function("$","ObjC","Ref","delay",macScript+"\nreturn execute;")($,ObjC,()=>[],()=>s.onDelay?.());
   return {s,win,url,execute};
 }
+
+test("Mac rechecks a delayed account control on the same document without replaying the click",()=>{
+  const {s,execute}=classicFixture();
+  const {ref}=execute({op:"connect"});
+  s.hideDetails=true;
+  let ticks=0;
+  s.onDelay=()=>{ if(++ticks===2)s.hideDetails=false; };
+  assert.equal(execute({op:"account",ref}).account.email,s.email);
+  assert.deepEqual(s.events,["Account details","Close account panel"]);
+  s.events.length=0;
+  s.hideDetails=true;
+  s.onDelay=()=>{s.doc.id++;s.hideDetails=false;};
+  assert.throws(()=>execute({op:"account",ref}),{code:"CHANGED"});
+  assert.deepEqual(s.events,[]);
+});
+
+test("Mac account reads respect the active Chrome window and restore background stacking",()=>{
+  const {s,execute}=classicFixture();
+  const {ref}=execute({op:"connect"});
+  const other={...s.win,id:9902,AXTitle:"Other tab"};
+  s.windows(other,s.win);
+  s.app.AXMainWindow=s.win;
+  assert.equal(execute({op:"account",ref}).account.email,s.email);
+  assert.deepEqual(s.events,["Account details","Close account panel"]);
+  s.events.length=0;
+  s.app.AXMainWindow=other;
+  assert.throws(()=>execute({op:"account",ref}),{code:"BACKGROUND"});
+  assert.deepEqual(s.events,[]);
+  s.browser.active=false;
+  assert.equal(execute({op:"account",ref}).account.email,s.email);
+  assert.deepEqual(s.events,["raise:"+s.win.id,"Account details","Close account panel","raise:"+other.id]);
+  assert.equal(s.app.AXWindows.objectAtIndex(0),other);
+});
+
+test("Mac account check waits for Chrome to settle once and leaves user menus alone",()=>{
+  const {s,execute}=classicFixture();
+  const {ref}=execute({op:"connect"});
+  const other={...s.win,id:9903};
+  s.windows(other,s.win);
+  s.app.AXFocusedWindow=other;
+  s.onDelay=()=>{s.app.AXFocusedWindow=s.win;s.windows(s.win,other);};
+  assert.equal(execute({op:"account",ref}).account.email,s.email);
+  s.events.length=0;
+  s.accountOpen=true;
+  assert.throws(()=>execute({op:"account",ref}),{code:"MENU"});
+  assert.deepEqual(s.events,[]);
+});
 
 test("Mac classic Flow Agent panel or toggle connects and reads account, but blocks quote with DRAFT until turned off",()=>{
   for(const [variant,zh] of [["panel",true],["bottom",false]]){

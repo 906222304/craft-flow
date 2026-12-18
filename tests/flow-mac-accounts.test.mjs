@@ -42,6 +42,7 @@ function fixture(t) {
       case "support":return {mac:"ready"};
       case "connect":return snapshot(state.front);
       case "find":{
+        if(state.ambiguous)throw Object.assign(new Error("Duplicate project"),{macCode:"MULTIPLE"});
         const found=state.windows.find(w=>w.ref.url===q.url);
         return found?snapshot(found):{missing:true};
       }
@@ -49,6 +50,7 @@ function fixture(t) {
       case "status":return snapshot(target(q.ref));
       case "accounts":return {refs:state.windows.map(({ref:{pid,window,doc,url}})=>({pid,window,doc,url}))};
       case "account":{
+        if(state.accountError)throw Object.assign(new Error("Unavailable"),{macCode:state.accountError});
         const page=structuredClone(target(q.ref));
         if(state.onAccount)await state.onAccount();
         return page;
@@ -160,6 +162,50 @@ test("Repeated accounts prefer the linked and remembered projects, skipping unre
   assert.equal(bookmark.read(),b.ref.url);
 });
 
+test("A project picker lists distinct open projects per account and binds exactly the chosen document",async t=>{
+  const {a,b,state,send,book,bookmark,ops,opened}=fixture(t);
+  b.account={...a.account};
+  b.ref.title="New project";
+  book.remember(alice,a.ref.url);
+  const list=await send("macProjects");
+  assert.ok(list.projects && !list.ambiguous);
+  assert.deepEqual(list.accounts.map(row=>[row.email,row.title,row.remembered]),[[alice,"Untitled",false],[alice,"New project",false]]);
+  for(const value of [a.ref.url,b.ref.url,b.ref.window,b.ref.doc,accountKey(alice)])assert.ok(!JSON.stringify(list).includes(value));
+  const accountId=list.accounts[1].accountId;
+  state.front=a;
+  const picked=await send("macSwitch",{accountId});
+  assert.equal(picked.title,b.ref.title);
+  assert.equal(bookmark.read(),b.ref.url);
+  assert.equal(ops.filter(op=>op==="account").length,3);
+  assert.deepEqual(opened,[]);
+  assert.ok(!ops.includes("quote") && !ops.includes("submit"));
+});
+
+test("Same-account lookalikes, replaced documents and stale project choices cannot auto-connect",async t=>{
+  const {a,b,send,book,bookmark,ops}=fixture(t);
+  const list=await send("macProjects");
+  assert.equal(list.accounts.length,2); // Same title, different people.
+  await assert.rejects(send("macForgetAccount",{accountId:list.accounts[0].accountId}),{macCode:"CHANGED"});
+  b.account={...a.account};
+  const hidden=await send("macProjects");
+  assert.ok(hidden.ambiguous);
+  assert.deepEqual(hidden.accounts,[]);
+  b.ref.title="Other";
+  const select=async()=>({accountId:(await send("macProjects")).accounts[1].accountId});
+  const stale=await select();
+  await select();
+  await assert.rejects(send("macSwitch",stale),{macCode:"CHANGED"});
+  const changed=await select();
+  b.ref.doc="replaced";
+  await assert.rejects(send("macSwitch",changed),{macCode:"ACCOUNT"});
+  book.remember(bob,b.ref.url);
+  const conflict=await send("macProjects");
+  assert.equal(conflict.incomplete,true);
+  assert.deepEqual(conflict.accounts.map(row=>row.title),[a.ref.title]);
+  assert.equal(bookmark.read(),"");
+  assert.ok(!ops.includes("clicked"));
+});
+
 test("A disconnected user may choose an open account, but a changed saved project invalidates the choice",async t=>{
   const {b,book,send,select,bookmark,opened}=fixture(t);
   book.remember(bob,b.ref.url);
@@ -213,6 +259,43 @@ test("A reused project title, account route or window cannot substitute a differ
     assert.deepEqual(opened,[]);
     assert.ok(!ops.includes("clicked"));
   }
+});
+
+test("Unverified projects expose no stale library or zero counts and require fresh credit approval",async t=>{
+  const {a,send,connect,state,quote,ops}=fixture(t);
+  const bound=await connect();
+  const approved=await quote(bound);
+  for(const code of ["BACKGROUND","MENU","PAGE","ACCOUNT"]){
+    state.accountError=code;
+    const blocked=await send("status");
+    assert.equal(blocked.linkId,bound.linkId);
+    assert.equal(blocked.accountRequired,true);
+    assert.equal(blocked.accountIssue,code);
+    for(const field of ["account","images","videos","firstImage","firstVideo","library"])
+      assert.equal(blocked[field],undefined);
+    await assert.rejects(quote(bound),{macCode:"ACCOUNT"});
+  }
+  state.accountError=undefined;
+  const restored=await send("status");
+  assert.equal(restored.linkId,bound.linkId);
+  assert.deepEqual(restored.account,a.account);
+  assert.equal(restored.images,1);
+  assert.equal(restored.accountIssue,undefined);
+  await assert.rejects(send("generate",approved));
+  assert.ok(!ops.includes("clicked"));
+});
+
+test("Duplicate saved project windows prompt a deliberate front selection without opening another window",async t=>{
+  const {a,connect,state,restart,opened}=fixture(t);
+  await connect();
+  state.ambiguous=true;
+  const check=restart();
+  const current=await check("status");
+  assert.equal(current.connected,false);
+  assert.equal(current.multipleProjects,true);
+  assert.equal(current.remembered,true);
+  assert.deepEqual((await check("macConnect")).account,a.account);
+  assert.deepEqual(opened,[]);
 });
 
 test("Missing credits are unknown, while an unverified identity cannot authorize a quote",async t=>{
@@ -457,7 +540,7 @@ test("A pending generation blocks all account changes, including in another serv
   for(const age of [1,24*60*60_000]){
     state.now=stamp+age;
     for(const request of [send,restart()]){
-      for(const action of ["macAccounts","macSwitch","macAddAccount","macForgetAccount","macForget","disconnect"])
+      for(const action of ["macAccounts","macProjects","macSwitch","macAddAccount","macForgetAccount","macForget","disconnect"])
         await assert.rejects(request(action,choice),{macCode:"REVIEW"});
       assert.equal((await request("status")).linkId,job.linkId);
       assert.deepEqual(receipt.readForReview(state.now),original);

@@ -7,7 +7,7 @@ export type FlowAccount = {email:string; credits?:number};
 export type FlowChoice = FlowAccount & {
   accountId:string; current:boolean; available:boolean; remembered:boolean; title?:string;
 };
-export type FlowAccounts = {accounts:FlowChoice[]; incomplete?:boolean; forget?:FlowChoice};
+export type FlowAccounts = {accounts:FlowChoice[]; incomplete?:boolean; forget?:FlowChoice; projects?:boolean; ambiguous?:boolean};
 
 export function readFlowAccounts(data: FlowAccounts): FlowAccounts {
   if (!Array.isArray(data?.accounts) || data.accounts.some(row =>
@@ -18,7 +18,7 @@ export function readFlowAccounts(data: FlowAccounts): FlowAccounts {
     new Set(data.accounts.map(row => row.accountId)).size !== data.accounts.length) {
     throw new Error(t("无法核对账号列表，请刷新后重试。","Could not verify the accounts. Refresh the list and try again."));
   }
-  return {accounts:data.accounts, incomplete:data.incomplete};
+  return {accounts:data.accounts, incomplete:data.incomplete, projects:data.projects, ambiguous:data.ambiguous};
 }
 
 function balance(value?:number) {
@@ -29,6 +29,26 @@ function balance(value?:number) {
 
 export function accountButton(disabled:string) {
   return `<button type="button" class="cf-chip" data-flow-accounts ${disabled}>${t("切换账号","Switch account")}</button>`;
+}
+
+export function accountHelp(issue?:string) {
+  switch (issue) {
+    case "BACKGROUND":
+      return t("请把原项目窗口放在其他 Chrome 窗口前面，保持「所有媒体」标签页选中，再点「检查连接」。",
+        "Bring the original project to the front in Chrome, keep All media selected, then choose Check connection.");
+    case "MENU":
+      return t("请收起 Flow 网页上的账号面板或设置菜单，再点「检查连接」。",
+        "Close the account panel or settings menu in Flow, then choose Check connection.");
+    case "PAGE": case "CONTROL":
+      return t("请等原项目的「所有媒体」加载完成，再点「检查连接」。",
+        "Wait for All media to load in the original project, then choose Check connection.");
+    case "PERMISSION":
+      return t("请检查 Antigravity 访问 Chrome 的权限，再点「检查连接」。",
+        "Check Antigravity’s permission to access Chrome, then choose Check connection.");
+    default:
+      return t("请在 Chrome 核对 Flow 头像下的账号和原项目，收起账号面板，再点「检查连接」。",
+        "Check the account under your Flow avatar and the original project in Chrome, close the account panel, then choose Check connection.");
+  }
 }
 
 export function currentAccount(esc:Escape, account:FlowAccount | undefined, disabled:string, title?:string) {
@@ -43,7 +63,7 @@ export function currentAccount(esc:Escape, account:FlowAccount | undefined, disa
 }
 
 export function accountMenu(esc:Escape, sheet:FlowAccounts, pending:string) {
-  const {accounts,incomplete,forget} = sheet;
+  const {accounts,incomplete,forget,projects,ambiguous} = sheet;
   if (forget) return `<div class="cf-flow-switch">
     <strong>${t("忘记此账号的项目？","Forget this account’s project?")}</strong>
     <b>${esc(forget.email)}</b>
@@ -55,7 +75,7 @@ export function accountMenu(esc:Escape, sheet:FlowAccounts, pending:string) {
   </div>`;
   const rows = accounts.map(row => {
     const id = esc(row.accountId);
-    const action = row.current ? t("当前","Current") : row.available ? t("切换","Switch") : t("在 Chrome 打开","Open in Chrome");
+    const action = row.current ? t("当前","Current") : projects ? t("连接","Connect") : row.available ? t("切换","Switch") : t("在 Chrome 打开","Open in Chrome");
     return `<div class="cf-flow-account-row">
       <button type="button" data-flow-account="${id}" aria-current="${row.current}" ${row.current || pending ? "disabled" : ""}>
         <span class="cf-flow-account-details">
@@ -70,16 +90,18 @@ export function accountMenu(esc:Escape, sheet:FlowAccounts, pending:string) {
   }).join("");
   return `<div class="cf-flow-switch">
     <div class="cf-flow-row">
-      <strong>${t("切换账号","Switch account")}</strong>
+      <strong>${projects ? t("选择已打开的项目","Choose an open project") : t("切换账号","Switch account")}</strong>
       <button type="button" class="cf-chip" data-flow-accounts-refresh ${pending ? "disabled" : ""}>${t("刷新列表","Refresh list")}</button>
     </div>
     ${pending ? `<p role="status">${t("正在核对 Chrome 中的 Flow 账号和积分…","Checking Flow accounts and credits in Chrome…")}</p>`
       : rows ? `<div class="cf-flow-account-list">${rows}</div>`
+      : projects ? `<p>${t("没有可直接选择的项目。请在 Chrome 窗口中选中项目的「所有媒体」，再刷新列表。","No project is available. Select All media in a Chrome window, then refresh the list.")}</p>`
       : `<p>${t("还没有可切换的账号。请添加账号，或在 Chrome 中打开 Flow 项目再刷新。","No accounts to switch to yet. Add one, or open a Flow project in Chrome and refresh.")}</p>`}
+    ${ambiguous ? `<p role="status">${t("同一账号的同名项目已隐藏。请把目标窗口放到最前面，返回后点「连接当前项目」。","Matching project names for the same account are hidden. Bring the intended window to the front, go back and choose Connect current project.")}</p>` : ""}
     ${incomplete ? `<p role="status">${t("部分账号未能核实。请在对应 Chrome 窗口选中 Flow 项目标签页，再刷新列表。","Some accounts could not be verified. Select the Flow project tab in its Chrome window, then refresh the list.")}</p>` : ""}
     <div class="cf-flow-row">
       <button type="button" class="cf-btn cf-btn-ghost" data-flow-accounts-close>${t("返回创作","Back to creation")}</button>
-      <button type="button" class="cf-btn cf-btn-primary" data-flow-add-account ${pending ? "disabled" : ""}>${t("添加账号","Add account")}</button>
+      ${projects ? "" : `<button type="button" class="cf-btn cf-btn-primary" data-flow-add-account ${pending ? "disabled" : ""}>${t("添加账号","Add account")}</button>`}
     </div>
   </div>`;
 }

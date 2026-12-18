@@ -35500,8 +35500,22 @@ function execute(q) {
     restoreHost(q.target);
     return {done:true};
   }
-  // A deliberate selection always means Chrome's front project. Only find
-  // may look for a specific, previously chosen project behind that window.
+  // Direct connection targets the front window. A separate project list
+  // requires an explicit choice before binding a background document.
+  function frontWindow(ordered,code){
+    // AXWindows enumerates windows, but the first entry can lag a focus
+    // change. Use the selected Chrome window, never the first Flow match.
+    const focused=ax(app,"AXFocusedWindow"), main=ax(app,"AXMainWindow");
+    if(focused && main && key(focused)!==key(main))stop(code);
+    if(!focused && !main && ordered.length>1 && (q.op!=="account" || normal[0].active))stop(code);
+    const selected=focused || main || ordered[0];
+    if(!selected)stop(code);
+    return unique(ordered.filter(w=>key(w)===key(selected)),code);
+  }
+  function checkFront(w){
+    const front=frontWindow(list(app,"AXWindows"),"CHANGED");
+    if(key(front)!==key(w) || val(w,"AXMinimized"))stop("CHANGED");
+  }
   function isFlowWindow(w){return /^Google Flow\s*[-–·：]/.test(val(w,"AXTitle")||"");}
   // Only inspect the top-level document in the selected window. Never enter a
   // toolbar, other tab, sign-in form, cross-origin frame or non-project page.
@@ -35515,16 +35529,14 @@ function execute(q) {
       for(const c of list(e,"AXChildren"))visit(c,depth+1);
     }
     visit(w,0);
-    if(!docs.length){
-      delay(.25);
-      if(q.op==="connect" || q.op==="useWindow"){
-        const front=list(app,"AXWindows")[0];
-        if(!front || key(front)!==key(w) || val(w,"AXMinimized"))stop("CHANGED");
-      }
+    const attempts=q.op==="connect" || q.op==="account" ? 2 : 1;
+    for(let i=0;!docs.length && i<attempts;i++){
+      delay(i ? .4 : .25);
+      if(q.op==="connect" || q.op==="useWindow")checkFront(w);
       count=0;
       visit(w,0);
     }
-    if(!docs.length && q.op==="wait")stop("PAGE");
+    if(!docs.length && (q.op==="wait" || q.op==="account"))stop("PAGE");
     return unique(docs,ref?"CHANGED":"CONNECT");
   }
   const project=/^https:\/\/flow\.google\.com\/(?:u\/(?:0|[1-9]\d?)\/)?project\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/?$/;
@@ -35546,10 +35558,11 @@ function execute(q) {
     return {refs:refs,incomplete:incomplete};
   }
   if(q.op==="useWindow"){
-    const front=windows[0];
+    const front=frontWindow(windows,"HOME");
     if(!isFlowWindow(front) || val(front,"AXMinimized"))stop("HOME");
     const location=href(topDocument(front));
     if(!home.test(location) && !project.test(location))stop("HOME");
+    checkFront(front);
     const source=hostWindow(true);
     return {target:{pid:pid,window:key(front),source:source && source.id}};
   }
@@ -35576,7 +35589,7 @@ function execute(q) {
     }
     if(q.op==="follow" && !isFlowWindow(win))return {waiting:true};
   }else if(q.op==="connect"){
-    win=windows[0];
+    win=frontWindow(windows,"CONNECT");
     if(!isFlowWindow(win) || val(win,"AXMinimized"))stop("CONNECT");
   }else{
     if(!ref)stop("CONNECT");
@@ -35595,6 +35608,8 @@ function execute(q) {
   function guard(){
     const current=page();
     if(key(current)!==binding.doc || href(current)!==url || href(doc)!==url)stop("CHANGED");
+    if(q.op==="account" && (val(win,"AXMinimized") || (normal[0].active &&
+       key(frontWindow(list(app,"AXWindows"),"BACKGROUND"))!==binding.window)))stop("BACKGROUND");
   }
   function press(node,act){
     guard();
@@ -35633,7 +35648,7 @@ function execute(q) {
   const removeCommand=${controls.remove}, clearPrompt=${controls.clear}, commandList=${controls.commands};
   const option=q.mode==="video"?${controls.video}:${controls.image};
   let boundTitle=ref && ref.title, layout=ref && ref.layout;
-  function snapshot(){
+  function snapshot(readAttempt=0){
     guard();
     const nodes=[],items=[],radio=[],text=[],pending=[],panels=[];
     let count=0;
@@ -35683,6 +35698,13 @@ function execute(q) {
     for(const child of list(doc,"AXChildren"))visit(child,0,null);
     const find=(role,re)=>nodes.filter(n=>n.role===role && re.test(n.name));
     const get=(role,re)=>unique(find(role,re),"CONTROL").e;
+    // On a window change Chrome can publish the document before any of its
+    // controls. Only re-read this document, never repeat a press or a send.
+    if(!nodes.length && readAttempt<2 && ["connect","find","account"].includes(q.op)){
+      delay(readAttempt ? .35 : .18);
+      if(q.op==="connect")checkFront(win);
+      return snapshot(readAttempt+1);
+    }
     if(q.op==="follow" && find("AXButton",${controls.welcome}).length &&
        !find("AXButton",${controls.start}).length)return {welcome:true};
     const headings=find("AXHeading",/.*/);
@@ -35824,20 +35846,31 @@ function execute(q) {
     return {account:account,snapshot:after};
   }
   if(q.op==="account"){
-    if(!ref || val(win,"AXMinimized"))stop("ACCOUNT");
-    const prior=windows[0];
+    if(!ref)stop("ACCOUNT");
+    if(val(win,"AXMinimized"))stop("BACKGROUND");
+    let prior=frontWindow(windows,"BACKGROUND");
+    if(key(prior)!==binding.window && normal[0].active){
+      // Give focus time to return to the host, without taking over active Chrome.
+      delay(.25);
+      prior=frontWindow(list(app,"AXWindows"),"BACKGROUND");
+    }
     // Occluded windows can expose stale controls. Restore their stacking
     // order after this read and leave the user's foreground app alone.
-    const raise=key(prior)!==key(win);
-    if(raise && normal[0].active)stop("ACCOUNT");
+    const raise=key(prior)!==binding.window;
+    if(raise && normal[0].active)stop("BACKGROUND");
     try {
       if(raise){
         const priorApp=$.NSWorkspace.sharedWorkspace.frontmostApplication;
-        if($.AXUIElementPerformAction(win,$("AXRaise"))!==0)stop("ACCOUNT");
+        if($.AXUIElementPerformAction(win,$("AXRaise"))!==0)stop("BACKGROUND");
         if(normal[0].active && priorApp && key(list(app,"AXWindows")[0])===key(win))priorApp.activateWithOptions(0);
         delay(.55);
       }
-      const before=snapshot();
+      let before=snapshot();
+      for(let i=0;i<2 && !before.panels.length && !before.find("AXMenuItem",/.*/).length &&
+          !before.find("AXRadioButton",one).length && !before.find("AXButton",${controls.details}).length;i++){
+        delay(i ? .35 : .18);
+        before=snapshot();
+      }
       editor(before,false);
       const result=verifyAccount(before);
       return {account:result.account,ref:Object.assign(binding,{title:before.title}),
@@ -35855,8 +35888,7 @@ function execute(q) {
   editor(first,false);
   if(q.op==="connect"){
     guard();
-    const front=list(app,"AXWindows")[0];
-    if(!front || key(front)!==binding.window || val(win,"AXMinimized"))stop("CONNECT");
+    checkFront(win);
   }
   // Only return to the same initiating host window. A switch to another
   // browser window or app during sign-in is always respected.
@@ -36541,7 +36573,7 @@ function accountBook(directory, writeJson) {
 
 // src/engines/flow-mac-accounts.mjs
 var import_node_crypto11 = require("node:crypto");
-var accountActions = /* @__PURE__ */ new Set(["macAccounts", "macSwitch", "macForgetAccount", "macAddAccount"]);
+var accountActions = /* @__PURE__ */ new Set(["macAccounts", "macProjects", "macSwitch", "macForgetAccount", "macAddAccount"]);
 var samePage = (a, b) => a && b && a.pid === b.pid && a.window === b.window && a.doc === b.doc && canonicalProject(a.url) && canonicalProject(a.url) === canonicalProject(b.url) && (a.title === void 0 || a.title === b.title);
 var stale = () => Object.assign(new Error("\u8D26\u53F7\u5217\u8868\u5DF2\u53D8\u5316\uFF0C\u8BF7\u5237\u65B0\u5217\u8868\u540E\u91CD\u65B0\u9009\u62E9\u3002"), { macCode: "CHANGED" });
 var mismatch = () => Object.assign(new Error("\u65E0\u6CD5\u6838\u5B9E\u539F\u8D26\u53F7\u3002\u8BF7\u5728 Chrome \u6838\u5BF9 Flow \u8D26\u53F7\u548C\u9879\u76EE\uFF0C\u518D\u5237\u65B0\u5217\u8868\u3002"), { macCode: "ACCOUNT" });
@@ -36566,14 +36598,14 @@ function flowAccounts({ book, now, run }) {
     const account = publicAccount(result.account, expected);
     return { ...result, account };
   }
-  async function list(link, projectId, signal) {
+  async function list(link, projectId, signal, projects = false) {
     clear();
     const saved = book.list();
     const rows = /* @__PURE__ */ new Map();
-    for (const row of saved) rows.set(row.key, { ...row, remembered: true });
+    if (!projects) for (const row of saved) rows.set(row.key, { ...row, remembered: true });
     const open2 = await run({ op: "accounts" }, signal);
     if (!Array.isArray(open2?.refs)) throw mismatch();
-    let incomplete = !!open2.incomplete || open2.refs.length > 10;
+    let incomplete = !!open2.incomplete || open2.refs.length > 10, ambiguous = false;
     for (const candidate of open2.refs.slice(0, 10)) {
       signal?.throwIfAborted();
       if (!canonicalProject(candidate?.url)) {
@@ -36584,10 +36616,24 @@ function flowAccounts({ book, now, run }) {
         const { ref, account } = await read(candidate, signal);
         const key2 = accountKey(account.email);
         const url = canonicalProject(ref.url);
-        const entry = rows.get(key2);
         const current = !!(link && link.accountKey === key2 && samePage(link.ref, ref));
-        if (entry?.current || entry?.ref && !current && url !== entry.savedUrl) continue;
         const savedUrl = saved.find((r) => r.key === key2)?.url;
+        if (projects) {
+          if (saved.some((row) => row.url === url && row.key !== key2)) {
+            incomplete = true;
+            continue;
+          }
+          const label = JSON.stringify([key2, ref.title]);
+          if (rows.has(label)) {
+            ambiguous = true;
+            rows.set(label, null);
+            continue;
+          }
+          rows.set(label, { key: key2, url, savedUrl, ref: { ...ref }, account, current: current && !!link.account, remembered: false });
+          continue;
+        }
+        const entry = rows.get(key2);
+        if (entry?.current || entry?.ref && !current && url !== entry.savedUrl) continue;
         rows.set(key2, { key: key2, url, savedUrl, ref: { ...ref }, account, current, remembered: !!savedUrl });
       } catch {
         signal?.throwIfAborted();
@@ -36595,7 +36641,7 @@ function flowAccounts({ book, now, run }) {
       }
     }
     const choices = /* @__PURE__ */ new Map();
-    const accounts = Array.from(rows.values()).sort((a, b) => Number(!!b.current) - Number(!!a.current)).map((item) => {
+    const accounts = Array.from(rows.values()).filter(Boolean).sort((a, b) => Number(!!b.current) - Number(!!a.current)).map((item) => {
       const accountId = (0, import_node_crypto11.randomUUID)();
       choices.set(accountId, item);
       return {
@@ -36607,7 +36653,7 @@ function flowAccounts({ book, now, run }) {
       };
     });
     menu = { choices, projectId, linkId: link?.id, until: now() + 5 * 6e4 };
-    return { accounts, ...incomplete ? { incomplete: true } : {} };
+    return { accounts, ...incomplete ? { incomplete: true } : {}, ...projects ? { projects: true, ambiguous } : {} };
   }
   function take(args, link) {
     const current = menu;
@@ -36625,7 +36671,8 @@ function flowAccounts({ book, now, run }) {
 var errors2 = {
   PERMISSION: "\u8BF7\u5728 Mac \u7CFB\u7EDF\u8BBE\u7F6E\u7684\u300C\u9690\u79C1\u4E0E\u5B89\u5168\u6027 \u2192 \u8F85\u52A9\u529F\u80FD\u300D\u4E2D\u68C0\u67E5 Antigravity \u7684\u6743\u9650\uFF0C\u7136\u540E\u91CD\u65B0\u68C0\u67E5\u3002",
   PRECHECK: "\u672A\u5B8C\u6210\u5B98\u7F51\u590D\u6838\u3002\u8BF7\u5148\u6838\u5BF9\u8D26\u53F7\u548C\u9879\u76EE\uFF0C\u518D\u67E5\u770B\u6240\u9700\u79EF\u5206\u3002",
-  CONNECT: "\u8BF7\u5728\u666E\u901A Chrome \u7A97\u53E3\u6253\u5F00\u4E00\u4E2A Google Flow \u9879\u76EE\uFF0C\u505C\u7559\u5728\u7D20\u6750\u5E93\uFF0C\u518D\u70B9\u300C\u8FDE\u63A5\u5F53\u524D\u9879\u76EE\u300D\u3002",
+  CONNECT: "\u8BF7\u5728\u666E\u901A Chrome \u7A97\u53E3\u6253\u5F00\u9879\u76EE\u7684\u300C\u6240\u6709\u5A92\u4F53\u300D\uFF0C\u628A\u8FD9\u4E2A\u7A97\u53E3\u653E\u5728\u5176\u4ED6 Chrome \u7A97\u53E3\u524D\u9762\uFF0C\u518D\u70B9\u300C\u8FDE\u63A5\u5F53\u524D\u9879\u76EE\u300D\u3002",
+  BACKGROUND: "\u8BF7\u53D6\u6D88\u539F\u9879\u76EE\u7A97\u53E3\u7684\u6700\u5C0F\u5316\uFF0C\u5C06\u5B83\u653E\u5728\u5176\u4ED6 Chrome \u7A97\u53E3\u524D\u9762\uFF0C\u518D\u56DE\u63D2\u4EF6\u68C0\u67E5\u8FDE\u63A5\u3002",
   HOME: "\u8BF7\u5C06\u60F3\u4F7F\u7528\u7684 Flow \u9996\u9875\u653E\u5728 Chrome \u6700\u524D\u9762\uFF0C\u518D\u70B9\u300C\u4F7F\u7528\u5F53\u524D Flow \u7A97\u53E3\u300D\u3002",
   CHANGED: "\u9879\u76EE\u3001\u6807\u7B7E\u9875\u3001\u8BBE\u7F6E\u6216\u62A5\u4EF7\u5DF2\u53D8\u5316\u3002\u8BF7\u8FD4\u56DE\u539F\u9879\u76EE\u5E76\u91CD\u65B0\u67E5\u4EF7\u3002",
   PAGE: "\u672A\u80FD\u8BC6\u522B\u5F53\u524D\u9879\u76EE\uFF0C\u8BF7\u68C0\u67E5\u767B\u5F55\u72B6\u6001\u5E76\u6253\u5F00 Flow \u7684\u7D20\u6750\u5E93\u3002",
@@ -36729,16 +36776,18 @@ function selectable(items, mode) {
   return libraryEntries(items, mode).filter((item) => !item.blocked).map(({ title, index }) => ({ title, index }));
 }
 var first = (items, mode) => selectable(items, mode).find((item) => item.index === 0)?.title || "";
-function view(link, items) {
+function view(link, items, issue2) {
+  const project = { connected: true, direct: true, mac: "ready", linkId: link.id, title: link.ref.title };
+  if (link.needsAccount && !link.account) {
+    delete link.library;
+    const accountIssue = ["BACKGROUND", "MENU", "PAGE", "CONTROL", "PERMISSION"].includes(issue2) ? issue2 : "ACCOUNT";
+    return { ...project, accountRequired: true, accountIssue };
+  }
   const library = { image: selectable(items, "image"), video: selectable(items, "video") };
   link.library = library;
   return {
-    connected: true,
-    direct: true,
-    mac: "ready",
-    linkId: link.id,
-    title: link.ref.title,
-    ...link.account ? { account: { ...link.account } } : link.needsAccount ? { accountRequired: true } : {},
+    ...project,
+    ...link.account ? { account: { ...link.account } } : {},
     images: items.filter((i) => i.mode === "image").length,
     videos: items.filter((i) => i.mode === "video").length,
     firstImage: library.image.find((i) => i.index === 0)?.title || "",
@@ -36910,10 +36959,10 @@ function createMacFlow({ run = runMac, open: open2 = openMac, watch = watchFlowO
         previous = url;
       } catch {
         previous = "";
-        return { ...view(link, result.items), notSaved: true };
+        return { ...view(link, result.items, result.accountIssue), notSaved: true };
       }
     }
-    return { ...view(link, result.items), ...notSaved ? { notSaved: true } : {} };
+    return { ...view(link, result.items, result.accountIssue), ...notSaved ? { notSaved: true } : {} };
   }
   async function connect(result, signal, expected, strict = false, ticket) {
     expected ??= accounts.savedFor(result.ref.url)?.key;
@@ -36923,8 +36972,8 @@ function createMacFlow({ run = runMac, open: open2 = openMac, watch = watchFlowO
         verified = await accounts.read(result.ref, signal, expected);
       } catch (error2) {
         signal?.throwIfAborted();
-        if (strict || expected && error2.macCode === "ACCOUNT") throw error2;
-        verified = { ...result, account: void 0 };
+        if (strict || ["CHANGED", "CLOSED", "WINDOW", "CONNECT"].includes(error2.macCode) || expected && error2.macCode === "ACCOUNT") throw error2;
+        verified = { ...result, account: void 0, accountIssue: error2.macCode };
       }
     }
     if (ticket?.cancelled) fail2("CHANGED");
@@ -36956,7 +37005,8 @@ function createMacFlow({ run = runMac, open: open2 = openMac, watch = watchFlowO
   async function accountRequest(args, signal) {
     quote = null;
     if (!book || args.linkId !== link?.id || onboarding.pending()) fail2("CHANGED");
-    if (args.action === "macAccounts") return accounts.list(link, args.projectId, signal);
+    if (args.action === "macAccounts" || args.action === "macProjects")
+      return accounts.list(link, args.projectId, signal, args.action === "macProjects");
     if (args.action === "macAddAccount") {
       accounts.clear();
       const start2 = await onboarding.start("", signal);
@@ -37319,7 +37369,7 @@ function createMacFlow({ run = runMac, open: open2 = openMac, watch = watchFlowO
             if (book && !["CHANGED", "CONNECT", "CLOSED", "WINDOW"].includes(error2.macCode)) {
               quote = null;
               link.account = void 0;
-              return view(link, []);
+              return view(link, void 0, error2.macCode);
             }
             link = null;
             quote = null;
@@ -37331,8 +37381,9 @@ function createMacFlow({ run = runMac, open: open2 = openMac, watch = watchFlowO
           try {
             const result = await find(previous, signal);
             if (result) return await connect(result, signal, accounts.savedFor(previous)?.key);
-          } catch {
+          } catch (error2) {
             signal?.throwIfAborted();
+            if (error2.macCode === "MULTIPLE") return { connected: false, mac: mac2, remembered: true, multipleProjects: true };
           }
         }
         return { connected: false, mac: mac2, remembered: !!previous, ...paused ? { paused } : {} };
@@ -40660,7 +40711,7 @@ function musicProject(projectId) {
 }
 var mediaMonitor = resultMonitor();
 var musicMonitor = resultMonitor();
-var pluginInfo = { name: "craft-flow", version: "0.5.5" };
+var pluginInfo = { name: "craft-flow", version: "0.5.6" };
 var activeCalls = 0;
 var updatePlugin = createUpdater({
   root: import_node_path27.default.resolve(typeof __dirname === "string" ? __dirname : import_node_path27.default.dirname(process.argv[1]), ".."),
@@ -44036,6 +44087,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
             "browserReceive",
             ...folderActions,
             "macAccounts",
+            "macProjects",
             "macSwitch",
             "macAddAccount",
             "macForgetAccount",

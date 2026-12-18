@@ -397,6 +397,32 @@ test("Windows UIA follows only the selected Flow home and requires a fresh proje
   assert.deepEqual(actions,["new"]);
 });
 
+test("Windows project selection keeps the verified background window and rejects a replaced document",async t=>{
+  const {s,win,run,actions,opened}=fixture(t);
+  s.chats=true;
+  win.front=false;
+  s.windows.push({...win,window:"303",doc:"other",url:home,front:true});
+  const service=createMacFlow({run,now,sleep,book:{list:()=>[],remember(){}}});
+  const send=(action,args={})=>service.request({action,projectId:"local-paperboat",...args});
+  await assert.rejects(send("macConnect"),{macCode:"CONNECT"});
+  const choose=async()=>{
+    const menu=await send("macProjects");
+    assert.ok(menu.projects && !menu.ambiguous);
+    assert.deepEqual(menu.accounts.map(a=>[a.title,a.email,a.available]),[[s.title,email,true]]);
+    return {accountId:menu.accounts[0].accountId};
+  };
+  const stale=await choose();
+  win.doc="new-document";
+  await assert.rejects(send("macSwitch",stale),{macCode:"CHANGED"});
+  const bound=await send("macSwitch",await choose());
+  assert.equal(bound.title,s.title);
+  assert.equal(bound.account.email,email);
+  assert.equal((await send("status")).linkId,bound.linkId);
+  assert.deepEqual(actions,Array(4).fill(["owner","close"]).flat());
+  assert.deepEqual(opened,[]);
+  assert.equal(s.value,"");
+});
+
 test("Windows UIA verifies only the visible account group in English and Chinese and closes it",async t=>{
   const {run,s,actions}=fixture(t);
   const {refs}=await run({op:"accounts"});

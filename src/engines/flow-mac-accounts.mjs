@@ -2,7 +2,7 @@ import {randomUUID} from "node:crypto";
 import {accountKey} from "./flow-account-book.mjs";
 import {canonicalProject} from "./flow-mac-start.mjs";
 
-export const accountActions=new Set(["macAccounts","macSwitch","macForgetAccount","macAddAccount"]);
+export const accountActions=new Set(["macAccounts","macProjects","macSwitch","macForgetAccount","macAddAccount"]);
 const samePage=(a,b)=>a && b && a.pid===b.pid && a.window===b.window && a.doc===b.doc &&
   canonicalProject(a.url) && canonicalProject(a.url)===canonicalProject(b.url) &&
   (a.title===undefined || a.title===b.title);
@@ -32,14 +32,14 @@ export function flowAccounts({book,now,run}) {
     const account=publicAccount(result.account,expected);
     return {...result,account};
   }
-  async function list(link,projectId,signal) {
+  async function list(link,projectId,signal,projects=false) {
     clear();
     const saved=book.list();
     const rows=new Map();
-    for(const row of saved)rows.set(row.key,{...row,remembered:true});
+    if(!projects)for(const row of saved)rows.set(row.key,{...row,remembered:true});
     const open=await run({op:"accounts"},signal);
     if(!Array.isArray(open?.refs))throw mismatch();
-    let incomplete=!!open.incomplete || open.refs.length>10;
+    let incomplete=!!open.incomplete || open.refs.length>10, ambiguous=false;
     for(const candidate of open.refs.slice(0,10)){
       signal?.throwIfAborted();
       if(!canonicalProject(candidate?.url)){incomplete=true;continue;}
@@ -47,24 +47,33 @@ export function flowAccounts({book,now,run}) {
         const {ref,account}=await read(candidate,signal);
         const key=accountKey(account.email);
         const url=canonicalProject(ref.url);
-        const entry=rows.get(key);
         const current=!!(link && link.accountKey===key && samePage(link.ref,ref));
+        const savedUrl=saved.find(r=>r.key===key)?.url;
+        if(projects){
+          // A project choice must identify one live document. Do not guess
+          // between indistinguishable titles or silently change a saved owner.
+          if(saved.some(row=>row.url===url && row.key!==key)){incomplete=true;continue;}
+          const label=JSON.stringify([key,ref.title]);
+          if(rows.has(label)){ambiguous=true;rows.set(label,null);continue;}
+          rows.set(label,{key,url,savedUrl,ref:{...ref},account,current:current && !!link.account,remembered:false});
+          continue;
+        }
+        const entry=rows.get(key);
         // Prefer the exact linked document, then the most recently saved
         // project. A second window with the same account is not a new user.
         if(entry?.current || (entry?.ref && !current && url!==entry.savedUrl))continue;
-        const savedUrl=saved.find(r=>r.key===key)?.url;
         rows.set(key,{key,url,savedUrl,ref:{...ref},account,current,remembered:!!savedUrl});
       }catch{signal?.throwIfAborted();incomplete=true;}
     }
     const choices=new Map();
-    const accounts=Array.from(rows.values()).sort((a,b)=>Number(!!b.current)-Number(!!a.current)).map(item=>{
+    const accounts=Array.from(rows.values()).filter(Boolean).sort((a,b)=>Number(!!b.current)-Number(!!a.current)).map(item=>{
       const accountId=randomUUID();
       choices.set(accountId,item);
       return {accountId,current:!!item.current,available:!!item.ref,remembered:item.remembered,
         ...(item.ref?{...item.account,title:item.ref.title}:{email:item.label})};
     });
     menu={choices,projectId,linkId:link?.id,until:now()+5*60_000};
-    return {accounts,...(incomplete?{incomplete:true}:{})};
+    return {accounts,...(incomplete?{incomplete:true}:{}),...(projects?{projects:true,ambiguous}:{})};
   }
   function take(args,link) {
     const current=menu;

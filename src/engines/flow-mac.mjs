@@ -16,7 +16,8 @@ import {flowDownloadName, flowDownloadStem, watchFlowOriginal, OriginalDownloadE
 const errors = {
   PERMISSION:"请在 Mac 系统设置的「隐私与安全性 → 辅助功能」中检查 Antigravity 的权限，然后重新检查。",
   PRECHECK:"未完成官网复核。请先核对账号和项目，再查看所需积分。",
-  CONNECT:"请在普通 Chrome 窗口打开一个 Google Flow 项目，停留在素材库，再点「连接当前项目」。",
+  CONNECT:"请在普通 Chrome 窗口打开项目的「所有媒体」，把这个窗口放在其他 Chrome 窗口前面，再点「连接当前项目」。",
+  BACKGROUND:"请取消原项目窗口的最小化，将它放在其他 Chrome 窗口前面，再回插件检查连接。",
   HOME:"请将想使用的 Flow 首页放在 Chrome 最前面，再点「使用当前 Flow 窗口」。",
   CHANGED:"项目、标签页、设置或报价已变化。请返回原项目并重新查价。",
   PAGE:"未能识别当前项目，请检查登录状态并打开 Flow 的素材库。",
@@ -108,11 +109,18 @@ function selectable(items,mode) {
   return libraryEntries(items,mode).filter(item=>!item.blocked).map(({title,index})=>({title,index}));
 }
 const first=(items,mode)=>selectable(items,mode).find(item=>item.index===0)?.title||"";
-function view(link,items) {
+function view(link,items,issue) {
+  const project={connected:true,direct:true,mac:"ready",linkId:link.id,title:link.ref.title};
+  if(link.needsAccount && !link.account){
+    // Keep the binding for a fresh identity check, not the previous inventory.
+    // A failed read says nothing about whether this project is empty.
+    delete link.library;
+    const accountIssue=["BACKGROUND","MENU","PAGE","CONTROL","PERMISSION"].includes(issue)?issue:"ACCOUNT";
+    return {...project,accountRequired:true,accountIssue};
+  }
   const library={image:selectable(items,"image"),video:selectable(items,"video")};
   link.library=library;
-  return {connected:true,direct:true,mac:"ready",linkId:link.id,title:link.ref.title,
-    ...(link.account?{account:{...link.account}}:link.needsAccount?{accountRequired:true}:{}),
+  return {...project,...(link.account?{account:{...link.account}}:{}),
     images:items.filter(i=>i.mode==="image").length,videos:items.filter(i=>i.mode==="video").length,
     firstImage:library.image.find(i=>i.index===0)?.title||"",firstVideo:library.video.find(i=>i.index===0)?.title||"",library};
 }
@@ -272,9 +280,9 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,f
     }
     if(bookmark && url!==previous){
       try {bookmark.save(url);previous=url;}
-      catch {previous="";return {...view(link,result.items),notSaved:true};}
+      catch {previous="";return {...view(link,result.items,result.accountIssue),notSaved:true};}
     }
-    return {...view(link,result.items),...(notSaved?{notSaved:true}:{})};
+    return {...view(link,result.items,result.accountIssue),...(notSaved?{notSaved:true}:{})};
   }
   async function connect(result,signal,expected,strict=false,ticket) {
     expected??=accounts.savedFor(result.ref.url)?.key;
@@ -283,10 +291,11 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,f
       try {verified=await accounts.read(result.ref,signal,expected);}
       catch(error){
         signal?.throwIfAborted();
-        if(strict || (expected && error.macCode==="ACCOUNT"))throw error;
+        if(strict || ["CHANGED","CLOSED","WINDOW","CONNECT"].includes(error.macCode) ||
+           (expected && error.macCode==="ACCOUNT"))throw error;
         // The website may not yet expose a new account's identity. Do not
         // allow quoting until a later status check proves it.
-        verified={...result,account:undefined};
+        verified={...result,account:undefined,accountIssue:error.macCode};
       }
     }
     if(ticket?.cancelled)fail("CHANGED");
@@ -320,7 +329,8 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,f
   async function accountRequest(args,signal){
     quote=null;
     if(!book || args.linkId!==link?.id || onboarding.pending())fail("CHANGED");
-    if(args.action==="macAccounts")return accounts.list(link,args.projectId,signal);
+    if(args.action==="macAccounts" || args.action==="macProjects")
+      return accounts.list(link,args.projectId,signal,args.action==="macProjects");
     if(args.action==="macAddAccount"){
       accounts.clear();
       const start=await onboarding.start("",signal);
@@ -671,7 +681,7 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,f
             if(book && !["CHANGED","CONNECT","CLOSED","WINDOW"].includes(error.macCode)){
               quote=null;
               link.account=undefined;
-              return view(link,[]);
+              return view(link,undefined,error.macCode);
             }
             link=null;quote=null;
           }
@@ -680,7 +690,10 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,f
         const paused=onboarding.pending();
         if(previous && !paused && mac==="ready"){
           try {const result=await find(previous,signal);if(result)return await connect(result,signal,accounts.savedFor(previous)?.key);}
-          catch {signal?.throwIfAborted();}
+          catch(error){
+            signal?.throwIfAborted();
+            if(error.macCode==="MULTIPLE")return {connected:false,mac,remembered:true,multipleProjects:true};
+          }
         }
         return {connected:false,mac,remembered:!!previous,...(paused?{paused}:{})};
       }

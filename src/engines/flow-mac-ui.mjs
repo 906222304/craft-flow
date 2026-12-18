@@ -115,8 +115,22 @@ function execute(q) {
     restoreHost(q.target);
     return {done:true};
   }
-  // A deliberate selection always means Chrome's front project. Only find
-  // may look for a specific, previously chosen project behind that window.
+  // Direct connection targets the front window. A separate project list
+  // requires an explicit choice before binding a background document.
+  function frontWindow(ordered,code){
+    // AXWindows enumerates windows, but the first entry can lag a focus
+    // change. Use the selected Chrome window, never the first Flow match.
+    const focused=ax(app,"AXFocusedWindow"), main=ax(app,"AXMainWindow");
+    if(focused && main && key(focused)!==key(main))stop(code);
+    if(!focused && !main && ordered.length>1 && (q.op!=="account" || normal[0].active))stop(code);
+    const selected=focused || main || ordered[0];
+    if(!selected)stop(code);
+    return unique(ordered.filter(w=>key(w)===key(selected)),code);
+  }
+  function checkFront(w){
+    const front=frontWindow(list(app,"AXWindows"),"CHANGED");
+    if(key(front)!==key(w) || val(w,"AXMinimized"))stop("CHANGED");
+  }
   function isFlowWindow(w){return /^Google Flow\s*[-–·：]/.test(val(w,"AXTitle")||"");}
   // Only inspect the top-level document in the selected window. Never enter a
   // toolbar, other tab, sign-in form, cross-origin frame or non-project page.
@@ -130,16 +144,14 @@ function execute(q) {
       for(const c of list(e,"AXChildren"))visit(c,depth+1);
     }
     visit(w,0);
-    if(!docs.length){
-      delay(.25);
-      if(q.op==="connect" || q.op==="useWindow"){
-        const front=list(app,"AXWindows")[0];
-        if(!front || key(front)!==key(w) || val(w,"AXMinimized"))stop("CHANGED");
-      }
+    const attempts=q.op==="connect" || q.op==="account" ? 2 : 1;
+    for(let i=0;!docs.length && i<attempts;i++){
+      delay(i ? .4 : .25);
+      if(q.op==="connect" || q.op==="useWindow")checkFront(w);
       count=0;
       visit(w,0);
     }
-    if(!docs.length && q.op==="wait")stop("PAGE");
+    if(!docs.length && (q.op==="wait" || q.op==="account"))stop("PAGE");
     return unique(docs,ref?"CHANGED":"CONNECT");
   }
   const project=/^https:\/\/flow\.google\.com\/(?:u\/(?:0|[1-9]\d?)\/)?project\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/?$/;
@@ -161,10 +173,11 @@ function execute(q) {
     return {refs:refs,incomplete:incomplete};
   }
   if(q.op==="useWindow"){
-    const front=windows[0];
+    const front=frontWindow(windows,"HOME");
     if(!isFlowWindow(front) || val(front,"AXMinimized"))stop("HOME");
     const location=href(topDocument(front));
     if(!home.test(location) && !project.test(location))stop("HOME");
+    checkFront(front);
     const source=hostWindow(true);
     return {target:{pid:pid,window:key(front),source:source && source.id}};
   }
@@ -191,7 +204,7 @@ function execute(q) {
     }
     if(q.op==="follow" && !isFlowWindow(win))return {waiting:true};
   }else if(q.op==="connect"){
-    win=windows[0];
+    win=frontWindow(windows,"CONNECT");
     if(!isFlowWindow(win) || val(win,"AXMinimized"))stop("CONNECT");
   }else{
     if(!ref)stop("CONNECT");
@@ -210,6 +223,8 @@ function execute(q) {
   function guard(){
     const current=page();
     if(key(current)!==binding.doc || href(current)!==url || href(doc)!==url)stop("CHANGED");
+    if(q.op==="account" && (val(win,"AXMinimized") || (normal[0].active &&
+       key(frontWindow(list(app,"AXWindows"),"BACKGROUND"))!==binding.window)))stop("BACKGROUND");
   }
   function press(node,act){
     guard();
@@ -248,7 +263,7 @@ function execute(q) {
   const removeCommand=${controls.remove}, clearPrompt=${controls.clear}, commandList=${controls.commands};
   const option=q.mode==="video"?${controls.video}:${controls.image};
   let boundTitle=ref && ref.title, layout=ref && ref.layout;
-  function snapshot(){
+  function snapshot(readAttempt=0){
     guard();
     const nodes=[],items=[],radio=[],text=[],pending=[],panels=[];
     let count=0;
@@ -298,6 +313,13 @@ function execute(q) {
     for(const child of list(doc,"AXChildren"))visit(child,0,null);
     const find=(role,re)=>nodes.filter(n=>n.role===role && re.test(n.name));
     const get=(role,re)=>unique(find(role,re),"CONTROL").e;
+    // On a window change Chrome can publish the document before any of its
+    // controls. Only re-read this document, never repeat a press or a send.
+    if(!nodes.length && readAttempt<2 && ["connect","find","account"].includes(q.op)){
+      delay(readAttempt ? .35 : .18);
+      if(q.op==="connect")checkFront(win);
+      return snapshot(readAttempt+1);
+    }
     if(q.op==="follow" && find("AXButton",${controls.welcome}).length &&
        !find("AXButton",${controls.start}).length)return {welcome:true};
     const headings=find("AXHeading",/.*/);
@@ -439,20 +461,31 @@ function execute(q) {
     return {account:account,snapshot:after};
   }
   if(q.op==="account"){
-    if(!ref || val(win,"AXMinimized"))stop("ACCOUNT");
-    const prior=windows[0];
+    if(!ref)stop("ACCOUNT");
+    if(val(win,"AXMinimized"))stop("BACKGROUND");
+    let prior=frontWindow(windows,"BACKGROUND");
+    if(key(prior)!==binding.window && normal[0].active){
+      // Give focus time to return to the host, without taking over active Chrome.
+      delay(.25);
+      prior=frontWindow(list(app,"AXWindows"),"BACKGROUND");
+    }
     // Occluded windows can expose stale controls. Restore their stacking
     // order after this read and leave the user's foreground app alone.
-    const raise=key(prior)!==key(win);
-    if(raise && normal[0].active)stop("ACCOUNT");
+    const raise=key(prior)!==binding.window;
+    if(raise && normal[0].active)stop("BACKGROUND");
     try {
       if(raise){
         const priorApp=$.NSWorkspace.sharedWorkspace.frontmostApplication;
-        if($.AXUIElementPerformAction(win,$("AXRaise"))!==0)stop("ACCOUNT");
+        if($.AXUIElementPerformAction(win,$("AXRaise"))!==0)stop("BACKGROUND");
         if(normal[0].active && priorApp && key(list(app,"AXWindows")[0])===key(win))priorApp.activateWithOptions(0);
         delay(.55);
       }
-      const before=snapshot();
+      let before=snapshot();
+      for(let i=0;i<2 && !before.panels.length && !before.find("AXMenuItem",/.*/).length &&
+          !before.find("AXRadioButton",one).length && !before.find("AXButton",${controls.details}).length;i++){
+        delay(i ? .35 : .18);
+        before=snapshot();
+      }
       editor(before,false);
       const result=verifyAccount(before);
       return {account:result.account,ref:Object.assign(binding,{title:before.title}),
@@ -470,8 +503,7 @@ function execute(q) {
   editor(first,false);
   if(q.op==="connect"){
     guard();
-    const front=list(app,"AXWindows")[0];
-    if(!front || key(front)!==binding.window || val(win,"AXMinimized"))stop("CONNECT");
+    checkFront(win);
   }
   // Only return to the same initiating host window. A switch to another
   // browser window or app during sign-in is always respected.

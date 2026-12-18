@@ -2,7 +2,7 @@ import { flowModels } from "../engines/flow-controls.mjs";
 import { t } from "./i18n";
 import { googleIcon } from "./google-account";
 import { flowBrowser } from "./flow-browser";
-import { accountButton, accountMenu, currentAccount, readFlowAccounts, type FlowAccount, type FlowAccounts, type FlowChoice } from "./flow-accounts";
+import { accountButton, accountHelp, accountMenu, currentAccount, readFlowAccounts, type FlowAccount, type FlowAccounts, type FlowChoice } from "./flow-accounts";
 
 export type Mode = "image" | "video";
 type LibraryItem = {index:number; title:string};
@@ -48,7 +48,7 @@ export function flowStudioPanel(host: FlowHost) {
   let downloads:Downloads | undefined;
   let connection: {
     connected:boolean; title?:string; linkId?:string; helper?:boolean; images?:number; videos?:number;
-    account?:FlowAccount; accountRequired?:boolean; desktop?:string; downloads?:Downloads;
+    account?:FlowAccount; accountRequired?:boolean; accountIssue?:string; multipleProjects?:boolean; desktop?:string; downloads?:Downloads;
     originals?:boolean; firstVideo?:string; firstImage?:string; direct?:boolean; mac?:string;
     remembered?:boolean; notSaved?:boolean; paused?:{taskId:string;created:boolean;remembered?:boolean;missing?:boolean;switching?:boolean};
     recovery?:{mode:Mode; uncertain:boolean; otherProject:boolean; siteError?:boolean};
@@ -179,6 +179,7 @@ export function flowStudioPanel(host: FlowHost) {
     forgetQuote();
     failure = "";
     const fromPause = action === "macContinue" || action === "macSelect";
+    const initialProject = action === "macSwitch" && accounts?.projects && !connection.connected && !draftOwner;
     const switching = action === "macSwitch" || action === "macAddAccount" || (fromPause && !!connection.paused?.switching);
     const savedAccount = action === "macSwitch" || (switching && !!connection.paused?.remembered);
     accounts = undefined;
@@ -216,7 +217,7 @@ export function flowStudioPanel(host: FlowHost) {
         if (result.connected || (permission && step === "status" && result.mac !== "permission")) {
           setup = null;
           failure = "";
-          updateConnection(result,switching);
+          updateConnection(result,switching && !initialProject);
           autoDownload = false;
           host.redraw();
           return;
@@ -300,6 +301,9 @@ export function flowStudioPanel(host: FlowHost) {
   function windowsPermissionHelp() {
     return t("请以普通用户身份打开 Chrome 和 Antigravity，不要选择「以管理员身份运行」。然后重新检查连接。","Open Chrome and Antigravity normally, without choosing Run as administrator. Then check the connection again.");
   }
+  function projectButton(disabled: string) {
+    return `<button type="button" class="cf-chip" data-flow-projects ${disabled}>${t("选择已打开的项目","Choose an open project")}</button>`;
+  }
   function loginCard(disabled: string) {
     const remembered = connection.remembered;
     const permission = connection.mac === "permission";
@@ -307,6 +311,7 @@ export function flowStudioPanel(host: FlowHost) {
     const busy = pending || setup?.choice ? "disabled" : "";
     const selectProject = `<button type="button" class="cf-chip" data-select-login ${busy}>${t("连接当前项目","Connect current project")}</button>`;
     const forget = remembered ? `<button type="button" class="cf-chip" data-studio="macForget" ${disabled}>${t("忘记上次项目","Forget last project")}</button>` : "";
+    const chooseProject = projectButton(disabled);
     if (setup) {
       const creating = setup.stage === "creating";
       const welcome = setup.welcome;
@@ -377,6 +382,10 @@ export function flowStudioPanel(host: FlowHost) {
       <button type="button" class="cf-btn cf-btn-primary" data-mac-open="macContinue" ${disabled}>${connection.paused.created || connection.paused.remembered ? t("继续连接项目","Continue connecting") : t("继续登录","Continue sign-in")}</button>
       ${selectProject}
       <button type="button" class="cf-chip" data-stop-login ${disabled}>${t("停止等待","Stop waiting")}</button>`;
+    if (connection.multipleProjects) return `<strong class="cf-flow-membership">${t("选择项目窗口","Choose a project window")}</strong>
+      <p role="status">${t("上次的项目在多个 Chrome 窗口中打开。请把要用的窗口放在最前面，再点「连接当前项目」。","Your last project is open in multiple Chrome windows. Bring the one you want to the front, then choose Connect current project.")}</p>
+      <button type="button" data-studio="macConnect" class="cf-btn cf-btn-primary" ${disabled}>${pending === "macConnect" ? t("正在连接…","Connecting…") : t("连接当前项目","Connect current project")}</button>
+      ${chooseProject}${accountButton(disabled)}${forget}`;
     return `<strong class="cf-flow-membership">${t("用 Google Flow 会员积分创作","Create with Google Flow credits")}</strong>
       ${!remembered ? `<ol class="cf-onboard" data-first-steps><li>${t("在常用 Chrome 里选 Google 账号","Choose an account in Chrome")}</li><li>${t("打开项目的「所有媒体」或确认新建","Open All media or confirm a new project")}</li><li>${t("核对下载位置和积分，再确认生成","Check the folder and cost before generating")}</li></ol>` : ""}
       <button type="button" data-mac-open="${remembered ? "macResume" : "macStart"}" class="cf-flow-google" ${disabled}>${googleIcon}
@@ -384,7 +393,7 @@ export function flowStudioPanel(host: FlowHost) {
       <p>${remembered ? t("用 Chrome 打开上次连接的项目，不会新建项目或生成作品。","Reopen your last Flow project in Chrome without creating anything.")
         : t("无需扩展或 API Key。确认生成前不会花积分。若已登录，可直接连接当前项目。","No extension or API key is required. You approve the cost before generation. Already signed in? Connect your current project.")}</p>
       ${!remembered ? `<button type="button" data-mac-open="macUseWindow" class="cf-chip" ${disabled}>${t("使用当前 Flow 窗口","Use current Flow window")}</button>` : ""}
-      <button type="button" data-studio="macConnect" class="cf-chip" ${disabled}>${pending === "macConnect" ? t("正在连接…","Connecting…") : t("连接当前项目","Connect current project")}</button>${accountButton(disabled)}${forget}`;
+      <button type="button" data-studio="macConnect" class="cf-chip" ${disabled}>${pending === "macConnect" ? t("正在连接…","Connecting…") : t("连接当前项目","Connect current project")}</button>${failure ? chooseProject : ""}${accountButton(disabled)}${forget}`;
   }
 
   function forgetQuote() {
@@ -641,16 +650,16 @@ export function flowStudioPanel(host: FlowHost) {
     }
     void request("status");
   }
-  async function loadAccounts(forget?:FlowChoice) {
+  async function loadAccounts(forget?:FlowChoice, projects=false) {
     if (pending || setup || tracking || recovering || browser.active() || !host.visible() || draftProject !== host.project()) return;
-    const action = forget ? "macForgetAccount" : "macAccounts";
+    const action = forget ? "macForgetAccount" : projects ? "macProjects" : "macAccounts";
     const nonce = ++version;
     const current = () => version === nonce && host.visible() && draftProject === host.project();
     forgetQuote();
     failure = "";
     autoDownload = false;
     pending = action;
-    if (!forget) accounts = {accounts:[]};
+    if (!forget) accounts = {accounts:[],projects};
     host.redraw();
     try {
       if (checking) await checking.catch(()=>{});
@@ -915,17 +924,17 @@ export function flowStudioPanel(host: FlowHost) {
     return `${header}
       <div class="cf-flow-connect">
         ${direct && !setup ? currentAccount(esc,pending || connection.accountRequired ? undefined : connection.account,disabled,title) : ""}
-        ${direct && !setup && connection.accountRequired ? `<p>${t("请在 Chrome 打开所选账号的 Flow 项目，点「检查连接」核对后再查价。","Open the correct Flow project in Chrome and use Check connection before checking the cost.")}</p>` : ""}
+        ${direct && !setup && !pending && connection.accountRequired ? `<p role="status">${accountHelp(connection.accountIssue)}</p>${projectButton(disabled)}` : ""}
         ${!pending && !setup && !connected ? host.setupWarning?.() || "" : ""}
         ${showSetup ? `${loginCard(disabled)}
           ${!setup && !connection.paused && (host.canAsk() || connection.helper) ? `<details class="cf-flow-signin"><summary>${t("其他连接方式","Other connection options")}</summary>
           ${host.canAsk() ? `<button type="button" class="cf-chip" data-switch-browser ${disabled}>${t("改用内置浏览器","Use built-in browser")}</button>` : ""}
           ${connection.helper ? `<button type="button" data-studio="status" class="cf-chip" ${disabled}>${t("检查扩展连接","Check extension")}</button>` : ""}</details>` : ""}`
           : assisted ? browser.header() : `<strong>${connected ? esc(title || "Google Flow") : t("使用自己的 Google 账号", "Use your Google account")}</strong>`}
-        ${connected && !setup ? `<p class="cf-flow-ready" role="status">${direct ? t("免扩展 · ","Direct · ") : ""}${t(`已连接 · 可见图片 ${images || 0} 张，视频 ${videos || 0} 条。`, `Connected · ${images || 0} images and ${videos || 0} videos in view.`)}</p><p>${windows
+        ${connected && !setup && !connection.accountRequired && !(direct && pending) ? `<p class="cf-flow-ready" role="status">${direct ? t("免扩展 · ","Direct · ") : ""}${t(`已连接 · 可见图片 ${images || 0} 张，视频 ${videos || 0} 条。`, `Connected · ${images || 0} images and ${videos || 0} videos in view.`)}</p><p>${windows
           ? t("请在 Chrome 中选中项目标签页，保持窗口打开且不要最小化。","Keep the project tab selected in Chrome and leave its window open without minimizing it.")
           : t("Chrome 可放在后台。请选中项目标签页，不要最小化窗口。","Chrome can stay in the background. Keep the project tab selected and the window unminimized.")}</p>`
-          : !assisted && !showSetup && !pending ? `<p>${t("请在 Antigravity 已有的对话里点「⋯ → 插件 → Craft Flow」，使用内置浏览器查价和生成。也可在官网生成后拖入作品。", "In an existing Antigravity conversation, choose ⋯ → Plugins → Craft Flow to check prices and create with the built-in browser. Or create on Flow and drop the result here.")}</p>` : ""}
+          : !connected && !assisted && !showSetup && !pending ? `<p>${t("请在 Antigravity 已有的对话里点「⋯ → 插件 → Craft Flow」，使用内置浏览器查价和生成。也可在官网生成后拖入作品。", "In an existing Antigravity conversation, choose ⋯ → Plugins → Craft Flow to check prices and create with the built-in browser. Or create on Flow and drop the result here.")}</p>` : ""}
         ${connected && connection.notSaved ? `<p>${t("无法在本机记住项目，重启后请重新连接。","This project could not be remembered. Reconnect after restarting.")}</p>` : ""}
         ${assisted || showSetup ? "" : `
         <div class="cf-flow-row">
@@ -949,7 +958,7 @@ export function flowStudioPanel(host: FlowHost) {
         <button class="cf-chip" type="button" data-read-models ${disabled}>${pending==="macModels" ? t("读取中…","Checking…") : models[mode] ? t("刷新模型","Refresh models") : t("查看可用模型","Check available models")}</button>
       </div>` : ""}
       ${direct ? downloadFolder(disabled) : ""}
-      ${direct && media && !connection.accountRequired ? `<div class="cf-flow-row cf-mac-media">
+      ${direct && media && !connection.accountRequired && !pending ? `<div class="cf-flow-row cf-mac-media">
         ${items.length > 1 ? `<select class="cf-select" data-flow-media aria-label="${mode==="image"?t("选择项目图片","Choose project image"):t("选择项目视频","Choose project video")}" ${disabled}>
           ${items.map(item=>`<option value="${item.index}" ${item.title===media ? "selected":""}>${esc(item.title)}</option>`).join("")}
         </select>` : `<span>${esc(media)}</span>`}
@@ -1054,7 +1063,7 @@ export function flowStudioPanel(host: FlowHost) {
         button("[data-flow-forget-confirm]",()=>void loadAccounts(sheet.forget));
         return;
       }
-      button("[data-flow-accounts-refresh]",()=>void loadAccounts());
+      button("[data-flow-accounts-refresh]",()=>void loadAccounts(undefined,!!sheet.projects));
       button("[data-flow-add-account]",()=>void openMac("macAddAccount"));
       document.querySelectorAll<HTMLButtonElement>("[data-flow-account], [data-flow-forget-account]").forEach(el=>{
         const id = el.dataset.flowAccount ?? el.dataset.flowForgetAccount;
@@ -1070,6 +1079,8 @@ export function flowStudioPanel(host: FlowHost) {
     }
     const showAccounts = document.querySelector<HTMLButtonElement>("[data-flow-accounts]");
     if (showAccounts) showAccounts.onclick = () => { if (current() && !showAccounts.disabled) void loadAccounts(); };
+    const showProjects = document.querySelector<HTMLButtonElement>("[data-flow-projects]");
+    if (showProjects) showProjects.onclick = () => { if (current() && !showProjects.disabled) void loadAccounts(undefined,true); };
     const stopLoginButton = document.querySelector<HTMLButtonElement>("[data-stop-login]");
     if (stopLoginButton) stopLoginButton.onclick = () => { if (current() && !stopLoginButton.disabled) stopLogin(); };
     const login = setup, shownTask = login?.taskId;

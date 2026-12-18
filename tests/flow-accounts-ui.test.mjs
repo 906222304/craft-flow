@@ -36,7 +36,7 @@ function fixture(modules) {
     const a = q.accounts[q.active];
     if (!a) return {connected:false, mac:"ready"};
     return {connected:true, direct:true, mac:"ready", linkId:"mac-" + q.active, title:a.title,
-      images:0, videos:0, accountRequired:q.unverified,
+      images:0, videos:0, accountRequired:q.unverified, accountIssue:q.accountIssue,
       account:q.unverified ? undefined : {email:a.email, credits:a.credits}};
   };
   function list() {
@@ -84,7 +84,14 @@ function fixture(modules) {
         q.active=-1;
         return connected();
       }
+      if (action==="macConnect" && q.frontMissing) throw Error("请把目标窗口放在最前面。");
+      if (action==="macConnect" && q.multipleProjects) {
+        q.multipleProjects=false;
+        return connected();
+      }
       if (projectId!==project.id) return unexpected("Lost local project in "+action);
+      if (action==="status" && q.multipleProjects)
+        return {connected:false,mac:"ready",remembered:true,multipleProjects:true};
       if (action==="status" && q.taskId) return {mac:"ready",connected:false,
         paused:{taskId:q.taskId,switching:true,remembered:q.next!=null,created:false}};
       if (action==="status") {
@@ -113,6 +120,10 @@ function fixture(modules) {
       if (action===q.hold) await new Promise(resolve=>{q.release=resolve;});
       if (action===q.fail) return {isError:true,content:[{type:"text",text:"Account check failed"}]};
       if (action==="macAccounts") return list();
+      if (action==="macProjects") {
+        const {accounts}=list();
+        return {accounts:accounts.filter(a=>a.available).map(a=>({...a,remembered:false})),projects:true,ambiguous:q.ambiguous};
+      }
       if (action==="macAddAccount") {
         q.taskId="50cfb9cc-68be-465b-8766-dde4c5b774b4";
         q.next=null;
