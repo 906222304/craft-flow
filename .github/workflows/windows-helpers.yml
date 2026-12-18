@@ -1,0 +1,49 @@
+name: Build unsigned Windows helpers
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-helpers:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the selected commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch and verify the Zig 0.15.2 toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          archive=zig-x86_64-linux-0.15.2.tar.xz
+          curl --fail --location --proto '=https' --retry 3 --max-time 180 \
+            "https://ziglang.org/download/0.15.2/$archive" --output "$archive"
+          echo "02aa270f183da276e5b5920b1dac44a63f1a49e55050ebde3aecc9eb82f93239  $archive" | sha256sum -c -
+          tar -xf "$archive"
+          echo "$RUNNER_TEMP/zig-x86_64-linux-0.15.2" >> "$GITHUB_PATH"
+
+      - name: Compile both helpers from this checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(zig version)" = "0.15.2"
+          node scripts/build-windows.mjs
+          cd dist/windows
+          sha256sum flow-ui.exe flow-media.exe
+
+      - name: Keep only the unsigned x64 binaries for review
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: craft-flow-unsigned-windows-x64
+          path: |
+            dist/windows/flow-ui.exe
+            dist/windows/flow-media.exe
+          if-no-files-found: error
+          retention-days: 7
