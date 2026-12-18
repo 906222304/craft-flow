@@ -696,3 +696,22 @@ test("Windows zh-TW quotes live 設定觸發條件, 選取模型系列 and 顯�
   }
   assert.ok(!actions.includes("submit") && !actions.includes("input"));
 });
+
+test("Windows Chats accepts a unique H1 matching the document title and rejects mismatched or duplicate H1s",async t=>{
+  const {s,connect,actions}=fixture(t);
+  s.chats=true;
+  s.title="Dec 18 - 10:38";
+  s.mutate=nodes=>nodes.concat({id:"title-h1",role:"Text",aria:"heading",heading:true,headingLevel:1,name:s.title,enabled:true});
+  const ref=await connect();
+  assert.equal(ref.title,s.title);
+  assert.equal(ref.layout,"chats");
+  for(const extra of [
+    [{id:"bad-h1",role:"Text",aria:"heading",heading:true,headingLevel:1,name:"Other",enabled:true}],
+    [{id:"h1-a",role:"Text",aria:"heading",heading:true,headingLevel:1,name:s.title,enabled:true},
+     {id:"h1-b",role:"Text",aria:"heading",heading:true,headingLevel:1,name:s.title,enabled:true}]
+  ]){
+    s.mutate=nodes=>nodes.concat(extra);
+    await assert.rejects(connect(),{macCode:"PAGE"});
+  }
+  assert.deepEqual(actions,[]);
+});

@@ -36,6 +36,7 @@ function fixture({picker=false,zh=false,tw=false,chrome159=false,labels={}}={}){
     start.AXEnabled=!!input.AXValue?.trim();
     const controls=[make("AXLink","All media"),make("AXLink","Chats"),
       make("AXHeading","All media",{AXValue:2}),make("AXHeading","Yesterday",{AXValue:2}),input,start];
+    if(s.extraHeadings)controls.push(...s.extraHeadings);
     if(s.notice)controls.push(make("AXStaticText","",{AXValue:s.notice}));
     if(s.retry)controls.push(button(s.retry));
     if(s.kind==="chat")controls.push(button("Agent settings, Standard"));
@@ -357,4 +358,21 @@ test("Mac zh-TW quotes live 設定觸發條件, 選取模型系列 and 顯示比
   const sidebar=fixture({picker:true,tw:true,chrome159:true,labels:{"Settings trigger":"設定"}});
   assert.ok(!controls.trigger.test("設定"));
   assert.throws(()=>sidebar.quote("image"),{code:"CONTROL"});
+});
+
+test("Mac Chats accepts a unique H1 matching the document title and rejects mismatched or duplicate H1s",()=>{
+  const {s,execute}=fixture();
+  s.extraHeadings=[{id:9001,AXRole:"AXHeading",AXTitle:s.title,AXValue:1,AXEnabled:true}];
+  const {ref}=execute({op:"connect"});
+  assert.equal(ref.title,s.title);
+  assert.equal(ref.layout,"chats");
+  for(const headings of [
+    [{id:9002,AXRole:"AXHeading",AXTitle:"Other",AXValue:1,AXEnabled:true}],
+    [{id:9003,AXRole:"AXHeading",AXTitle:s.title,AXValue:1,AXEnabled:true},
+     {id:9004,AXRole:"AXHeading",AXTitle:s.title,AXValue:1,AXEnabled:true}]
+  ]){
+    s.extraHeadings=headings;
+    assert.throws(()=>execute({op:"connect"}),{code:"PAGE"});
+  }
+  assert.deepEqual(s.events,[]);
 });

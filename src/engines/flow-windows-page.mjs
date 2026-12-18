@@ -23,11 +23,13 @@ export function projectIdentity(page,documentTitle,fail){
   const hasSidebar=page.find("Hyperlink",labels.chats).length>0;
   if(chat.length || direct.length || hasSidebar){
     const title=typeof documentTitle==="string" ? /^Google Flow(?: - |： *)(.{1,160})$/u.exec(documentTitle)?.[1] : undefined;
-    if(!title?.trim() || primary.length || page.find("Edit",labels.prompt).length ||
+    const trimmed=title?.trim();
+    const primaryOk=!primary.length || (primary.length===1 && primary[0].name===trimmed);
+    if(!trimmed || !primaryOk || page.find("Edit",labels.prompt).length ||
        headings.filter(n=>labels.media.test(n.name) && n.headingLevel===2).length!==1 ||
        page.find("Hyperlink",labels.media).length!==1 || page.find("Hyperlink",labels.chats).length!==1 ||
        chat.length+direct.length!==1)fail("PAGE");
-    return {title:title.trim(),layout:"chats"};
+    return {title:trimmed,layout:"chats"};
   }
   const node=unique(primary.length ? primary : headings,fail,"PAGE");
   if((node.headingLevel!==undefined && node.headingLevel!==1) || !/^.{1,160}$/u.test(node.name))fail("PAGE");

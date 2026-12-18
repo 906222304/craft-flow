@@ -307,10 +307,12 @@ function execute(q) {
     let title,kind="classic";
     if(modern){
       const caption=/^Google Flow(?: - |： *)(.{1,160})$/.exec(val(doc,"AXTitle")||"");
-      if(!caption || primary.length || chats.length!==1 || find("AXLink",${controls.media}).length!==1 ||
+      const matched=caption?.[1]?.trim();
+      const primaryOk=!primary.length || (primary.length===1 && primary[0].name===matched);
+      if(!matched || !primaryOk || chats.length!==1 || find("AXLink",${controls.media}).length!==1 ||
          headings.filter(n=>${controls.media}.test(n.name) && Number(val(n.e,"AXValue"))===2).length!==1 ||
          chat.length+direct.length!==1 || find("AXTextArea",prompt).length)stop("PAGE");
-      title=caption[1].trim();
+      title=matched;
       kind=chat.length?"chat":(${controls.videoName}.test(direct[0].name)?"video":"image");
     }else{
       const heading=unique(primary.length ? primary : headings,"PAGE");

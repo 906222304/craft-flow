@@ -118,10 +118,16 @@ jobs:
                 }
                 "Traditional Chinese generation settings and sidebar checks passed for $kind"
               }
+              if ([version]$env:CRAFT_FLOW_VERSION -gt [version]'0.5.3') {
+                Test-CraftFlowProjectControls -Controls ($library + $chat + @($project)) -DocumentTitle $caption
+                Test-CraftFlowProjectControls -Controls ($library + $direct + @($project)) -DocumentTitle $caption
+              }
+              $otherProject = @{heading=$true; headingLevel=1; name='Other'}
               foreach ($invalid in @(
                 @{Controls=($library + $direct); DocumentTitle='Yesterday'}
                 @{Controls=($library + $chat + $direct); DocumentTitle=$caption}
-                @{Controls=($library + $direct + @($project)); DocumentTitle=$caption}
+                @{Controls=($library + $direct + @($otherProject)); DocumentTitle=$caption}
+                @{Controls=($library + $direct + @($project, $project)); DocumentTitle=$caption}
                 @{Controls=($library + @($direct[0],$direct[2])); DocumentTitle=$caption}
               )) {
                 try {

@@ -63,7 +63,10 @@ function Test-CraftFlowProjectControls([object[]]$Controls, [string]$DocumentTit
     }
     foreach ($item in $checks.GetEnumerator()) { Write-Output ("{0} {1}" -f $item.Key,$item.Value) }
     if ($modern) {
-        if ($checks.Heading -eq 0 -and $checks.DocumentTitle -eq 1 -and $checks.MediaHeading -eq 1 -and
+        $docMatch = [regex]::Match($DocumentTitle, '^Google Flow(?: - |\uff1a *)(.{1,160})$')
+        $titleText = if ($docMatch.Success) { $docMatch.Groups[1].Value.Trim() } else { '' }
+        $headingOk = ($checks.Heading -eq 0) -or ($checks.Heading -eq 1 -and $titleText -and $titles[0].name -eq $titleText)
+        if ($headingOk -and $checks.DocumentTitle -eq 1 -and $checks.MediaHeading -eq 1 -and
             $checks.MediaLink -eq 1 -and $checks.ChatsLink -eq 1 -and $checks.Start -eq 1 -and
             $edits.Count -eq 1 -and $chat.Count + $direct.Count -eq 1 -and $checks.AgentSettings -eq $chat.Count -and
             $checks.RemoveCommand -eq $direct.Count -and $checks.DirectSettings -eq $direct.Count -and
