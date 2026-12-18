@@ -40,6 +40,7 @@ function fixture({picker=false,zh=false,tw=false,chrome159=false,labels={}}={}){
     if(s.retry)controls.push(button(s.retry));
     if(s.kind==="chat")controls.push(button("Agent settings, Standard"));
     else controls.push(button("Remove command"),settings);
+    if(s.overlap)controls.push(button("Agent settings"));
     const video=s.kind==="video";
     if(s.settings){
       controls.push(family,radio("x1"),make("AXLink",s.priceText ?? s.credits+" credits"));
@@ -73,7 +74,7 @@ function fixture({picker=false,zh=false,tw=false,chrome159=false,labels={}}={}){
   const $=Object.assign(v=>v,{
     NSWorkspace:{sharedWorkspace:{URLForApplicationWithBundleIdentifier:()=>browser.bundleURL}},
     NSRunningApplication:{runningApplicationsWithBundleIdentifier:id=>array(id==="com.google.Chrome"?[browser]:[])},
-    kCFBooleanTrue:true, AXIsProcessTrusted:()=>!s.untrusted, AXUIElementCreateApplication:()=>app,CFHash:e=>e.id,
+    kCFBooleanTrue:{ref:true}, AXIsProcessTrusted:()=>!s.untrusted, AXUIElementCreateApplication:()=>app,CFHash:e=>e.id,
     AXUIElementCopyAttributeValue(e,k,r){
       const value=e===doc && k==="AXChildren"?tree():e[k];
       if(value===undefined)return 1;
@@ -357,4 +358,135 @@ test("Mac zh-TW quotes live 設定觸發條件, 選取模型系列 and 顯示比
   const sidebar=fixture({picker:true,tw:true,chrome159:true,labels:{"Settings trigger":"設定"}});
   assert.ok(!controls.trigger.test("設定"));
   assert.throws(()=>sidebar.quote("image"),{code:"CONTROL"});
+});
+
+function classicFixture({zh=false}={}){
+  const array=items=>({count:items.length,objectAtIndex:i=>items[i]});
+  let next=0;
+  const make=(role,name,props={})=>({id:++next,AXRole:role,AXTitle:name,AXEnabled:true,...props});
+  const button=name=>make("AXButton",name);
+  const radio=(name,v=1)=>make("AXRadioButton",name,{AXValue:v});
+  const title="Paper boats";
+  const url="https://flow.google.com/project/50147ca3-7ddf-4e5c-bd4f-d7e453266464";
+  const doc=make("AXWebArea","Google Flow - "+title,{AXURL:{absoluteString:url}});
+  const win=make("AXWindow",doc.AXTitle,{AXChildren:array([doc])});
+  const app={AXWindows:array([win]),AXMenuBar:make("AXMenuBar","",{AXChildren:array([])})};
+  const browser={active:true,bundleURL:{path:"Chrome"},processIdentifier:100,activationPolicy:0};
+  const input=make("AXTextArea",zh?"您希望创作什么？":"What do you want to create?",{AXValue:""});
+  const goalInput=make("AXTextArea",zh?"描述目标":"Describe your goal",{AXValue:""});
+  const start=button(zh?"开始生成":"Start generation");
+  const settings=button(zh?"生成设置":"Settings trigger");
+  const family=button(zh?"选择模型":"Select model family");
+  const details=button(zh?"账号详情":"Account details");
+  const closeAcct=button(zh?"关闭账号面板":"Close account panel");
+  const agentBox=make("AXCheckBox",zh?"Flow 智能体":"Flow Agent",{AXValue:0});
+  const s={title,doc,win,input,events:[],settings:false,menu:false,accountOpen:false,variant:null,overlap:false,missingSettings:false,
+    email:"user@example.com",credits:1050};
+  const tree=()=>{
+    start.AXEnabled=!!input.AXValue?.trim();
+    const list=[make("AXHeading",title,{AXValue:1}),details,start];
+    if(s.accountOpen){
+      list.push(make("AXGroup",zh?"账号设置":"Account settings",{AXChildren:array([
+        make("AXStaticText","",{AXValue:s.email}),
+        make("AXLink",zh?"切换账号":"Switch account"),
+        make("AXLink",s.credits+" Google Flow credits"),
+        make("AXGroup","",{AXChildren:array([closeAcct])}),
+      ])}));
+    }
+    if(s.variant==="panel"){
+      list.push(make("AXHeading",zh?"未命名的会话":"Untitled session",{AXValue:2}),
+        button(zh?"智能体设置":"Agent settings"),input);
+    }else if(s.variant==="bottom"){
+      list.push(button(zh?"智能体设置":"Agent settings"),
+        make("AXCheckBox",zh?"Flow 智能体":"Flow Agent",{AXValue:1}),goalInput);
+    }else{
+      if(!s.missingSettings)list.push(settings);
+      list.push(agentBox,input);
+      if(s.overlap)list.push(button(zh?"智能体设置":"Agent settings"));
+    }
+    if(s.settings){
+      list.push(family,radio(zh?"图片":"Image"),radio("x1"),button("Aspect ratio: 16:9"),
+        radio("2k"),make("AXLink","0 credits"));
+      if(s.menu)list.push(make("AXMenuItem","🍌 Nano Banana 3"));
+    }
+    return array(list);
+  };
+  const $=Object.assign(v=>v,{
+    NSWorkspace:{sharedWorkspace:{URLForApplicationWithBundleIdentifier:()=>browser.bundleURL}},
+    NSRunningApplication:{runningApplicationsWithBundleIdentifier:id=>array(id==="com.google.Chrome"?[browser]:[])},
+    kCFBooleanTrue:{ref:true}, AXIsProcessTrusted:()=>true, AXUIElementCreateApplication:()=>app, CFHash:e=>e.id,
+    AXUIElementCopyAttributeValue(e,k,r){
+      const value=e===doc && k==="AXChildren"?tree():e[k];
+      if(value===undefined)return 1;
+      r[0]=value;return 0;
+    },
+    AXUIElementPerformAction(e){
+      s.events.push(e.AXTitle||e.AXValue);
+      s.onAction?.(e);
+      if(e===details)s.accountOpen=true;
+      else if(e===closeAcct)s.accountOpen=false;
+      else if(e===settings)s.settings=!s.settings;
+      else if(e===family)s.menu=!s.menu;
+      else if(e.AXRole==="AXMenuItem")s.menu=false;
+      else assert.equal(e,start);
+      return 0;
+    },
+    AXUIElementSetAttributeValue(e,k,str){
+      if(e===app)return 0;
+      assert.equal(e,input);
+      s.events.push("write");
+      input[k]=str;
+      s.onAction?.("write");
+      return 0;
+    }
+  });
+  const ObjC={import(){},unwrap:v=>v,castRefToObject:r=>r};
+  const execute=Function("$","ObjC","Ref","delay",macScript+"\nreturn execute;")($,ObjC,()=>[],()=>{});
+  return {s,win,url,execute};
+}
+
+test("Mac classic Flow Agent panel or toggle connects and reads account, but blocks quote with DRAFT until turned off",()=>{
+  for(const [variant,zh] of [["panel",true],["bottom",false]]){
+    const {s,win,url,execute}=classicFixture({zh});
+    s.variant=variant;
+    const followed=execute({op:"follow",target:{pid:100,window:String(win.id)},url});
+    assert.equal(followed.ref.title,s.title);
+    assert.equal(followed.ref.layout,"classic");
+    const {ref}=execute({op:"connect"});
+    const acct=execute({op:"account",ref});
+    assert.equal(acct.account.email,s.email);
+    assert.equal(acct.account.credits,s.credits);
+    assert.throws(()=>execute({op:"quote",mode:"image",ref,expectedEmail:s.email}),{code:"DRAFT"});
+    assert.ok(s.events.every(ev=>ev==="Account details" || ev==="Close account panel" || ev==="账号详情" || ev==="关闭账号面板"));
+    s.variant=null;
+    const quoted=execute({op:"quote",mode:"image",ref,expectedEmail:s.email});
+    assert.equal(quoted.credits,0);
+  }
+  const {s,execute}=classicFixture();
+  s.missingSettings=true;
+  assert.throws(()=>execute({op:"connect"}),{code:"CONTROL"});
+});
+
+test("Mac refuses overlapping direct and Agent controls in both layouts, including mid-quote and after input",()=>{
+  const {s,quote}=fixture({picker:true});
+  s.kind="image";
+  s.overlap=true;
+  assert.throws(()=>quote("image"),{code:"DRAFT"});
+  assert.deepEqual(s.events,[]);
+  // Classic layout overlap and mid-transition checks.
+  const c=classicFixture();
+  const cRef=c.execute({op:"connect"}).ref;
+  c.s.overlap=true;
+  assert.throws(()=>c.execute({op:"quote",mode:"image",ref:cRef}),{code:"DRAFT"});
+  c.s.overlap=false;
+  const expected=c.execute({op:"quote",mode:"image",ref:cRef});
+  c.s.onAction=ev=>{if(ev==="write")c.s.variant="bottom";};
+  assert.throws(()=>c.execute({op:"submit",mode:"image",ref:cRef,expected,prompt:"Paper boat",before:[],expires:Date.now()+60000}),{code:"DRAFT"});
+  assert.ok(!c.s.events.includes("Start generation"));
+  c.s.onAction=null;
+  c.s.variant=null;
+  c.s.input.AXValue="";
+  c.s.onAction=ev=>{if(ev?.AXTitle==="Select model family")c.s.overlap=true;};
+  assert.throws(()=>c.execute({op:"quote",mode:"image",ref:cRef}),{code:"DRAFT"});
+  assert.ok(!c.s.events.includes("Start generation"));
 });
