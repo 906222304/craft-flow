@@ -696,3 +696,37 @@ test("Windows zh-TW quotes live 設定觸發條件, 選取模型系列 and 顯�
   }
   assert.ok(!actions.includes("submit") && !actions.includes("input"));
 });
+
+test("Windows Chats accepts a unique H1 matching the document title and rejects mismatched or duplicate H1s",async t=>{
+  const {s,connect,actions}=fixture(t);
+  s.chats=true;
+  s.title="Dec 18 - 10:38";
+  s.mutate=nodes=>nodes.concat({id:"title-h1",role:"Text",aria:"heading",heading:true,headingLevel:1,name:s.title,enabled:true});
+  const ref=await connect();
+  assert.equal(ref.title,s.title);
+  assert.equal(ref.layout,"chats");
+  for(const extra of [
+    [{id:"case-h1",role:"Text",aria:"heading",heading:true,headingLevel:1,name:s.title.toLowerCase(),enabled:true}],
+    [{id:"bad-h1",role:"Text",aria:"heading",heading:true,headingLevel:1,name:"Other",enabled:true}],
+    [{id:"h1-a",role:"Text",aria:"heading",heading:true,headingLevel:1,name:s.title,enabled:true},
+     {id:"h1-b",role:"Text",aria:"heading",heading:true,headingLevel:1,name:s.title,enabled:true}]
+  ]){
+    s.mutate=nodes=>nodes.concat(extra);
+    await assert.rejects(connect(),{macCode:"PAGE"});
+  }
+  assert.deepEqual(actions,[]);
+});
+
+test("Windows Chats keeps the matching sidebar title through both direct quotes",async t=>{
+  const {s,connect,run,actions}=fixture(t);
+  s.chats=true;
+  s.mutate=nodes=>nodes.concat({id:"title-h1",role:"Text",aria:"heading",heading:true,headingLevel:1,name:s.title,enabled:true});
+  const ref=await connect();
+  for(const mode of ["image","video"]){
+    s.price=mode==="image"?0:8;
+    const quote=await run({op:"quote",mode,ref,expectedEmail:email});
+    assert.equal(quote.direct,mode);
+    assert.equal(quote.credits,s.price);
+  }
+  assert.ok(!actions.includes("submit") && !actions.includes("input"));
+});

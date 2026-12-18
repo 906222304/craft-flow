@@ -36,6 +36,7 @@ function fixture({picker=false,zh=false,tw=false,chrome159=false,labels={}}={}){
     start.AXEnabled=!!input.AXValue?.trim();
     const controls=[make("AXLink","All media"),make("AXLink","Chats"),
       make("AXHeading","All media",{AXValue:2}),make("AXHeading","Yesterday",{AXValue:2}),input,start];
+    if(s.extraHeadings)controls.push(...s.extraHeadings);
     if(s.notice)controls.push(make("AXStaticText","",{AXValue:s.notice}));
     if(s.retry)controls.push(button(s.retry));
     if(s.kind==="chat")controls.push(button("Agent settings, Standard"));
@@ -489,4 +490,34 @@ test("Mac refuses overlapping direct and Agent controls in both layouts, includi
   c.s.onAction=ev=>{if(ev?.AXTitle==="Select model family")c.s.overlap=true;};
   assert.throws(()=>c.execute({op:"quote",mode:"image",ref:cRef}),{code:"DRAFT"});
   assert.ok(!c.s.events.includes("Start generation"));
+});
+
+test("Mac Chats accepts a unique H1 matching the document title and rejects mismatched or duplicate H1s",()=>{
+  const {s,execute}=fixture();
+  s.extraHeadings=[{id:9001,AXRole:"AXHeading",AXTitle:s.title,AXValue:1,AXEnabled:true}];
+  const {ref}=execute({op:"connect"});
+  assert.equal(ref.title,s.title);
+  assert.equal(ref.layout,"chats");
+  for(const headings of [
+    [{id:9005,AXRole:"AXHeading",AXTitle:s.title.toLowerCase(),AXValue:1,AXEnabled:true}],
+    [{id:9002,AXRole:"AXHeading",AXTitle:"Other",AXValue:1,AXEnabled:true}],
+    [{id:9003,AXRole:"AXHeading",AXTitle:s.title,AXValue:1,AXEnabled:true},
+     {id:9004,AXRole:"AXHeading",AXTitle:s.title,AXValue:1,AXEnabled:true}]
+  ]){
+    s.extraHeadings=headings;
+    assert.throws(()=>execute({op:"connect"}),{code:"PAGE"});
+  }
+  assert.deepEqual(s.events,[]);
+});
+
+test("Mac Chats keeps the matching sidebar title through both direct quotes",()=>{
+  const {s,execute}=fixture({picker:true,tw:true,chrome159:true});
+  s.extraHeadings=[{id:9006,AXRole:"AXHeading",AXTitle:s.title,AXValue:1,AXEnabled:true}];
+  const {ref}=execute({op:"connect"});
+  for(const mode of ["image","video"]){
+    const quote=execute({op:"quote",mode,ref});
+    assert.equal(quote.direct,mode);
+    assert.ok(Number.isInteger(quote.credits));
+  }
+  assert.ok(!s.events.includes("開始生成") && !s.events.includes("write"));
 });
