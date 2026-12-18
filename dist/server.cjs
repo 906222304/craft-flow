@@ -35367,6 +35367,7 @@ var controls = {
   retry: /^(?:Try again|重试|重試|再试一次|再試一次)$/i,
   chat: /^(?:Describe your goal, @ to add media, \/ for direct prompting|請說明目標[，,]\s*輸入\s*@\s*可新增媒體[，,]\s*輸入\s*\/\s*可直接輸入提示詞|描述(?:你|您)?的?目标[，,]\s*(?:输入|使用)?\s*@\s*添加(?:媒体|素材)[，,]\s*(?:输入|使用)?\s*\/\s*(?:以)?直接(?:输入提示词|提示|生成|输入提示))$/,
   chatSettings: /^(?:Agent settings, (?:Standard|Deep thinking)|(?:智慧代理設定|智能體設定)(?:[，,：:]\s*(?:標準|深入思考|深度思考|深度思維))?|(?:智能体|Agent|代理)设置[，,：:]\s*(?:标准|標準|深入思考|深度思考|深度思维|深度思維))$/,
+  agentSettings: /^(?:Agent settings|(?:智能体|Agent|代理)设置|智慧代理設定|智能體設定)(?:[，,：:]\s*(?:Standard|Deep thinking|标准|標準|深入思考|深度思考|深度思维|深度思維))?$/i,
   direct: /^(?:Describe the (image|video)|(?:描述|請說明)(?:你|您)?(?:想要生成的|想生成的|要生成的)?(图片|图像|视频|圖片|圖像|影片))$/,
   remove: /^(?:Remove command|移除命令|移除指令|删除命令|删除指令|刪除命令|刪除指令)$/,
   clear: /^(?:Clear prompt|清空提示词|清除提示词|清除提示|清空提示詞|清除提示詞)$/,
@@ -35431,7 +35432,7 @@ function execute(q) {
   // Trusted clients can still see just the browser frame until Chrome
   // publishes its web accessibility tree. Either hint may be unsupported.
   for(const attribute of ["AXEnhancedUserInterface","AXManualAccessibility"]){
-    try { $.AXUIElementSetAttributeValue(app,$(attribute),$.kCFBooleanTrue); } catch {}
+    try { $.AXUIElementSetAttributeValue(app,$(attribute),$(true)); } catch {}
   }
   const windows=list(app,"AXWindows");
   function hostWindow(active){
@@ -35628,6 +35629,7 @@ function execute(q) {
     return {created:true};
   }
   const chatPrompt=${controls.chat}, directPrompt=${controls.direct}, agentMenu=${controls.chatSettings};
+  const trigger=${controls.trigger}, agentSettings=${controls.agentSettings};
   const removeCommand=${controls.remove}, clearPrompt=${controls.clear}, commandList=${controls.commands};
   const option=q.mode==="video"?${controls.video}:${controls.image};
   let boundTitle=ref && ref.title, layout=ref && ref.layout;
@@ -35691,10 +35693,12 @@ function execute(q) {
     let title,kind="classic";
     if(modern){
       const caption=/^Google Flow(?: - |： *)(.{1,160})$/.exec(val(doc,"AXTitle")||"");
-      if(!caption || primary.length || chats.length!==1 || find("AXLink",${controls.media}).length!==1 ||
+      const matched=caption?.[1]?.trim();
+      const primaryOk=!primary.length || (primary.length===1 && primary[0].name===matched);
+      if(!matched || !primaryOk || chats.length!==1 || find("AXLink",${controls.media}).length!==1 ||
          headings.filter(n=>${controls.media}.test(n.name) && Number(val(n.e,"AXValue"))===2).length!==1 ||
          chat.length+direct.length!==1 || find("AXTextArea",prompt).length)stop("PAGE");
-      title=caption[1].trim();
+      title=matched;
       kind=chat.length?"chat":(${controls.videoName}.test(direct[0].name)?"video":"image");
     }else{
       const heading=unique(primary.length ? primary : headings,"PAGE");
@@ -35707,11 +35711,12 @@ function execute(q) {
     if((layout && layout!==current) || (boundTitle!==undefined && boundTitle!==null && boundTitle!==title))stop("CHANGED");
     layout=binding.layout=current;
     boundTitle=title;
+    const agentControls=find("AXButton",agentSettings).concat(find("AXPopUpButton",agentSettings));
+    if(agentControls.length>1 || (agentControls.length && find("AXButton",trigger).concat(find("AXPopUpButton",trigger)).length))stop("DRAFT");
     const siteNotice=text.some(value=>${controls.siteError}.test(value)) && find("AXButton",${controls.retry}).length>0;
     if(siteNotice && (q.op==="quote" || q.op==="submit"))stop("SITE_ERROR");
-    return {get:get,find:find,title:title,kind:kind,items:items,radio:radio,text:text,pending:pending,panels:panels,siteNotice:siteNotice};
+    return {get:get,find:find,title:title,kind:kind,items:items,radio:radio,text:text,pending:pending,panels:panels,hasAgentSettings:agentControls.length===1,siteNotice:siteNotice};
   }
-  const trigger=${controls.trigger};
   const start=${controls.start};
   const prompt=${controls.prompt};
   const mode=q.mode==="video"?${controls.videoMode}:${controls.imageMode};
@@ -35720,30 +35725,53 @@ function execute(q) {
   function buttons(s,re){return s.find("AXButton",re).concat(s.find("AXPopUpButton",re));}
   function actionButton(s,re){return unique(buttons(s,re),"CONTROL").e;}
   function safeMode(s){
-    if(s.kind==="classic")return val(s.get("AXCheckBox",${controls.agent}),"AXValue")===0;
+    if(s.kind==="classic")return !s.hasAgentSettings && val(s.get("AXCheckBox",${controls.agent}),"AXValue")===0;
     return s.kind===q.mode && !buttons(s,agentMenu).length && buttons(s,removeCommand).length===1;
   }
   function editor(s,empty,allowSwitch) {
-    const input=s.get("AXTextArea",s.kind==="classic"?prompt:s.kind==="chat"?chatPrompt:directPrompt);
     const submit=s.get("AXButton",start);
+    if(s.kind==="classic"){
+      const settings=buttons(s,trigger);
+      if(settings.length!==1){
+        // New classic projects can open with Flow Agent active (either in the right
+        // side panel or via the bottom Flow Agent toggle), which replaces Settings
+        // trigger with Agent settings. Allow connecting/reading the project while
+        // keeping quote/submit blocked with DRAFT until Flow Agent is turned off.
+        const toggles=s.find("AXCheckBox",${controls.agent}).concat(s.find("AXButton",${controls.agent}));
+        const prompts=s.find("AXTextArea",prompt);
+        const agentActive=settings.length===0 && s.hasAgentSettings && toggles.length<=1 &&
+          (prompts.length===1 || (prompts.length===0 && toggles.length===1 && val(toggles[0].e,"AXValue")===1));
+        if(!agentActive)stop("CONTROL");
+        if(empty)stop("DRAFT");
+        return {kind:"agent",submit:submit};
+      }
+      const input=s.get("AXTextArea",prompt);
+      if(empty){
+        const value=val(input,"AXValue");
+        if(val(submit,"AXEnabled")!==false || clean(value) ||
+           buttons(s,clearPrompt).length || typeof value!=="string" || !safeMode(s))stop("DRAFT");
+      }
+      return {kind:"classic",input:input,submit:submit};
+    }
+    const input=s.get("AXTextArea",s.kind==="chat"?chatPrompt:directPrompt);
     if(s.kind==="chat"){
       actionButton(s,agentMenu);
       if(buttons(s,trigger).length || buttons(s,removeCommand).length)stop("CONTROL");
     }else{
       actionButton(s,trigger);
-      if(s.kind!=="classic" && (buttons(s,agentMenu).length || buttons(s,removeCommand).length!==1))stop("CONTROL");
+      if(buttons(s,agentMenu).length || buttons(s,removeCommand).length!==1)stop("CONTROL");
     }
     if(empty){
       const value=val(input,"AXValue");
       if(val(submit,"AXEnabled")!==false || clean(value) ||
          buttons(s,clearPrompt).length)stop("DRAFT");
-      if(!allowSwitch && s.kind!=="classic" && s.kind!==q.mode){
+      if(!allowSwitch && s.kind!==q.mode){
         if(q.op!=="quote")stop("CHANGED");
         stop(q.mode==="video"?"DIRECT_VIDEO":"DIRECT_IMAGE");
       }
-      if(typeof value!=="string" || (s.kind==="classic" && !safeMode(s)))stop("DRAFT");
+      if(typeof value!=="string")stop("DRAFT");
     }
-    return {input:input,submit:submit};
+    return {kind:s.kind,input:input,submit:submit};
   }
   function media(s) {return s.items.map(i=>({title:i.title,mode:i.mode}));}
   // Read only the site's Account settings group, not arbitrary text on
@@ -36053,6 +36081,7 @@ function execute(q) {
   if($.AXUIElementSetAttributeValue(input,$("AXValue"),$(q.prompt))!==0)stop("INPUT");
   delay(.55);
   const after=snapshot(), ready=editor(after,false);
+  if(ready.kind==="agent")stop("DRAFT");
   if(key(ready.input)!==key(input)||clean(val(ready.input,"AXValue"))!==q.prompt||
      !safeMode(after)||
      val(ready.submit,"AXEnabled")!==true || JSON.stringify(media(before))!==JSON.stringify(media(after))||
@@ -37638,8 +37667,7 @@ var import_promises2 = require("node:timers/promises");
 
 // src/engines/flow-windows-page.mjs
 var labels = {
-  ...controls,
-  agentSettings: /^(?:Agent settings|(?:智能体|Agent|代理)设置|智慧代理設定|智能體設定)(?:[，,：:]\s*(?:Standard|Deep thinking|标准|標準|深入思考|深度思考|深度思维|深度思維))?$/i
+  ...controls
 };
 var clean = (value) => String(value ?? "").replace(/[\u200b\ufeff]/g, "").trim();
 function unique(list, fail4, code = "CONTROL") {
@@ -37654,8 +37682,10 @@ function projectIdentity(page, documentTitle, fail4) {
   const hasSidebar = page.find("Hyperlink", labels.chats).length > 0;
   if (chat.length || direct.length || hasSidebar) {
     const title = typeof documentTitle === "string" ? /^Google Flow(?: - |： *)(.{1,160})$/u.exec(documentTitle)?.[1] : void 0;
-    if (!title?.trim() || primary.length || page.find("Edit", labels.prompt).length || headings.filter((n) => labels.media.test(n.name) && n.headingLevel === 2).length !== 1 || page.find("Hyperlink", labels.media).length !== 1 || page.find("Hyperlink", labels.chats).length !== 1 || chat.length + direct.length !== 1) fail4("PAGE");
-    return { title: title.trim(), layout: "chats" };
+    const trimmed = title?.trim();
+    const primaryOk = !primary.length || primary.length === 1 && primary[0].name === trimmed;
+    if (!trimmed || !primaryOk || page.find("Edit", labels.prompt).length || headings.filter((n) => labels.media.test(n.name) && n.headingLevel === 2).length !== 1 || page.find("Hyperlink", labels.media).length !== 1 || page.find("Hyperlink", labels.chats).length !== 1 || chat.length + direct.length !== 1) fail4("PAGE");
+    return { title: trimmed, layout: "chats" };
   }
   const node2 = unique(primary.length ? primary : headings, fail4, "PAGE");
   if (node2.headingLevel !== void 0 && node2.headingLevel !== 1 || !/^.{1,160}$/u.test(node2.name)) fail4("PAGE");
@@ -40630,7 +40660,7 @@ function musicProject(projectId) {
 }
 var mediaMonitor = resultMonitor();
 var musicMonitor = resultMonitor();
-var pluginInfo = { name: "craft-flow", version: "0.5.4" };
+var pluginInfo = { name: "craft-flow", version: "0.5.5" };
 var activeCalls = 0;
 var updatePlugin = createUpdater({
   root: import_node_path27.default.resolve(typeof __dirname === "string" ? __dirname : import_node_path27.default.dirname(process.argv[1]), ".."),

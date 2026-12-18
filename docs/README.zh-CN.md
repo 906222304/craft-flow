@@ -15,10 +15,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.4/Craft-Flow-0.5.4-Mac.zip"><strong>下载 Mac 正式版 0.5.4</strong></a> &middot;
-  <a href="https://github.com/ZSeven-W/craft-flow/releases/tag/v0.5.4-windows-preview"><strong>Windows x64 0.5.4 预览版</strong></a><br />
+  <a href="https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.5/Craft-Flow-0.5.5-Mac.zip"><strong>下载 Mac 正式版 0.5.5</strong></a> &middot;
+  <a href="https://github.com/ZSeven-W/craft-flow/releases/tag/v0.5.5-windows-preview"><strong>Windows x64 0.5.5 预览版</strong></a><br />
   <sub>在「任务」查看待取回作品。提交后即使 Flow 短暂报错，插件也会继续查收，避免重复生成。</sub><br />
-  <a href="https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.4/Craft-Flow-Mac.html">Mac 离线演示页</a> &middot;
+  <a href="https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.5/Craft-Flow-Mac.html">Mac 离线演示页</a> &middot;
   <a href="CREATIVE_TOOLS.zh-CN.md">创作工具与画廊</a> &middot;
   <a href="FLOW_QUICKSTART.md">Mac 安装说明</a> &middot;
   <a href="WINDOWS_QUICKSTART.md">Windows 安装说明</a> &middot;
@@ -100,34 +100,36 @@
 
 ## 选择适合你的安装包
 
-**[下载 Mac 正式版 0.5.4](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.4/Craft-Flow-0.5.4-Mac.zip)** · [Mac 安装说明](FLOW_QUICKSTART.md) · [Windows x64 预览说明](WINDOWS_QUICKSTART.md) · [Mac 发布说明与校验值](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.5.4)
+**[下载 Mac 正式版 0.5.5](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.5/Craft-Flow-0.5.5-Mac.zip)** · [Mac 安装说明](FLOW_QUICKSTART.md) · [Windows x64 预览说明](WINDOWS_QUICKSTART.md) · [Mac 发布说明与校验值](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.5.5)
 
 需要 [Antigravity App 2.34.0 或更新版](https://antigravity.google/docs/mcp-apps/)、普通版 Google Chrome 和[可使用 Google Flow 的账号](https://support.google.com/flow/answer/16353333?hl=zh-Hans)。Google 要求年满 18 岁、通过年龄验证且所在地区受支持。部分功能需要订阅。单独使用 IDE 或命令行看不到创作面板。
 
 | 平台 | 选择安装包 | 使用前请留意 |
 | --- | --- | --- |
-| Mac | [下载 0.5.4 正式版 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.4/Craft-Flow-0.5.4-Mac.zip) · [安装与卸载](FLOW_QUICKSTART.md) | 连接 Chrome 需要为 Antigravity 开启辅助功能权限。可使用 App 自带的 Node.js。支持英文和简体中文界面，新增繁体中文常用控件识别。 |
-| Windows x64 | [下载 0.5.4 预览版 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.4-windows-preview/Craft-Flow-0.5.4-Windows-x64-preview.zip) · [安装](WINDOWS_QUICKSTART.md) · [测试清单](WINDOWS_VERIFY.md) | 两个组件均未签名。Windows 11 已用 0.5.1 插件服务在已登录的 Chats 项目提交一张报价 0 积分的图片，约 52 秒后自动导入图层，重启服务后仍可读取。首次登录、付费生成及新视频和新音乐的自动回传仍待实测。系统拦截时请停止，保留安全设置。 |
+| Mac | [下载 0.5.5 正式版 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.5/Craft-Flow-0.5.5-Mac.zip) · [安装与卸载](FLOW_QUICKSTART.md) | 连接 Chrome 需要为 Antigravity 开启辅助功能权限。可使用 App 自带的 Node.js。支持英文和简体中文界面，新增繁体中文常用控件识别。 |
+| Windows x64 | [下载 0.5.5 预览版 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.5-windows-preview/Craft-Flow-0.5.5-Windows-x64-preview.zip) · [安装](WINDOWS_QUICKSTART.md) · [测试清单](WINDOWS_VERIFY.md) | 两个组件均未签名。Windows 11 已用 0.5.1 插件服务在已登录的 Chats 项目提交一张报价 0 积分的图片，约 52 秒后自动导入图层，重启服务后仍可读取。首次登录、付费生成及新视频和新音乐的自动回传仍待实测。系统拦截时请停止，保留安全设置。 |
 
 **上手图解**　[登录、下载目录、排队恢复和配乐取回](./PREVIEW_WALKTHROUGH.md)。图中使用 Windows 预览版和示例数据。
 
 **取回提示**　如果下载目录不可用，点「选择文件夹」选中 Chrome 实际下载位置，再点「查找已生成的作品」。若 60 秒后仍未匹配到原件，先检查工程和下载目录。已有原件可直接拖入，无需重新生成。
 
-**Mac 升级到 0.5.4**　0.5.0 至 0.5.3 正式版请在「设置 → 检查更新」升级。从 0.3.6 或 0.4.x 预览版升级，请手动安装一次正式版 ZIP。旧预览版只检查预览渠道。保存工程，等生成和取回完成，将旧的 `craft-flow` 文件夹移到插件目录外备份，再放入新版。保留插件数据目录，勿合并文件夹。只重启 Craft Flow 的 **studio** 服务，重新打开面板。以后可在「设置 → 检查更新」获取 Mac 正式版。
+**Mac 升级到 0.5.5**　0.5.0 至 0.5.4 正式版请在「设置 → 检查更新」升级。从 0.3.6 或 0.4.x 预览版升级，请手动安装一次正式版 ZIP。旧预览版只检查预览渠道。保存工程，等生成和取回完成，将旧的 `craft-flow` 文件夹移到插件目录外备份，再放入新版。保留插件数据目录，勿合并文件夹。只重启 Craft Flow 的 **studio** 服务，重新打开面板。以后可在「设置 → 检查更新」获取 Mac 正式版。
 
-**Windows 更新**　0.4.6 至 0.4.8 和 0.5.1 至 0.5.3 预览版可在「设置 → 检查更新」升级到 0.5.4。更早版本请手动安装 Windows ZIP。
+**Windows 更新**　0.4.6 至 0.4.8 和 0.5.1 至 0.5.4 预览版可在「设置 → 检查更新」升级到 0.5.5。更早版本请手动安装 Windows ZIP。
 
-**Windows 经典界面**　开启 Flow Agent 时也能连接项目、核对账号。查价前请在官网关闭 Flow Agent。若同时看见普通设置和智能体设置，请等界面切换完成后重新查价。插件会暂停操作，不会自动提交。
+**0.5.5 项目连接**　新版 Chats 界面可能会在侧栏顶部再次显示项目名。展开侧栏，选中「所有媒体」，再点「连接当前项目」。若标题不一致或同时出现多个项目主标题，插件会停止连接。
+
+**Mac 和 Windows 经典界面**　开启 Flow Agent 时也能连接项目、核对账号。查价前请在官网关闭 Flow Agent。若同时看见普通设置和智能体设置，请等界面切换完成后重新查价。插件会暂停操作，不会自动提交。
 
 1. 解压对应平台的 ZIP，找到含有 `plugin.json` 的整个 `craft-flow` 文件夹。等正在下载的文件完成，把旧版文件夹移出插件目录备份，保留插件数据。如果因标题标点无法取回，请保留本机记录，提交后 7 天内升级并在原工程点「查找已生成的作品」。
 2. 在 Mac 访达按 **⇧⌘G**，粘贴 `~/.gemini/config/plugins/`。在 Windows 资源管理器地址栏粘贴 `%USERPROFILE%\.gemini\config\plugins\`。缺少的目录可以逐级创建。
 3. 把整个 `craft-flow` 文件夹放进去，确认只有一层同名目录。打开 Antigravity 的 **Plugins → Craft Flow**。点顶部的 **登录 Google Flow**。识别到已连接或已保存的项目后，按钮显示 **Google Flow**。升级后等任务结束再重启 Craft Flow 的 **studio** 服务，重新打开面板。
 
-想先看看效果？[下载 Mac 离线演示页](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.4/Craft-Flow-Mac.html)，用浏览器打开，可切换查看实测原图和 8 秒有声视频，并复制安装路径。两份作品分别生成。
+想先看看效果？[下载 Mac 离线演示页](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.5/Craft-Flow-Mac.html)，用浏览器打开，可切换查看实测原图和 8 秒有声视频，并复制安装路径。两份作品分别生成。
 
-### 0.5.4 新功能 · 用两张图做破框动画
+### 用两张图做破框动画
 
-**[下载机甲示例素材](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.4/Craft-Flow-Mecha-Sample.zip)**　解压后打开 **工作流 → 破框裸眼 3D → 本地两张图**，把 `01-sky.jpg` 放进背景，`02-mecha.png` 放进透明前景。保持自动优化边缘和高清选项开启，点击运行即可在本机导出海报和 4 秒视频。需 Python 3、Pillow 9.1+ 和带 libx264 的 FFmpeg。此模式不调用生成 API。只有选择「单图拆层 · API」才会请求单独计费的 Nano Banana 3。
+**[下载机甲示例素材](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.5/Craft-Flow-Mecha-Sample.zip)**　解压后打开 **工作流 → 破框裸眼 3D → 本地两张图**，把 `01-sky.jpg` 放进背景，`02-mecha.png` 放进透明前景。保持自动优化边缘和高清选项开启，点击运行即可在本机导出海报和 4 秒视频。需 Python 3、Pillow 9.1+ 和带 libx264 的 FFmpeg。此模式不调用生成 API。只有选择「单图拆层 · API」才会请求单独计费的 Nano Banana 3。
 
 ## 第一次先查价，不花积分
 
