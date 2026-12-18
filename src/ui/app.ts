@@ -211,7 +211,7 @@ interface MockBridge {
 // ============================================================================
 
 const mockBridge: MockBridge | null = (window as any).__CRAFT_FLOW_MOCK__ || null;
-const appInfo = { name: "Craft Flow", version: "0.5.3" };
+const appInfo = { name: "Craft Flow", version: "0.5.4" };
 const mcpApp = mockBridge ? null : new App(appInfo, {});
 const updates = updatePanel(appInfo.version, esc,
   args => callTool("studio_plugin_update", args, {timeoutMs: 160_000}),
@@ -398,7 +398,7 @@ const state = {
   audVoice: "Kore",
 
   // Progress HUD
-  busy: null as { title: string; subtitle: string; startedAt: number } | null,
+  busy: null as { title: string; subtitle: string; startedAt: number; label?: string } | null,
 
   // Modal state
   modal: null as
@@ -1240,10 +1240,10 @@ function showToast(message: string, tone: "info" | "accent" | "error" = "info") 
   }, tone === "error" ? 5000 : 3200);
 }
 
-function setBusy(title: string, subtitle: string) {
+function setBusy(title: string, subtitle: string, label?: string) {
   state.inflightCount++;
   activeAbortController = new AbortController();
-  state.busy = { title, subtitle, startedAt: Date.now() };
+  state.busy = { title, subtitle, label, startedAt: Date.now() };
   render();
   if (hudTimer) window.clearInterval(hudTimer);
   hudTimer = window.setInterval(() => {
@@ -4644,7 +4644,7 @@ function renderProgressHud(): string {
     <div class="cf-progress-hud">
       <div class="cf-progress-card">
         <div class="cf-progress-top">
-          <span class="cf-model-pill">${esc(audioModel || (/\bFlow\b/.test(state.busy.title) ? "Google Flow" : state.apiStatus.model))}</span>
+          <span class="cf-model-pill">${esc(state.busy.label || audioModel || (/\bFlow\b/.test(state.busy.title) ? "Google Flow" : state.apiStatus.model))}</span>
           <span class="mono" id="cf-hud-elapsed" style="font-size:12px;color:var(--cf-amber);">${formatTimer(Date.now() - state.busy.startedAt)}</span>
         </div>
         <div class="cf-progress-title">${esc(state.busy.title)}</div>

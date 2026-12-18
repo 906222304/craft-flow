@@ -17,7 +17,7 @@ export interface PanelHost {
   ensureAsset: (path: string | null | undefined) => Promise<string | null>;
   hydrate: (payload: any) => void;
   scheduleSave: (includeSvg?: boolean) => void;
-  setBusy: (title: string, sub: string) => void;
+  setBusy: (title: string, sub: string, label?: string) => void;
   getBusySignal?: () => AbortSignal | undefined;
   clearBusy: () => void;
   toast: (msg: string, tone?: "info" | "accent" | "error") => void;

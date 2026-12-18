@@ -2412,12 +2412,6 @@ input[type="range"]::-webkit-slider-thumb:hover {
   align-items: start;
 }
 
-@media (max-width: 960px) {
-  .cf-flow-runner-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 .cf-flow-toggle {
   display: flex;
   align-items: center;
@@ -2437,6 +2431,20 @@ input[type="range"]::-webkit-slider-thumb:hover {
   height: 14px;
   flex-shrink: 0;
 }
+
+.cf-result-frame.cf-pop-preview { display: grid; place-items: center; height: clamp(280px, 56vh, 580px); color: var(--cf-text-2); font-size: 12px; }
+.cf-result-frame.cf-pop-preview img { grid-area: 1/1; width: 100%; height: 100%; min-height: 0; max-height: clamp(280px, 56vh, 580px); object-fit: contain; }
+.cf-pop-modes { align-self: flex-start; max-width: 100%; flex-wrap: wrap; }
+.cf-pop-pair { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; margin-bottom: 5px; }
+.cf-pop-file {
+  display: grid; place-items: center; gap: 3px; padding: 8px; cursor: pointer;
+  color: var(--cf-text); background: var(--cf-raised); border: 1px dashed var(--cf-line);
+  border-radius: var(--cf-r-sm); min-width: 0; font: inherit;
+}
+.cf-pop-file:hover, .cf-pop-file:focus-visible { border-color: var(--cf-accent); }
+.cf-pop-file img, .cf-pop-file svg { height: 64px; width: 100%; object-fit: contain; }
+.cf-pop-file svg { width: 23px; }
+.cf-pop-file small { max-width: 100%; color: var(--cf-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .cf-trust-gate {
   display: flex;
@@ -3018,6 +3026,10 @@ input[type="range"]::-moz-range-thumb {
 .cf-flow-runner-grid {
   grid-template-columns: minmax(300px, 0.92fr) minmax(340px, 1.2fr);
   gap: 16px;
+}
+
+@media (max-width: 960px) {
+  .cf-flow-runner-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ── Flow cards (installed shelf) ── */
@@ -31555,6 +31567,43 @@ container holding the app. Specify either width or maxWidth, and either height o
     </div>
   `;
   }
+  function popoutSource(state2, pack) {
+    if (pack.source !== "builtin" || pack.id !== "naked-eye-3d") return null;
+    const id = state2.project?.id || "";
+    if (state2.popoutDraft?.id !== id) {
+      const hasLayers = state2.project?.layers?.filter((l2) => l2.visible !== false && l2.path).length >= 2;
+      state2.popoutDraft = { id, mode: hasLayers ? "layers" : "pair" };
+      const values = getDraftValues(state2, pack);
+      values.imagePath = values.backgroundPath = values.foregroundPath = "";
+    }
+    return state2.popoutDraft;
+  }
+  function renderPopoutSource(host, draft, vals) {
+    const { state: state2, esc: esc3, basename: basename2, icons } = host;
+    const count = state2.project?.layers?.filter((l2) => l2.visible !== false && l2.path).length || 0;
+    const modes = [["pair", t("\u672C\u5730\u4E24\u5F20\u56FE", "Local pair")], ["layers", t("\u5F53\u524D\u56FE\u5C42", "Layers")], ["api", t("\u5355\u56FE\u62C6\u5C42 \xB7 API", "Extract \xB7 API")]];
+    const tabs = modes.map(([key, title]) => `<button class="cf-seg-btn ${draft.mode === key ? "is-active" : ""}" data-pop-source="${key}" aria-pressed="${draft.mode === key}">${title}</button>`).join("");
+    const file2 = (id, title, accept) => {
+      const source = draft[id]?.preview;
+      return `<button class="cf-pop-file" data-wf-upload="${id}">
+      ${source ? `<img src="${esc3(source)}" alt=""/>` : icons.plus}
+      <span>${title}</span><small>${vals[id] ? esc3(draft[id]?.name || basename2(vals[id])) : t("\u9009\u62E9\u6587\u4EF6", "Choose file")}</small>
+    </button><input type="file" data-wf-file="${id}" accept="${accept}" hidden/>`;
+    };
+    let body = "";
+    if (draft.mode === "pair") {
+      body = `<div class="cf-pop-pair">
+      ${file2("backgroundPath", t("\u80CC\u666F\u56FE", "Background"), "image/png,image/jpeg,image/webp")}
+      ${file2("foregroundPath", t("\u900F\u660E\u524D\u666F PNG", "Transparent PNG"), "image/png")}
+    </div><small>${t("\u5EFA\u8BAE\u4F7F\u7528\u76F8\u540C\u6BD4\u4F8B\u7684\u56FE\u7247\u3002\u672C\u5730\u5408\u6210\uFF0C\u65B0\u5EFA\u5DE5\u7A0B\uFF0C\u4E0D\u8C03\u7528 API\u3002", "Use matching aspect ratios. Renders locally in a new project without API calls.")}</small>`;
+    } else if (draft.mode === "layers") {
+      body = count >= 2 ? t(
+        `\u590D\u7528\u5F53\u524D\u5DE5\u7A0B\u7684 ${count} \u4E2A\u53EF\u89C1\u56FE\u5C42\u3002\u6700\u5E95\u5C42\u4F5C\u80CC\u666F\uFF0C\u5176\u4F59\u4F5C\u900F\u660E\u524D\u666F\u3002`,
+        `Reuse ${count} visible layers. The bottom layer is the background.`
+      ) : t("\u9700\u8981\u81F3\u5C11\u4E24\u4E2A\u53EF\u89C1\u56FE\u5C42\u3002\u4E5F\u53EF\u4EE5\u9009\u62E9\u672C\u5730\u4E24\u5F20\u56FE\u3002", "Show at least two layers or choose Local pair.");
+    }
+    return `<div class="cf-seg cf-pop-modes">${tabs}</div>${body ? `<div class="cf-flow-context-pill">${body}</div>` : ""}`;
+  }
   function renderInstalledRunner(host, workflows) {
     const { state: state2, esc: esc3, basename: basename2, icons } = host;
     const plazaPacks = state2.plaza?.packs || [];
@@ -31569,10 +31618,12 @@ container holding the app. Specify either width or maxWidth, and either height o
     }
     const vals = getDraftValues(state2, activePack);
     const matchingRuns = (proj?.workflowRuns || []).filter((r) => r.workflowId === activePack.id);
-    const latestRun = matchingRuns[matchingRuns.length - 1] || null;
+    const source = popoutSource(state2, activePack);
+    const pairMode = source?.mode === "pair";
+    const latestRun = pairMode ? null : matchingRuns[matchingRuns.length - 1] || null;
     const imgUrl = latestRun?.previewImagePath ? state2.imageCache.get(latestRun.previewImagePath) : null;
     const vidUrl = latestRun?.videoPath ? state2.imageCache.get(latestRun.videoPath) : null;
-    const formFields = (activePack.inputs || []).map((f2) => {
+    const formFields = (activePack.inputs || []).filter((f2) => !source || f2.type !== "image" || source.mode === "api" && f2.id === "imagePath").map((f2) => {
       const cur = vals[f2.id] ?? "";
       const fLabel = isEn() ? f2.enLabel || f2.label : f2.label || f2.enLabel;
       const fPlaceholder = isEn() ? f2.enPlaceholder || f2.placeholder || "" : f2.placeholder || f2.enPlaceholder || "";
@@ -31660,15 +31711,12 @@ container holding the app. Specify either width or maxWidth, and either height o
           </div>
         </div>
       ` : "";
-    const scopePill = activePack.projectScope === "active" ? `<span class="cf-layer-badge mono" title="${esc3(
+    const scopePill = activePack.projectScope === "active" && (!source || source.mode === "layers") ? `<span class="cf-layer-badge mono" title="${esc3(
       t("\u6B64\u5DE5\u4F5C\u6D41\u53EF\u590D\u7528\u5F53\u524D\u6D3B\u8DC3\u5DE5\u7A0B\u56FE\u5C42\uFF0C\u5E76\u5728\u8FD0\u884C\u524D\u81EA\u52A8\u5907\u4EFD", "Reuses layers from the active project with an automatic pre-run backup")
     )}">${t("\u4F5C\u7528\u4E8E\u5F53\u524D\u5DE5\u7A0B", "Active Project")}</span>` : `<span class="cf-layer-badge mono" title="${esc3(
       t("\u8FD0\u884C\u5C06\u81EA\u52A8\u65B0\u5EFA\u72EC\u7ACB\u5DE5\u7A0B\uFF0C\u4E0D\u4F1A\u8986\u76D6\u73B0\u6709\u7CBE\u4FEE\u56FE\u5C42", "Creates an isolated new project without modifying your current layers")
     )}">${t("\u72EC\u7ACB\u65B0\u5DE5\u7A0B", "New Project")}</span>`;
-    const extractHint = activePack.id === "naked-eye-3d" && proj?.layers?.length >= 2 ? `<div class="cf-flow-context-pill">${t(
-      `\u5DF2\u68C0\u6D4B\u5230\u5F53\u524D\u5DE5\u7A0B\u542B <strong>${proj.layers.length} \u4E2A Extract RGBA \u56FE\u5C42</strong> \u2014 \u56FE\u7247\u8DEF\u5F84\u7559\u7A7A\u53EF\u76F4\u63A5\u96F6\u6210\u672C\u751F\u6210\u7834\u6846\u88F8\u773C 3D\uFF01`,
-      `Detected <strong>${proj.layers.length} Extract RGBA layers</strong> in this project \u2014 leave Image Path blank to render Naked-Eye 3D at zero API cost.`
-    )}</div>` : "";
+    const extractHint = source ? renderPopoutSource(host, source, vals) : "";
     const activeTitle = pickPackTitle(activePack);
     const runnerHeading = isEn() ? activeTitle : activePack.zhName && activePack.name && activePack.zhName !== activePack.name ? `${activePack.zhName} \xB7 ${activePack.name}` : activeTitle;
     return `
@@ -31690,7 +31738,7 @@ container holding the app. Specify either width or maxWidth, and either height o
         </div>
 
         <div class="mono" style="font-size:10px;color:var(--cf-text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-          ${esc3(activePack.author)} \xB7 v${esc3(activePack.version)} \xB7 ${esc3(activePack.manifestPath)}
+          ${esc3(activePack.author)} \xB7 v${esc3(activePack.version)}${source ? "" : " \xB7 " + esc3(activePack.manifestPath)}
         </div>
 
         ${extractHint}
@@ -31711,6 +31759,14 @@ container holding the app. Specify either width or maxWidth, and either height o
       </div>
 
       <div class="cf-card">
+        ${pairMode ? `
+          <h4 class="cf-card-title">${t("\u56FE\u5C42\u9884\u89C8", "Layer preview")}</h4>
+          <p class="cf-card-sub">${t("\u5148\u786E\u8BA4\u80CC\u666F\u548C\u524D\u666F\u7684\u4F4D\u7F6E\u3002\u8FD0\u884C\u540E\uFF0C\u5728\u8FD9\u91CC\u67E5\u770B\u7834\u6846\u6548\u679C\u3002", "Check layer alignment here before rendering the pop-out effect.")}</p>
+          <div class="cf-result-frame cf-pop-preview">
+            ${!source.backgroundPath && !source.foregroundPath ? esc3(t("\u9009\u62E9\u80CC\u666F\u548C\u900F\u660E\u524D\u666F\u540E\u9884\u89C8", "Choose images to preview the layers")) : ""}
+            ${["backgroundPath", "foregroundPath"].map((key) => source[key] ? `<img src="${esc3(source[key].preview)}" alt="${esc3(source[key].name)}"/>` : "").join("")}
+          </div>
+        ` : `
         <div class="cf-card-head">
           <div>
             <h4 class="cf-card-title" style="font-size:13px;">${t("\u5DE5\u4F5C\u6D41\u4EA7\u51FA\u9884\u89C8 & \u8DE8\u6A21\u5757\u6D41\u8F6C", "Output Preview & Handoff")}</h4>
@@ -31727,6 +31783,7 @@ container holding the app. Specify either width or maxWidth, and either height o
                 ${t("\u5728\u5DE6\u4FA7\u586B\u597D\u53C2\u6570\u5E76\u70B9\u51FB\u300C\u8FD0\u884C\u300D\uFF0C\u9AD8\u6E05\u6210\u54C1\u56FE\u4E0E\u52A8\u6001\u89C6\u9891\u5C06\u76F4\u63A5\u5C55\u793A\u4E8E\u6B64", "Configure parameters and click Run to preview generated images and video here.")}
               </div>` : ""}
 
+        `}
         ${latestRun?.outputs?.length ? `
               <div style="display:flex;flex-direction:column;gap:4px;">
                 ${latestRun.outputs.map(
@@ -32147,6 +32204,15 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
     });
     if (activePack && state2.flowsTab !== "plaza") {
       const vals = getDraftValues(state2, activePack);
+      const source = popoutSource(state2, activePack);
+      document.querySelectorAll("[data-pop-source]").forEach((el) => {
+        el.onclick = () => {
+          if (!source || el.dataset.popSource === source.mode) return;
+          source.mode = el.dataset.popSource;
+          vals.imagePath = "";
+          render2();
+        };
+      });
       document.querySelectorAll("[data-wf-input]").forEach((el) => {
         const evName = el.tagName === "SELECT" ? "change" : "input";
         el.addEventListener(evName, () => {
@@ -32189,6 +32255,10 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
             return;
           }
           const fid = inp.dataset.wfFile;
+          if (source?.mode === "pair" && (fid === "foregroundPath" ? f2.type !== "image/png" : !["image/png", "image/jpeg", "image/webp"].includes(f2.type))) {
+            return toast(t("\u80CC\u666F\u652F\u6301 PNG\u3001JPEG \u6216 WebP\uFF0C\u900F\u660E\u524D\u666F\u8BF7\u9009\u62E9 PNG\u3002", "Use PNG, JPEG or WebP for the background and a transparent PNG for the foreground."), "error");
+          }
+          const scrollTop = document.querySelector(".cf-module-main")?.scrollTop;
           try {
             const dataUrl = await new Promise((resolve, reject) => {
               const r = new FileReader();
@@ -32200,25 +32270,44 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
               name: f2.name,
               dataUrl
             });
+            if (source && (source !== state2.popoutDraft || (fid === "imagePath" ? source.mode !== "api" : source.mode !== "pair"))) return;
             vals[fid] = uploaded.path;
+            if (source?.mode === "pair") source[fid] = { name: f2.name, preview: dataUrl };
             toast(t(`\u5DF2\u8F7D\u5165\u56FE\u7247\uFF1A${f2.name}`, `Loaded image: ${f2.name}`), "info");
             render2();
+            const panel = document.querySelector(".cf-module-main");
+            if (source && panel && scrollTop != null) panel.scrollTop = scrollTop;
           } catch (err) {
             toast(err?.message || t("\u4E0A\u4F20\u56FE\u7247\u5931\u8D25", "Failed to upload image"), "error");
           }
         });
       });
       document.getElementById("btn-wf-run")?.addEventListener("click", async () => {
-        const reuseActive = activePack.projectScope === "active" && !(activePack.id === "naked-eye-3d" && Boolean(vals.imagePath));
+        const inputs = { ...vals };
+        if (source) {
+          if (source.mode !== "api") inputs.imagePath = "";
+          if (source.mode !== "pair") inputs.backgroundPath = inputs.foregroundPath = "";
+          if (source.mode === "pair" && (!inputs.backgroundPath || !inputs.foregroundPath)) {
+            return toast(t("\u8BF7\u9009\u62E9\u80CC\u666F\u548C\u900F\u660E\u524D\u666F PNG\u3002", "Choose a background and a transparent PNG."), "error");
+          }
+          if (source.mode === "api" && !(inputs.imagePath || "").trim()) {
+            return toast(t("\u8BF7\u5148\u9009\u62E9\u7528\u4E8E\u62C6\u5C42\u7684\u539F\u56FE\u3002", "Choose a source image first."), "error");
+          }
+          if (source.mode === "layers" && !(state2.project?.layers?.filter((l2) => l2.visible !== false && l2.path).length >= 2)) {
+            return toast(t("\u81F3\u5C11\u9700\u8981\u4E24\u4E2A\u53EF\u89C1\u56FE\u5C42\u3002", "At least two visible layers are required."), "error");
+          }
+        }
+        const reuseActive = activePack.projectScope === "active" && (!source || source.mode === "layers");
         setBusy2(
           t(`\u6B63\u5728\u8FD0\u884C\u5DE5\u4F5C\u6D41\u300C${activePack.zhName}\u300D`, `Running "${pickPackTitle(activePack)}"`),
-          reuseActive ? t("\u4F5C\u7528\u4E8E\u5F53\u524D\u5DE5\u7A0B\uFF08\u8FD0\u884C\u524D\u5DF2\u81EA\u52A8\u5907\u4EFD\uFF09", "Running on active project (auto-backed up before run)") : t("\u6B63\u5728\u72EC\u7ACB\u65B0\u5DE5\u7A0B\u4E2D\u8FD0\u884C\u5DE5\u4F5C\u6D41\uFF08\u4E0D\u8986\u76D6\u5F53\u524D\u5DE5\u7A0B\u56FE\u5C42\uFF09", "Running in an isolated new project (current layers preserved)")
+          reuseActive ? t("\u4F5C\u7528\u4E8E\u5F53\u524D\u5DE5\u7A0B\uFF08\u8FD0\u884C\u524D\u5DF2\u81EA\u52A8\u5907\u4EFD\uFF09", "Running on active project (auto-backed up before run)") : t("\u6B63\u5728\u72EC\u7ACB\u65B0\u5DE5\u7A0B\u4E2D\u8FD0\u884C\u5DE5\u4F5C\u6D41\uFF08\u4E0D\u8986\u76D6\u5F53\u524D\u5DE5\u7A0B\u56FE\u5C42\uFF09", "Running in an isolated new project (current layers preserved)"),
+          source && source.mode !== "api" ? t("\u672C\u5730\u6E32\u67D3", "Local render") : void 0
         );
         try {
           const res = await callTool2("studio_run_flow_pack", {
             workflowId: activePack.id,
             ...reuseActive && state2.project?.id ? { projectId: state2.project.id } : {},
-            inputs: vals
+            inputs
           });
           hydrate({ ...res, requestedMode: "flows", requestedFlowsTab: "installed", forceRefresh: true });
           if (res.run?.previewImagePath) await ensureAsset(res.run.previewImagePath);
@@ -34120,7 +34209,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
 
   // src/ui/app.ts
   var mockBridge = window.__CRAFT_FLOW_MOCK__ || null;
-  var appInfo = { name: "Craft Flow", version: "0.5.3" };
+  var appInfo = { name: "Craft Flow", version: "0.5.4" };
   var mcpApp = mockBridge ? null : new l(appInfo, {});
   var updates = updatePanel(
     appInfo.version,
@@ -35063,10 +35152,10 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
       window.setTimeout(() => el.remove(), 240);
     }, tone === "error" ? 5e3 : 3200);
   }
-  function setBusy(title, subtitle) {
+  function setBusy(title, subtitle, label) {
     state.inflightCount++;
     activeAbortController = new AbortController();
-    state.busy = { title, subtitle, startedAt: Date.now() };
+    state.busy = { title, subtitle, label, startedAt: Date.now() };
     render();
     if (hudTimer) window.clearInterval(hudTimer);
     hudTimer = window.setInterval(() => {
@@ -37930,7 +38019,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
     <div class="cf-progress-hud">
       <div class="cf-progress-card">
         <div class="cf-progress-top">
-          <span class="cf-model-pill">${esc2(audioModel || (/\bFlow\b/.test(state.busy.title) ? "Google Flow" : state.apiStatus.model))}</span>
+          <span class="cf-model-pill">${esc2(state.busy.label || audioModel || (/\bFlow\b/.test(state.busy.title) ? "Google Flow" : state.apiStatus.model))}</span>
           <span class="mono" id="cf-hud-elapsed" style="font-size:12px;color:var(--cf-amber);">${formatTimer(Date.now() - state.busy.startedAt)}</span>
         </div>
         <div class="cf-progress-title">${esc2(state.busy.title)}</div>

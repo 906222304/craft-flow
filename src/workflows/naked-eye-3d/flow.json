@@ -6,9 +6,9 @@
   "badge": "3D",
   "category": "effects",
   "author": "Craft Flow Official",
-  "version": "1.0.0",
-  "description": "让透明前景主体冲破立体画框并投射真实破框阴影，可选叠加拟声词/标题徽章，直接输出高清破框海报 PNG + 30fps 裸眼 3D 视差摆动 MP4。",
-  "enDescription": "Let transparent foreground subjects break outside a 3D gallery frame with realistic drop shadows and optional SFX badges, exporting a high-res pop-out PNG + 30fps 3D parallax MP4.",
+  "version": "1.1.0",
+  "description": "用背景和透明前景制作破框海报与视差视频。自动处理触边轮廓，导出 PNG 和 30 fps MP4。",
+  "enDescription": "Turn a background and transparent foreground into a pop-out poster and parallax clip. Automatically handle cut edges and export PNG and 30 fps MP4.",
   "runtime": "script",
   "projectScope": "active",
   "entry": "run.py",
@@ -27,13 +27,27 @@
   ],
   "inputs": [
     {
+      "id": "backgroundPath",
+      "label": "背景图",
+      "enLabel": "Background",
+      "type": "image",
+      "required": false
+    },
+    {
+      "id": "foregroundPath",
+      "label": "透明前景 PNG",
+      "enLabel": "Transparent foreground PNG",
+      "type": "image",
+      "required": false
+    },
+    {
       "id": "imagePath",
-      "label": "源图片路径（留空则直接复用当前工程的 Extract RGBA 图层，零 API 耗时）",
-      "enLabel": "Source Image Path (leave blank to reuse current project's Extract RGBA layers with zero API wait)",
+      "label": "单张原图（Nano Banana 3 API 单独计费）",
+      "enLabel": "Single image (billed separately via the Nano Banana 3 API)",
       "type": "image",
       "required": false,
-      "placeholder": "留空复用当前工程图层，或选择/拖入本地图片自动 NB3 拆层",
-      "enPlaceholder": "Leave blank to reuse current layers, or pick a local image for auto NB3 extract"
+      "placeholder": "选择图片或输入路径，运行时调用 NB3 拆层",
+      "enPlaceholder": "Choose an image or enter a path to extract layers with NB3"
     },
     {
       "id": "frameStyle",
@@ -46,6 +60,13 @@
         { "value": "obsidian-gallery", "label": "曜石暗棚美术馆画框（极简暗调 + 琥珀金边）", "enLabel": "Obsidian Gallery Frame (Minimal Dark + Amber Gold)" },
         { "value": "vermilion-editorial", "label": "朱红先锋杂志框（深炭底 + 朱红粗框）", "enLabel": "Vermilion Editorial Frame (Charcoal + Bold Vermilion)" }
       ]
+    },
+    {
+      "id": "protectEdges",
+      "label": "自动优化破框边缘，防止特效在留白处截断",
+      "enLabel": "Protect cut edges during parallax",
+      "type": "boolean",
+      "default": true
     },
     {
       "id": "popScale",
@@ -82,7 +103,7 @@
       "label": "破框标题 / 拟声词徽章（可选）",
       "enLabel": "Pop-Out Badge / SFX Text (optional)",
       "type": "text",
-      "default": "POP 3D!!",
+      "default": "",
       "placeholder": "如：轰!! / 破!! / CRAFT 3D（留空不加文字）",
       "enPlaceholder": "e.g. POP 3D!! / BOOM!! / CRAFT 3D (blank to hide)"
     },
@@ -91,7 +112,7 @@
       "label": "画框底部展签（可选）",
       "enLabel": "Bottom Frame Plaque Caption (optional)",
       "type": "text",
-      "default": "SCENE 01 · NAKED-EYE 3D POP-OUT",
+      "default": "",
       "placeholder": "如：SCENE 01 · 赛博武士",
       "enPlaceholder": "e.g. SCENE 01 · STUDIO EDITION"
     },
@@ -99,6 +120,13 @@
       "id": "renderVideo",
       "label": "同步渲染 30fps 裸眼 3D 视差摆动 MP4（含背景框内裁剪 + 前景破框悬浮）",
       "enLabel": "Also render 30fps Naked-Eye 3D parallax MP4 (clipped backdrop + floating pop-out subject)",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "id": "highQuality",
+      "label": "高清视频（长边 1440 像素，关闭为 960）",
+      "enLabel": "HD video (1440 px long edge, 960 px when off)",
       "type": "boolean",
       "default": true
     },

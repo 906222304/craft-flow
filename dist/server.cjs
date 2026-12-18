@@ -40630,7 +40630,7 @@ function musicProject(projectId) {
 }
 var mediaMonitor = resultMonitor();
 var musicMonitor = resultMonitor();
-var pluginInfo = { name: "craft-flow", version: "0.5.3" };
+var pluginInfo = { name: "craft-flow", version: "0.5.4" };
 var activeCalls = 0;
 var updatePlugin = createUpdater({
   root: import_node_path27.default.resolve(typeof __dirname === "string" ? __dirname : import_node_path27.default.dirname(process.argv[1]), ".."),
@@ -45736,6 +45736,23 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
           ]
         };
       }
+      const popout = pack.source === "builtin" && pack.id === "naked-eye-3d";
+      const pair = popout && (args.inputs?.backgroundPath || args.inputs?.foregroundPath);
+      let localLayers;
+      if (pair) {
+        if (args.inputs.imagePath || args.projectId) {
+          throw new Error("\u672C\u5730\u4E24\u5F20\u56FE\u4F1A\u65B0\u5EFA\u5DE5\u7A0B\uFF0C\u8BF7\u52FF\u540C\u65F6\u6307\u5B9A\u5355\u56FE\u62C6\u5C42 imagePath \u6216\u5DF2\u6709 projectId\u3002");
+        }
+        localLayers = [args.inputs.backgroundPath, args.inputs.foregroundPath].map((file, i) => {
+          if (typeof file !== "string" || !file.trim()) throw new Error("\u8BF7\u540C\u65F6\u9009\u62E9\u80CC\u666F\u548C\u900F\u660E\u524D\u666F PNG\u3002");
+          const imagePath = import_node_path27.default.resolve(expandHome2(file.trim()));
+          if (!import_node_fs26.default.statSync(imagePath).isFile() || !/\.(jpe?g|png|webp)$/i.test(imagePath) || !readImageDimensions(imagePath).width) {
+            throw new Error("\u8BF7\u9009\u62E9\u672C\u5730 PNG\u3001JPEG \u6216 WebP \u56FE\u7247\u3002");
+          }
+          if (i && !/\.png$/i.test(imagePath)) throw new Error("\u524D\u666F\u56FE\u8BF7\u4F7F\u7528\u900F\u660E PNG\u3002");
+          return imagePath;
+        });
+      }
       let prepared;
       try {
         prepared = preflightFlowPack({ pack, rawInputs: args.inputs || {}, dataDir: DATA_DIR, prepareSnapshot: true });
@@ -45756,7 +45773,7 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
         throw err;
       }
       const hasExplicitProjectId = typeof args.projectId === "string" && args.projectId.trim().length > 0;
-      const isNaked3dWithFreshImage = pack.id === "naked-eye-3d" && Boolean(args.inputs?.imagePath);
+      const isNaked3dWithFreshImage = popout && Boolean(args.inputs?.imagePath || localLayers);
       const useActiveScope = hasExplicitProjectId || pack.projectScope === "active" && !isNaked3dWithFreshImage;
       const recordPartialCancelHistory = (targetId, partialData, phaseText) => {
         try {
@@ -45806,6 +45823,9 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
         } else {
           project = createEmptyProject({ title: `Flow \xB7 ${pack.zhName}`, mode: "flows" });
           saveProject(project, false);
+          for (const imagePath of localLayers || []) {
+            ({ project } = await performAddLayer({ projectId: project.id, imagePath, autoCutout: false, signal }));
+          }
         }
         var runResult = await executeFlowPack({
           pack,

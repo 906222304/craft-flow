@@ -151,6 +151,76 @@ class McpStdioClient {
   }
 }
 
+test("Naked-Eye 3D keeps cropped contacts offscreen, finishes short strokes and preserves clear cutouts", () => {
+  execFileSync(getRuntimeHealth().pythonPath || "python3", ["-B", "-c", `
+import runpy, sys, math
+from PIL import Image, ImageDraw
+pack = runpy.run_path(sys.argv[1])
+prepare, place = pack['prepare_layer'], pack['protected_placement']
+art = Image.new('RGBA', (300,400))
+pen = ImageDraw.Draw(art)
+pen.ellipse((90,90,220,320), fill='white')
+art.putpixel((0, 16), (255,255,255,255))
+assert prepare(art) is None
+assert prepare(Image.new("RGBA", art.size, "white")) is None
+pen.rectangle((0,180,120,240), fill='orange')
+pen.rectangle((32,280,56,399), fill='gold')
+pen.line((255, 99, 299, 62), fill='white',width=8)
+original = art.tobytes()
+for flip in (None, Image.Transpose.FLIP_LEFT_RIGHT, Image.Transpose.FLIP_TOP_BOTTOM, Image.Transpose.ROTATE_180):
+    layer = art.transpose(flip) if flip is not None else art
+    plan = prepare(layer)
+    img, pins, (l,t,w,h) = plan
+    assert img.width > w and img.height == h
+    assert img.crop((l,t,l+w,t+h)).tobytes() == layer.tobytes()
+    assert len(pins) == 2
+    for n in range(120):
+        theta = n*math.tau/120
+        for scale,lift in [(1.04,-12), (1.2,5), (1.42,18)]:
+            x,y,sw,sh = place(plan,1080,1440,scale,lift,math.sin(theta),.45*math.sin(theta*2))
+            assert (x<0 and x+sw<1080) if "left" in pins else (x>0 and x+sw>1080)
+            assert (y<0 and y+sh<1440) if "top" in pins else (y>0 and y+sh>1440)
+assert art.tobytes() == original
+pen.rectangle((180,180,299,240),fill='orange')
+plan = prepare(art)
+for d in [-1, 0, 1]:
+    x,y,sw,sh = place(plan,720,960,1.2,5,d,d)
+    assert x<0 and x+sw>720 and y+sh>960
+`, path.join(ROOT, "dist/workflows/naked-eye-3d/run.py")]);
+});
+
+test("Naked-Eye 3D local pair bypasses extraction and preserves the previous project", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cf-popout-test-"));
+  const client = new McpStdioClient(SERVER_BUNDLE, ["--data-dir=" + dir]);
+  t.after(() => { client.close(); fs.rmSync(dir, {recursive: true, force: true}); });
+  await client.init();
+  const workflowId = "naked-eye-3d";
+  const backgroundPath = path.join(dir, "sky.png"), foregroundPath = path.join(dir, "hero.png");
+  makeSamplePng(backgroundPath);
+  makeSamplePng(foregroundPath, "fg");
+  const initial = await client.callTool("studio_create_project", {mode:"extract",title:"Existing"});
+  const projectId = initial.structuredContent.project.id;
+  const previous = path.join(dir, "projects", projectId, "project.json");
+  const before = fs.readFileSync(previous);
+  const pair = { backgroundPath, foregroundPath, renderVideo:false };
+  for (const bad of [{inputs:{backgroundPath}}, {inputs:{...pair, imagePath:backgroundPath}}, {inputs:pair, projectId}]) {
+    const res = await client.callTool("studio_run_flow_pack", {workflowId, ...bad});
+    assert.equal(res.isError,true);
+    assert.match(res.content[0].text,/透明前景|本地两张图/);
+  }
+  assert.deepEqual(fs.readdirSync(path.join(dir, "projects")), [projectId]);
+  const result = await client.callTool("studio_run_flow_pack", {workflowId,inputs:pair});
+  assert.notEqual(result.isError,true,result.content[0].text);
+  const {project,run} = result.structuredContent;
+  assert.notEqual(project.id, projectId);
+  assert.equal(project.layers.length,2);
+  assert.deepEqual(project.layers.map(l=>l.isBackground),[true,false]);
+  assert.deepEqual(fs.readFileSync(project.layers[1].path),fs.readFileSync(foregroundPath));
+  assert.ok(fs.existsSync(run.previewImagePath));
+  assert.ok(!run.videoPath);
+  assert.deepEqual(fs.readFileSync(previous),before);
+});
+
 // ============================================================================
 // 1. SVG Sanitizer XSS & Preservation Tests
 // ============================================================================

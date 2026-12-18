@@ -12,9 +12,8 @@ import math
 import os
 import shutil
 import subprocess
-import sys
 import tempfile
-from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 
 STYLES = {
@@ -98,6 +97,140 @@ def make_drop_shadow(rgba_img: Image.Image, color: tuple, blur_radius: float) ->
     return shadow
 
 
+# Each side is scanned in its own coordinates, with the outermost pixel
+# at x=0. All classification and tip finishing happens once, before motion.
+_FLIP = Image.Transpose
+_SIDES = {
+    "left": None,
+    "right": _FLIP.FLIP_LEFT_RIGHT,
+    "top": _FLIP.TRANSPOSE,
+    "bottom": _FLIP.TRANSVERSE,
+}
+
+
+def edge_runs(column):
+    """Ignore faint antialiasing and isolated pixels, but retain fine ink."""
+    start = None
+    for i, value in enumerate(column + b"\0"):
+        if value >= 80:
+            if start is None:
+                start = i
+        elif start is not None:
+            if i - start >= 2:
+                yield start, i
+            start = None
+
+
+def stroke_extension(edge, runs, pad):
+    """Finish short interrupted strokes using their local tangent and colour.
+
+    A single sampled column is tapered to a point. This is only for narrow
+    contacts, never for a large cut through the body of the subject.
+    """
+    cap = Image.new("RGBA", (pad, edge.height))
+    depth = edge.width - 1
+    samples = list(edge_runs(edge.getchannel("A").crop((depth, 0, depth + 1, edge.height)).tobytes()))
+    for start, end in runs:
+        width = end - start
+        mid = (start + end) / 2
+        near = [(a, b) for a, b in samples if a < end and b > start]
+        a, b = min(near, key=lambda v: abs(sum(v) / 2 - mid), default=(start, end))
+        slope = max(-3, min(3, (mid - (a + b) / 2) / max(1, depth)))
+        length = max(2, min(pad, round(width * .55), round(width * depth / max(1, b - a - width))))
+        strip = edge.crop((0, start, 1, end))
+        for x in range(length):
+            t = (x + .5) / length
+            h = max(1, round(width * (1 - t) ** .75))
+            y = round(mid + slope * (x + .5) - h / 2)
+            cap.alpha_composite(strip.resize((1, h), Image.Resampling.LANCZOS), (pad - x - 1, y))
+    return cap
+
+
+def prepare_layer(fg):
+    """Return (expanded RGBA, pinned sides, original rect) or None for classic placement."""
+    alpha = fg.getchannel("A")
+    if alpha.getextrema()[0] >= 80:
+        return None  # Solid rectangular layers have no cutout contour to follow.
+    pinned, extensions = set(), {}
+    for side, op in _SIDES.items():
+        # Read borders only. Avoid rotating the full-resolution image for each edge.
+        horizontal = side in ("top", "bottom")
+        length, span = (fg.height, fg.width) if horizontal else fg.size
+        depth = min(length, max(2, round(length * .007) + 1))
+        offset = length - depth if side in ("right", "bottom") else 0
+        rect = (offset, 0, offset + depth, span)
+        edge = fg.crop((0, offset, span, offset + depth) if horizontal else rect)
+        if op is not None:
+            edge = edge.transpose(op)
+        runs = list(edge_runs(edge.getchannel("A").crop((0, 0, 1, span)).tobytes()))
+        if not runs:
+            continue
+        widths = [b - a for a, b in runs]
+        if max(widths) >= .05 * span or sum(widths) >= .10 * span:
+            pinned.add(side)
+        else:
+            pad = max(2, min(round(.03 * length), round(max(widths) * .55)))
+            cap = stroke_extension(edge, runs, pad)
+            extensions[side] = (pad, cap.transpose(op) if op is not None else cap)
+    if not extensions:
+        return (fg, pinned, (0, 0, *fg.size)) if pinned else None
+    left, right, top, bottom = (extensions.get(side, (0,))[0] for side in _SIDES)
+    w, h = fg.size
+    canvas = Image.new("RGBA", (w + left + right, h + top + bottom))
+    canvas.paste(fg, (left, top))
+    for side, (_, cap) in extensions.items():
+        origin = {"left": (0, top), "right": (left + w, top),
+                  "top": (left, 0), "bottom": (left, top + h)}[side]
+        canvas.paste(cap, origin)
+    return canvas, pinned, (left, top, w, h)
+
+
+def protected_placement(plan, canvas_w, canvas_h, scale, lift, px, py):
+    """Solve in output coordinates, independently of the moving picture frame."""
+    image, pins, (left, top, w, h) = plan
+    # A wide contact needs overscan; a pair on the same axis needs both edges covered.
+    span = max(.74, min(.98, .965 + .25 * (scale - 1.2))) if pins else min(.91, .71 * scale)
+
+    def axis(size, before, after, motion, offset, pad, original, expanded):
+        fraction = span
+        if before in pins and after in pins:
+            fraction = max(1.07, .71 * scale + .07)
+        elif before not in pins and after not in pins:
+            fraction = min(span, .97 * original / expanded)
+        extent = max(1, round(size * fraction))
+        # Keep each cut beyond the viewport throughout the orbit, including
+        # when manually shifting the subject or increasing parallax depth.
+        gap = max(2, round(size * .009))
+        drift = round(size * .021 * motion)
+        # A pinned edge limits upward movement. Preserve manual lift within the safe range.
+        inset = .034 if before == "left" else .020
+        nudge = 0 if before == "left" else round(size * max(-.012, min(.012, offset + .035)))
+        if before in pins and after in pins:
+            start = (size - extent) // 2 + drift
+        elif before in pins:
+            start = -round(size * inset) + drift + nudge
+        elif after in pins:
+            start = size - extent + round(size * inset) + drift + nudge
+        else:
+            start = round((size - extent) / 2 + size * offset) + drift
+        ratio = extent / original
+        # For a pinned side the constraint points outwards, for a finished
+        # side it points inwards. Two bounds can point the same way.
+        if before in pins:
+            start = min(start, -gap)
+        else:
+            start = max(start, gap + round(pad * ratio))
+        if after in pins:
+            start = max(start, size - extent + gap)
+        else:
+            start = min(start, size - gap - extent - round((expanded - original - pad) * ratio))
+        return start - round(pad * ratio), round(expanded * ratio)
+
+    x, width = axis(canvas_w, "left", "right", px, 0, left, w, image.width)
+    y, height = axis(canvas_h, "top", "bottom", py, -.007 * lift, top, h, image.height)
+    return x, y, width, height
+
+
 def render_popout_frame(
     canvas_w: int,
     canvas_h: int,
@@ -112,6 +245,7 @@ def render_popout_frame(
     caption_text: str,
     parallax_x: float = 0.0,
     parallax_y: float = 0.0,
+    plans=None,
 ) -> Image.Image:
     out = backdrop.copy()
 
@@ -181,7 +315,6 @@ def render_popout_frame(
         # Scale relative to frame size * pop_scale so subject breaks outside frame cleanly
         fg_w = max(8, int(fw * pop_scale * (1.0 + idx * 0.03)))
         fg_h = max(8, int(fh * pop_scale * (1.0 + idx * 0.03)))
-        fg_scaled = fg.resize((fg_w, fg_h), Image.Resampling.LANCZOS)
 
         lift_px = int(fh * (pop_lift_pct / 100.0))
         px_shift = int(parallax_x * fw * 0.065 * depth_factor)
@@ -189,6 +322,14 @@ def render_popout_frame(
 
         paste_x = int(fx0 + (fw - fg_w) / 2 + px_shift)
         paste_y = int(fy0 + (fh - fg_h) / 2 - lift_px + py_shift)
+
+        if plans and plans[idx]:
+            fg = plans[idx][0]
+            paste_x, paste_y, fg_w, fg_h = protected_placement(
+                plans[idx], canvas_w, canvas_h, pop_scale, pop_lift_pct,
+                parallax_x * depth_factor, parallax_y * depth_factor,
+            )
+        fg_scaled = fg.resize((fg_w, fg_h), Image.Resampling.LANCZOS)
 
         # Realistic cast drop-shadow onto frame + outer backdrop
         sh_off_x = int(shadow_depth * 0.65 - parallax_x * 12)
@@ -269,6 +410,15 @@ def main():
     bg_img = Image.open(bg_path).convert("RGBA")
     fg_imgs = [Image.open(p).convert("RGBA") for p in fg_paths]
 
+    if inputs.get("foregroundPath"):
+        low, high = fg_imgs[0].getchannel("A").getextrema()
+        if low == 255 or high == 0:
+            raise RuntimeError("前景需同时包含透明区域和可见内容，请检查 PNG 或对调两张图。")
+
+    protect = inputs.get("protectEdges", True)
+    plans = [prepare_layer(fg) if protect else None for fg in fg_imgs]
+    protected_count = sum(plan is not None for plan in plans)
+
     # Output canvas maintains source aspect ratio with clean even dimensions (<= 1440px)
     src_w, src_h = bg_img.size
     max_side = 1280
@@ -295,7 +445,7 @@ def main():
     hero = render_popout_frame(
         canvas_w, canvas_h, backdrop, bg_img, fg_imgs, style,
         pop_scale, pop_lift, shadow_depth, badge_text, caption_text,
-        parallax_x=0.18, parallax_y=-0.12,
+        parallax_x=0.18, parallax_y=-0.12, plans=plans,
     )
     poster_path = os.path.join(out_dir, "naked_eye_3d_poster.png")
     hero.convert("RGB").save(poster_path, "PNG")
@@ -306,50 +456,47 @@ def main():
     if render_video:
         fps = 30
         total_frames = duration_sec * fps
-        # Render video at up to 960px long edge for fast silky H.264 output
-        v_scale = min(1.0, 960 / max(canvas_w, canvas_h))
-        vw = max(480, int(canvas_w * v_scale))
-        vh = max(480, int(canvas_h * v_scale))
-        vw -= vw % 2
-        vh -= vh % 2
+        # Preserve the native aspect ratio even for unusually tall or wide art.
+        long_edge = 1440 if inputs.get("highQuality", True) else 960
+        v_scale = long_edge / max(canvas_w, canvas_h)
+        video_factor = long_edge / max(src_w, src_h)
+        vw = max(2, 2 * round(src_w * video_factor / 2))
+        vh = max(2, 2 * round(src_h * video_factor / 2))
         v_backdrop = build_backdrop(vw, vh, style)
-        v_bg = bg_img.resize((max(16, int(bg_img.width * v_scale)), max(16, int(bg_img.height * v_scale))), Image.Resampling.LANCZOS)
-        v_fgs = [
-            f.resize((max(16, int(f.width * v_scale)), max(16, int(f.height * v_scale))), Image.Resampling.LANCZOS)
-            for f in fg_imgs
-        ]
 
         video_warning = ""
-        tmp_frames = tempfile.mkdtemp(prefix="cf-naked3d-")
+        candidate_video_path = os.path.join(out_dir, "naked_eye_3d_motion.mp4")
+        ffmpeg_bin = os.environ.get("CRAFT_FLOW_FFMPEG") or shutil.which("ffmpeg") or "ffmpeg"
         try:
-            for i in range(total_frames):
-                t = i / total_frames
-                # Smooth figure-8 / orbit sway that maximizes naked-eye 3D depth perception!
-                px = math.sin(t * 2.0 * math.pi)
-                py = math.sin(t * 4.0 * math.pi) * 0.45
-                frame = render_popout_frame(
-                    vw, vh, v_backdrop, v_bg, v_fgs, style,
-                    pop_scale, pop_lift, shadow_depth * v_scale, badge_text, caption_text,
-                    parallax_x=px, parallax_y=py,
-                )
-                frame.convert("RGB").save(os.path.join(tmp_frames, f"f_{i:04d}.jpg"), "JPEG", quality=92)
-
-            candidate_video_path = os.path.join(out_dir, "naked_eye_3d_motion.mp4")
-            ffmpeg_bin = os.environ.get("CRAFT_FLOW_FFMPEG") or shutil.which("ffmpeg") or "ffmpeg"
-            subprocess.run(
-                [
-                    ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-y",
-                    "-framerate", str(fps),
-                    "-i", os.path.join(tmp_frames, "f_%04d.jpg"),
-                    "-c:v", "libx264", "-pix_fmt", "yuv420p",
-                    "-movflags", "+faststart", "-crf", "18",
-                    candidate_video_path,
-                ],
-                check=True,
-                timeout=120,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.PIPE,
-            )
+            # Stream lossless frames directly. No intermediate JPEG colour shift or frame directory.
+            with tempfile.TemporaryFile() as log, subprocess.Popen(
+                [ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-y",
+                 "-f", "rawvideo", "-pixel_format", "rgb24", "-video_size", f"{vw}x{vh}",
+                 "-framerate", str(fps), "-i", "-", "-an", "-c:v", "libx264",
+                 "-vf", "scale=out_color_matrix=bt709,format=yuv420p",
+                 "-colorspace", "bt709", "-color_trc", "bt709", "-color_primaries", "bt709",
+                 "-movflags", "+faststart", "-crf", "16", candidate_video_path],
+                stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=log,
+            ) as encoder:
+                try:
+                    for i in range(total_frames):
+                        t = i / total_frames
+                        # Close the orbit after the final frame without duplicating frame zero.
+                        px = math.sin(t * 2.0 * math.pi)
+                        py = math.sin(t * 4.0 * math.pi) * 0.45
+                        frame = render_popout_frame(
+                            vw, vh, v_backdrop, bg_img, fg_imgs, style,
+                            pop_scale, pop_lift, shadow_depth * v_scale, badge_text, caption_text,
+                            parallax_x=px, parallax_y=py, plans=plans,
+                        )
+                        encoder.stdin.write(frame.convert("RGB").tobytes())
+                    encoder.stdin.close()
+                    if encoder.wait(timeout=120):
+                        log.seek(0)
+                        raise RuntimeError(log.read().decode("utf-8", "replace")[-240:] or "FFmpeg failed")
+                finally:
+                    if encoder.poll() is None:
+                        encoder.kill()
             video_path = candidate_video_path
             outputs.append({"kind": "video", "label": f"裸眼 3D 视差摆动 MP4 ({duration_sec}s)", "path": video_path})
         except Exception as vid_err:
@@ -359,15 +506,14 @@ def main():
             if isinstance(err_msg, (bytes, bytearray)):
                 err_msg = err_msg.decode("utf-8", errors="ignore").strip()[-240:]
             video_warning = str(err_msg or vid_err)[:240]
-        finally:
-            shutil.rmtree(tmp_frames, ignore_errors=True)
     else:
         video_warning = ""
 
     result = {
         "summary": (
             f"破框裸眼 3D 渲染完成（{canvas_w}×{canvas_h}，前景层数 {len(fg_imgs)}，风格={style_key}，溢出倍率={pop_scale:.2f}x"
-            + (f"，含 {duration_sec}s 30fps 动态 MP4" if video_path else "")
+            + (f"，已优化触边前景 {protected_count} 层" if protected_count else "")
+            + (f"，含 {duration_sec}s {vw}×{vh} 30fps 动态 MP4" if video_path else "")
             + (f"；⚠️ 动态 MP4 生成失败，已保留 3D 海报：{video_warning}" if video_warning else "")
             + "）"
         ),

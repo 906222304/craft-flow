@@ -255,6 +255,12 @@ For Lyria 4, start from a text prompt alone or add at most one of these inputs.
   otherwise packs default to `projectScope="new"` so running a pack never wipes
   an active project's layers (`naked-eye-3d` uses `projectScope="active"` when
   reusing current Extract layers).
+  In built-in `naked-eye-3d` 1.1.0, use `inputs.backgroundPath` and
+  `inputs.foregroundPath` (transparent PNG) together for a local render in
+  a new project. Omit `projectId` and `inputs.imagePath` for this mode.
+  For an existing project, pass its ID and leave all three image paths blank.
+  Single-image `inputs.imagePath` invokes separately billed NB3 extraction.
+  Edge protection and HD video are on by default (`protectEdges`, `highQuality`).
   In v1.1.0 of `sticker-to-reel`, `old-photo-revive` and `formfill-title-intro`,
   `inputs.addMusic` enables scoring and `inputs.musicModel` defaults to
   `lyria-3.5`. Sticker Reel enables music by default. Check installed inputs

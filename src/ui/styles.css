@@ -2405,12 +2405,6 @@ input[type="range"]::-webkit-slider-thumb:hover {
   align-items: start;
 }
 
-@media (max-width: 960px) {
-  .cf-flow-runner-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 .cf-flow-toggle {
   display: flex;
   align-items: center;
@@ -2430,6 +2424,20 @@ input[type="range"]::-webkit-slider-thumb:hover {
   height: 14px;
   flex-shrink: 0;
 }
+
+.cf-result-frame.cf-pop-preview { display: grid; place-items: center; height: clamp(280px, 56vh, 580px); color: var(--cf-text-2); font-size: 12px; }
+.cf-result-frame.cf-pop-preview img { grid-area: 1/1; width: 100%; height: 100%; min-height: 0; max-height: clamp(280px, 56vh, 580px); object-fit: contain; }
+.cf-pop-modes { align-self: flex-start; max-width: 100%; flex-wrap: wrap; }
+.cf-pop-pair { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; margin-bottom: 5px; }
+.cf-pop-file {
+  display: grid; place-items: center; gap: 3px; padding: 8px; cursor: pointer;
+  color: var(--cf-text); background: var(--cf-raised); border: 1px dashed var(--cf-line);
+  border-radius: var(--cf-r-sm); min-width: 0; font: inherit;
+}
+.cf-pop-file:hover, .cf-pop-file:focus-visible { border-color: var(--cf-accent); }
+.cf-pop-file img, .cf-pop-file svg { height: 64px; width: 100%; object-fit: contain; }
+.cf-pop-file svg { width: 23px; }
+.cf-pop-file small { max-width: 100%; color: var(--cf-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .cf-trust-gate {
   display: flex;
@@ -3011,6 +3019,10 @@ input[type="range"]::-moz-range-thumb {
 .cf-flow-runner-grid {
   grid-template-columns: minmax(300px, 0.92fr) minmax(340px, 1.2fr);
   gap: 16px;
+}
+
+@media (max-width: 960px) {
+  .cf-flow-runner-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ── Flow cards (installed shelf) ── */

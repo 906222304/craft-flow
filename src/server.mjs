@@ -188,7 +188,7 @@ function musicProject(projectId) {
 }
 const mediaMonitor=resultMonitor();
 const musicMonitor=resultMonitor();
-const pluginInfo = { name: "craft-flow", version: "0.5.3" };
+const pluginInfo = { name: "craft-flow", version: "0.5.4" };
 let activeCalls = 0;
 const updatePlugin = createUpdater({
   root: path.resolve(typeof __dirname === "string" ? __dirname : path.dirname(process.argv[1]), ".."),
@@ -5628,6 +5628,25 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
         };
       }
 
+      // A local pair never enters the paid single-image pre-step or mutates an existing project.
+      const popout = pack.source === "builtin" && pack.id === "naked-eye-3d";
+      const pair = popout && (args.inputs?.backgroundPath || args.inputs?.foregroundPath);
+      let localLayers;
+      if (pair) {
+        if (args.inputs.imagePath || args.projectId) {
+          throw new Error("本地两张图会新建工程，请勿同时指定单图拆层 imagePath 或已有 projectId。");
+        }
+        localLayers = [args.inputs.backgroundPath, args.inputs.foregroundPath].map((file, i) => {
+          if (typeof file !== "string" || !file.trim()) throw new Error("请同时选择背景和透明前景 PNG。");
+          const imagePath = path.resolve(expandHome(file.trim()));
+          if (!fs.statSync(imagePath).isFile() || !/\.(jpe?g|png|webp)$/i.test(imagePath) || !readImageDimensions(imagePath).width) {
+            throw new Error("请选择本地 PNG、JPEG 或 WebP 图片。");
+          }
+          if (i && !/\.png$/i.test(imagePath)) throw new Error("前景图请使用透明 PNG。");
+          return imagePath;
+        });
+      }
+
       // Preflight trust gate, required inputs, AND verified L2 snapshot BEFORE creating any new project on disk!
       let prepared;
       try {
@@ -5651,7 +5670,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
 
       // Respect projectScope ("new" by default so running a Flow Pack NEVER wipes user's carefully edited layers!)
       const hasExplicitProjectId = typeof args.projectId === "string" && args.projectId.trim().length > 0;
-      const isNaked3dWithFreshImage = pack.id === "naked-eye-3d" && Boolean(args.inputs?.imagePath);
+      const isNaked3dWithFreshImage = popout && Boolean(args.inputs?.imagePath || localLayers);
       const useActiveScope =
         hasExplicitProjectId || (pack.projectScope === "active" && !isNaked3dWithFreshImage);
 
@@ -5706,6 +5725,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
         } else {
           project = createEmptyProject({ title: `Flow · ${pack.zhName}`, mode: "flows" });
           saveProject(project, false);
+          for (const imagePath of localLayers || []) {
+            ({ project } = await performAddLayer({ projectId: project.id, imagePath, autoCutout: false, signal }));
+          }
         }
 
         var runResult = await executeFlowPack({

@@ -331,6 +331,45 @@ function renderCreateDrawer(host: PanelHost): string {
   `;
 }
 
+// Source choice is local to the current project. Never carry a paid path across modes.
+function popoutSource(state: any, pack: any) {
+  if (pack.source !== "builtin" || pack.id !== "naked-eye-3d") return null;
+  const id = state.project?.id || "";
+  if (state.popoutDraft?.id !== id) {
+    const hasLayers = state.project?.layers?.filter((l: any) => l.visible !== false && l.path).length >= 2;
+    state.popoutDraft = { id, mode: hasLayers ? "layers" : "pair" };
+    const values = getDraftValues(state, pack);
+    values.imagePath = values.backgroundPath = values.foregroundPath = "";
+  }
+  return state.popoutDraft;
+}
+
+function renderPopoutSource(host: PanelHost, draft: any, vals: any) {
+  const { state, esc, basename, icons } = host;
+  const count = state.project?.layers?.filter((l: any) => l.visible !== false && l.path).length || 0;
+  const modes = [["pair", t("本地两张图", "Local pair")], ["layers", t("当前图层", "Layers")], ["api", t("单图拆层 · API", "Extract · API")]];
+  const tabs = modes.map(([key, title]) =>
+    `<button class="cf-seg-btn ${draft.mode === key ? "is-active" : ""}" data-pop-source="${key}" aria-pressed="${draft.mode === key}">${title}</button>`).join("");
+  const file = (id: string, title: string, accept: string) => {
+    const source = draft[id]?.preview;
+    return `<button class="cf-pop-file" data-wf-upload="${id}">
+      ${source ? `<img src="${esc(source)}" alt=""/>` : icons.plus}
+      <span>${title}</span><small>${vals[id] ? esc(draft[id]?.name || basename(vals[id])) : t("选择文件", "Choose file")}</small>
+    </button><input type="file" data-wf-file="${id}" accept="${accept}" hidden/>`;
+  };
+  let body = "";
+  if (draft.mode === "pair") {
+    body = `<div class="cf-pop-pair">
+      ${file("backgroundPath", t("背景图", "Background"), "image/png,image/jpeg,image/webp")}
+      ${file("foregroundPath", t("透明前景 PNG", "Transparent PNG"), "image/png")}
+    </div><small>${t("建议使用相同比例的图片。本地合成，新建工程，不调用 API。", "Use matching aspect ratios. Renders locally in a new project without API calls.")}</small>`;
+  } else if (draft.mode === "layers") {
+    body = count >= 2 ? t(`复用当前工程的 ${count} 个可见图层。最底层作背景，其余作透明前景。`,
+      `Reuse ${count} visible layers. The bottom layer is the background.`) : t("需要至少两个可见图层。也可以选择本地两张图。", "Show at least two layers or choose Local pair.");
+  }
+  return `<div class="cf-seg cf-pop-modes">${tabs}</div>${body ? `<div class="cf-flow-context-pill">${body}</div>` : ""}`;
+}
+
 function renderInstalledRunner(host: PanelHost, workflows: any[]): string {
   const { state, esc, basename, icons } = host;
   const plazaPacks: any[] = state.plaza?.packs || [];
@@ -351,11 +390,14 @@ function renderInstalledRunner(host: PanelHost, workflows: any[]): string {
   const vals = getDraftValues(state, activePack);
   const matchingRuns = (proj?.workflowRuns || []).filter((r: any) => r.workflowId === activePack.id);
   // Strictly attribute results to THIS workflow only (never borrow another pack's output!)
-  const latestRun = matchingRuns[matchingRuns.length - 1] || null;
+  const source = popoutSource(state, activePack);
+  const pairMode = source?.mode === "pair";
+  const latestRun = pairMode ? null : matchingRuns[matchingRuns.length - 1] || null;
   const imgUrl = latestRun?.previewImagePath ? state.imageCache.get(latestRun.previewImagePath) : null;
   const vidUrl = latestRun?.videoPath ? state.imageCache.get(latestRun.videoPath) : null;
 
   const formFields = (activePack.inputs || [])
+    .filter((f: any) => !source || f.type !== "image" || (source.mode === "api" && f.id === "imagePath"))
     .map((f: any) => {
       const cur = vals[f.id] ?? "";
       const fLabel = isEn() ? f.enLabel || f.label : f.label || f.enLabel;
@@ -453,7 +495,7 @@ function renderInstalledRunner(host: PanelHost, workflows: any[]): string {
       : "";
 
   const scopePill =
-    activePack.projectScope === "active"
+    activePack.projectScope === "active" && (!source || source.mode === "layers")
       ? `<span class="cf-layer-badge mono" title="${esc(
           t("此工作流可复用当前活跃工程图层，并在运行前自动备份", "Reuses layers from the active project with an automatic pre-run backup")
         )}">${t("作用于当前工程", "Active Project")}</span>`
@@ -461,13 +503,7 @@ function renderInstalledRunner(host: PanelHost, workflows: any[]): string {
           t("运行将自动新建独立工程，不会覆盖现有精修图层", "Creates an isolated new project without modifying your current layers")
         )}">${t("独立新工程", "New Project")}</span>`;
 
-  const extractHint =
-    activePack.id === "naked-eye-3d" && proj?.layers?.length >= 2
-      ? `<div class="cf-flow-context-pill">${t(
-          `已检测到当前工程含 <strong>${proj.layers.length} 个 Extract RGBA 图层</strong> — 图片路径留空可直接零成本生成破框裸眼 3D！`,
-          `Detected <strong>${proj.layers.length} Extract RGBA layers</strong> in this project — leave Image Path blank to render Naked-Eye 3D at zero API cost.`
-        )}</div>`
-      : "";
+  const extractHint = source ? renderPopoutSource(host, source, vals) : "";
 
   const activeTitle = pickPackTitle(activePack);
   const runnerHeading = isEn()
@@ -495,7 +531,7 @@ function renderInstalledRunner(host: PanelHost, workflows: any[]): string {
         </div>
 
         <div class="mono" style="font-size:10px;color:var(--cf-text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-          ${esc(activePack.author)} · v${esc(activePack.version)} · ${esc(activePack.manifestPath)}
+          ${esc(activePack.author)} · v${esc(activePack.version)}${source ? "" : " · " + esc(activePack.manifestPath)}
         </div>
 
         ${extractHint}
@@ -516,6 +552,15 @@ function renderInstalledRunner(host: PanelHost, workflows: any[]): string {
       </div>
 
       <div class="cf-card">
+        ${pairMode ? `
+          <h4 class="cf-card-title">${t("图层预览", "Layer preview")}</h4>
+          <p class="cf-card-sub">${t("先确认背景和前景的位置。运行后，在这里查看破框效果。", "Check layer alignment here before rendering the pop-out effect.")}</p>
+          <div class="cf-result-frame cf-pop-preview">
+            ${!source.backgroundPath && !source.foregroundPath ? esc(t("选择背景和透明前景后预览", "Choose images to preview the layers")) : ""}
+            ${["backgroundPath", "foregroundPath"].map((key) => source[key] ?
+              `<img src="${esc(source[key].preview)}" alt="${esc(source[key].name)}"/>` : "").join("")}
+          </div>
+        ` : `
         <div class="cf-card-head">
           <div>
             <h4 class="cf-card-title" style="font-size:13px;">${t("工作流产出预览 & 跨模块流转", "Output Preview & Handoff")}</h4>
@@ -542,6 +587,7 @@ function renderInstalledRunner(host: PanelHost, workflows: any[]): string {
             : ""
         }
 
+        `}
         ${
           latestRun?.outputs?.length
             ? `
@@ -990,6 +1036,15 @@ export function bindFlowsEvents(host: PanelHost) {
 
   if (activePack && state.flowsTab !== "plaza") {
     const vals = getDraftValues(state, activePack);
+    const source = popoutSource(state, activePack);
+    document.querySelectorAll<HTMLButtonElement>("[data-pop-source]").forEach((el) => {
+      el.onclick = () => {
+        if (!source || el.dataset.popSource === source.mode) return;
+        source.mode = el.dataset.popSource;
+        vals.imagePath = "";
+        render();
+      };
+    });
 
     document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("[data-wf-input]").forEach((el) => {
       const evName = el.tagName === "SELECT" ? "change" : "input";
@@ -1037,6 +1092,10 @@ export function bindFlowsEvents(host: PanelHost) {
           return;
         }
         const fid = inp.dataset.wfFile!;
+        if (source?.mode === "pair" && (fid === "foregroundPath" ? f.type !== "image/png" : !["image/png", "image/jpeg", "image/webp"].includes(f.type))) {
+          return toast(t("背景支持 PNG、JPEG 或 WebP，透明前景请选择 PNG。", "Use PNG, JPEG or WebP for the background and a transparent PNG for the foreground."), "error");
+        }
+        const scrollTop = document.querySelector(".cf-module-main")?.scrollTop;
         try {
           const dataUrl = await new Promise<string>((resolve, reject) => {
             const r = new FileReader();
@@ -1049,9 +1108,13 @@ export function bindFlowsEvents(host: PanelHost) {
             name: f.name,
             dataUrl,
           });
+          if (source && (source !== state.popoutDraft || (fid === "imagePath" ? source.mode !== "api" : source.mode !== "pair"))) return;
           vals[fid] = uploaded.path;
+          if (source?.mode === "pair") source[fid] = { name: f.name, preview: dataUrl };
           toast(t(`已载入图片：${f.name}`, `Loaded image: ${f.name}`), "info");
           render();
+          const panel = document.querySelector(".cf-module-main");
+          if (source && panel && scrollTop != null) panel.scrollTop = scrollTop;
         } catch (err: any) {
           toast(err?.message || t("上传图片失败", "Failed to upload image"), "error");
         }
@@ -1059,21 +1122,33 @@ export function bindFlowsEvents(host: PanelHost) {
     });
 
     document.getElementById("btn-wf-run")?.addEventListener("click", async () => {
-      // Respect projectScope: only reuse current active project for explicit projectScope='active' packs (like naked-eye-3d with no new imagePath)!
-      const reuseActive =
-        activePack.projectScope === "active" &&
-        !(activePack.id === "naked-eye-3d" && Boolean(vals.imagePath));
+      const inputs = { ...vals };
+      if (source) {
+        if (source.mode !== "api") inputs.imagePath = "";
+        if (source.mode !== "pair") inputs.backgroundPath = inputs.foregroundPath = "";
+        if (source.mode === "pair" && (!inputs.backgroundPath || !inputs.foregroundPath)) {
+          return toast(t("请选择背景和透明前景 PNG。", "Choose a background and a transparent PNG."), "error");
+        }
+        if (source.mode === "api" && !(inputs.imagePath || "").trim()) {
+          return toast(t("请先选择用于拆层的原图。", "Choose a source image first."), "error");
+        }
+        if (source.mode === "layers" && !(state.project?.layers?.filter((l: any) => l.visible !== false && l.path).length >= 2)) {
+          return toast(t("至少需要两个可见图层。", "At least two visible layers are required."), "error");
+        }
+      }
+      const reuseActive = activePack.projectScope === "active" && (!source || source.mode === "layers");
       setBusy(
         t(`正在运行工作流「${activePack.zhName}」`, `Running "${pickPackTitle(activePack)}"`),
         reuseActive
           ? t("作用于当前工程（运行前已自动备份）", "Running on active project (auto-backed up before run)")
-          : t("正在独立新工程中运行工作流（不覆盖当前工程图层）", "Running in an isolated new project (current layers preserved)")
+          : t("正在独立新工程中运行工作流（不覆盖当前工程图层）", "Running in an isolated new project (current layers preserved)"),
+        source && source.mode !== "api" ? t("本地渲染", "Local render") : undefined
       );
       try {
         const res = await callTool("studio_run_flow_pack", {
           workflowId: activePack.id,
           ...(reuseActive && state.project?.id ? { projectId: state.project.id } : {}),
-          inputs: vals,
+          inputs,
         });
         hydrate({ ...res, requestedMode: "flows", requestedFlowsTab: "installed", forceRefresh: true });
         if (res.run?.previewImagePath) await ensureAsset(res.run.previewImagePath);

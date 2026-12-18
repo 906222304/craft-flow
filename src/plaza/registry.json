@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "registryName": "Craft Flow 首发工作流广场",
   "enRegistryName": "Craft Flow Launch Workflow Plaza",
-  "updatedAt": "2026-12-16",
+  "updatedAt": "2026-12-18",
   "categories": [
     { "id": "all", "label": "全部精选", "enLabel": "All Featured" },
     { "id": "effects", "label": "立体 3D", "enLabel": "3D & FX" },
@@ -21,14 +21,14 @@
       "runtime": "script",
       "entry": "run.py",
       "author": "Craft Flow Official",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "featured": true,
       "tags": ["裸眼3D", "破框漫画", "海报+MP4"],
       "enTags": ["Naked-Eye 3D", "Pop-Out", "Poster + MP4"],
       "useCase": "适合漫画角色破框、商品立体宣发、高传播社媒动态海报",
       "enUseCase": "Great for pop-out character art, 3D product teasers & viral motion posters",
-      "description": "让透明前景主体冲破立体画框并投射真实破框阴影，直接输出高清破框海报 PNG + 30fps 裸眼 3D 视差摆动 MP4。",
-      "enDescription": "Let transparent foreground subjects break outside a 3D gallery frame with realistic drop shadows, exporting a high-res pop-out PNG + 30fps 3D parallax MP4.",
+      "description": "用背景和透明前景制作破框海报与视差视频。自动处理触边轮廓，导出 PNG 和 30 fps MP4。",
+      "enDescription": "Turn a background and transparent foreground into a pop-out poster and parallax clip. Automatically handle cut edges and export PNG and 30 fps MP4.",
       "builtin": true
     },
     {

@@ -2,7 +2,13 @@
 
 本清单供测试人员使用。首次安装请按照[快速上手](./WINDOWS_QUICKSTART.md)复制插件文件夹。两个 Windows 组件尚未签名。若 Windows 或单位策略阻止运行，请记录提示并停止，保持安全保护开启。
 
-## 0.5.3 预览版复测
+## 0.5.4 预览版复测
+
+**[下载机甲示例素材](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.4-windows-preview/Craft-Flow-Mecha-Sample.zip)**　解压后打开 **工作流 → 破框裸眼 3D → 本地两张图**，把 `01-sky.jpg` 放进背景，`02-mecha.png` 放进透明前景。保持自动优化边缘和高清选项开启，点击运行即可在本机导出海报和 4 秒视频。需 Python 3、Pillow 9.1+ 和带 libx264 的 FFmpeg。此模式不调用生成 API。只有选择「单图拆层 · API」才会请求单独计费的 Nano Banana 3。
+
+确认两个文件都已预览，本地渲染后重新打开工程，核对背景、前景、海报和 30 fps 的 MP4。使用这组素材时默认导出为 1080 × 1440。
+
+### 网页兼容性回归
 
 在 Chrome 159 繁体中文界面中，打开原项目的「所有媒體」，检查账号与余额。输入框留空，分别查看图片和视频报价。确认切换模式后不再出现 `CONTROL`，并核对模型、显示比例及每次所需点数。到报价为止，不提交生成。Flow Music 可在原对话链接自带 `?t=true` 时检查连接，无需发送。新控件已做模拟测试，仍待真实页面复测。
 
@@ -42,9 +48,9 @@ Windows 11 已用 0.5.1 插件服务在已登录的 Chats 项目提交一张报�
 
 ## 音乐控件只读检查
 
-在常用 Chrome 里打开 [Flow Music 工作室](https://www.flowmusic.app/session)，按官网提示登录。确认原对话和曲库已加载，保持这个标签页选中，窗口未最小化。用 0.5.3 预览包里的 `.\verify-windows.ps1 -Music` 单独检查。Profile、Composer、Producer 和 Settings 各显示 1 表示四项控件可见。它不会打开设置、填写草稿、发送或下载。没有已登录的对话时可跳过此项。
+在常用 Chrome 里打开 [Flow Music 工作室](https://www.flowmusic.app/session)，按官网提示登录。确认原对话和曲库已加载，保持这个标签页选中，窗口未最小化。用 0.5.4 预览包里的 `.\verify-windows.ps1 -Music` 单独检查。Profile、Composer、Producer 和 Settings 各显示 1 表示四项控件可见。它不会打开设置、填写草稿、发送或下载。没有已登录的对话时可跳过此项。
 
-In the 0.5.3 preview, open the [studio](https://www.flowmusic.app/session) in regular Chrome, wait for the original chat and library to load and run `.\verify-windows.ps1 -Music`. A count of 1 for each control verifies visibility only. It never opens menus, writes a draft, sends or downloads.
+In the 0.5.4 preview, open the [studio](https://www.flowmusic.app/session) in regular Chrome, wait for the original chat and library to load and run `.\verify-windows.ps1 -Music`. A count of 1 for each control verifies visibility only. It never opens menus, writes a draft, sends or downloads.
 
 ## 可选诊断
 
@@ -74,7 +80,11 @@ In the 0.5.3 preview, open the [studio](https://www.flowmusic.app/session) in re
 
 ## English
 
-**0.5.3 retest** · In Chrome 159 with Traditional Chinese controls, open All media and check the account balance. Request one image quote and one video quote. Check the model, aspect ratio and cost for each mode and report any `CONTROL` error. Leave the composer empty. Check Flow Music with a conversation URL ending in `?t=true`. Stop before sending anything. These changes have been tested with simulated controls and still need confirmation on live pages.
+**0.5.4 retest**
+
+**[Download the two mecha images](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.4-windows-preview/Craft-Flow-Mecha-Sample.zip)**. Unzip the sample and open **Workflows → Naked-Eye 3D → Local pair**. Use `01-sky.jpg` as the background and `02-mecha.png` as the transparent foreground. Keep edge protection and HD on and run the pack for a poster and a four-second MP4. Local rendering uses Python 3, Pillow 9.1+ and FFmpeg with libx264. Only single-image extraction calls the separately billed Nano Banana 3 API. Reopen the project and check the two layers, poster and 1080 × 1440 MP4 at 30 fps.
+
+In Chrome 159 with Traditional Chinese controls, open All media and check the account balance. Request one image quote and one video quote. Check the model, aspect ratio and cost for each mode and report any `CONTROL` error. Leave the composer empty. Check Flow Music with a conversation URL ending in `?t=true`. Stop before sending anything. These changes have been tested with simulated controls and still need confirmation on live pages.
 
 On Windows 11, the 0.5.1 plugin service submitted one image quoted at zero credits in a signed-in Chats project. It imported the image as a layer in about 52 seconds and reopened it after a service restart. First sign-in, paid generation and automatic return of newly generated videos and music still need device testing. The service ran in isolation without panel clicks. After restart the project had one 2720 × 1530 layer with the original checksum and no pending tasks. A separate simulation covered temporary site errors after submission. Keep the original project open, check **Tasks** and avoid retrying during the 30-minute window.
 

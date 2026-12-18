@@ -15,9 +15,9 @@
 
 <a id="lyria-4"></a>
 
-## Score a clip with Lyria 4 · Mac 0.5.3 and Windows 0.5.3 preview
+## Score a clip with Lyria 4 · Mac 0.5.4 and Windows 0.5.4 preview
 
-**This section applies to Mac 0.5.3 and Windows 0.5.3 preview. Flow Music in Chrome is experimental.** Select **Audio** in the sidebar and choose a source in **Audio Studio**.
+**This section applies to Mac 0.5.4 and Windows 0.5.4 preview. Flow Music in Chrome is experimental.** Select **Audio** in the sidebar and choose a source in **Audio Studio**.
 
 ### Flow Music without an API key
 
@@ -104,7 +104,7 @@ In **Flows → Plaza**, review a pack’s source and options before running it. 
 
 | Pack | Output | API use |
 | --- | --- | --- |
-| `naked-eye-3d` | Pop-out poster and optional 30 fps MP4 | Leave the source empty to reuse existing layers locally. A new image triggers API extraction. |
+| `naked-eye-3d` | Pop-out poster and optional 30 fps MP4 | Local pair and Layers render locally. Extract uses a separately billed API. |
 | `ecommerce-studio` | Product cutout, studio backdrop and lighting | Extraction, editing and Polish |
 | `xhs-vertical-cover` | Editable 3:4 cover | SVG generation |
 | `mini-city-diorama` | Miniature city with an orbiting camera | Layer generation, followed by local rendering |
@@ -112,6 +112,16 @@ In **Flows → Plaza**, review a pack’s source and options before running it. 
 | `formfill-title-intro` | 16:9 title with camera motion | Lettering and optional music |
 | `x-article-cover` | Editable 5:2, 16:9 or square cover | SVG generation and optional Polish |
 | `sticker-to-reel` | Sticker sheet cut into a short video | Sticker generation and optional music, enabled by default |
+
+### Make a pop-out clip from two images
+
+[Mecha sample images](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.4/Craft-Flow-Mecha-Sample.zip)
+
+In built-in pack 1.1.0, choose **Workflows → Naked-Eye 3D → Local pair**. Select a background and a transparent foreground PNG, ideally aligned at the same dimensions. Check the preview and run the pack to create a new project with a poster and optional silent video. Choose **Layers** to reuse a project with the lowest visible layer as the background. Only **Extract · API** requests Nano Banana 3.
+
+Edge protection reads the alpha channel. It keeps wide cuts beyond the canvas during motion and tapers short strokes. It cannot recover missing parts. Turn it off for the original composition. Video requires FFmpeg and defaults to 30 fps with a 1440 px long edge, or 960 px with HD off.
+
+For `run_flow_pack`, set both `inputs.backgroundPath` and `inputs.foregroundPath` and omit `projectId` and `imagePath`. Set `protectEdges` or `highQuality` to `false` to disable edge protection or HD. To reuse a project, supply only its `projectId` and render settings.
 
 ### Build a pack
 
@@ -154,6 +164,6 @@ If the plugin cannot find a tool, check the environment used by the plugin servi
 
 **Why did import fail?** The Google Flow panel accepts PNG, JPEG and WebP up to 6 MiB and MP4 up to 128 MiB. For larger images, use a local path in a tool that accepts one. SVG projects have a 128 MiB disk limit, a 6 MiB per-image limit and a 7,500,000-byte transfer budget for the SVG text after separating large rasters. Simplify very large paths if the SVG still exceeds this budget.
 
-**Missing FFmpeg on Mac?** Mac 0.5.3 also checks `~/.local/bin` for ffmpeg and ffprobe. Keep both executables in the same folder and restart the Craft Flow service. Use **Settings → Copy diagnostics** to check detection.
+**Missing FFmpeg on Mac?** Mac 0.5.4 also checks `~/.local/bin` for ffmpeg and ffprobe. Keep both executables in the same folder and restart the Craft Flow service. Use **Settings → Copy diagnostics** to check detection.
 
 **Why did saving or export fail?** For `UNSUPPORTED_STORAGE`, choose local storage with hard link support. For MP4 export, check that FFmpeg can decode the source. Valid WebM or QuickTime sources can be transcoded. Renaming a damaged clip will not repair it.
