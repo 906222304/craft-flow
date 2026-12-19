@@ -270,7 +270,7 @@ export function flowStudioPanel(host: FlowHost) {
         const message = step === "macUseWindow"
           ? t("请在要使用的 Chrome 窗口打开 flow.google.com，将首页放在最前面，再点「使用当前 Flow 窗口」。","Open flow.google.com in your preferred Chrome window and bring the home page to the front. Then choose Use current Flow window again.")
           : step === "macSelect"
-          ? t("请把要连接的项目素材库放在 Chrome 最前面，再点「连接当前项目」。","Bring the project library to the front in Chrome, then choose Connect current project.")
+          ? t("请在 Flow 左侧选择「所有媒体」，把该项目窗口放在 Chrome 最前面，再点「连接当前项目」。","Select All media in the Flow sidebar, bring that Chrome window to the front, then choose Connect current project.")
           : step === "macCreate" ? t("还没收到项目创建结果。请先检查原窗口，避免重复新建。","Project creation is unconfirmed. Check the original window before creating anything else.")
           : err.message || t("请打开 Chrome 后再试。","Open Chrome and try again.");
         if (!permission) {

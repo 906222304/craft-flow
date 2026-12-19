@@ -1062,6 +1062,10 @@ int main(int argc, char **argv) {
       require(route(music + L"?t=true") == Route::Music && route(music + L"/?t=true") == Route::Music &&
               route(music + L"?T=TRUE") == Route::Other && route(music + L"?t=true&x=1") == Route::Other &&
               route(L"https://flow.google.com/project/" + id + L"?t=true") == Route::Other, "PAGE");
+      require(chatLabel(L"描述您的目标，输入 @ 添加媒体，输入 / 直接撰写提示词") &&
+              chatLabel(L"描述您的目标，输入 @ 添加媒体，输入 / 以直接撰写提示词") &&
+              !chatLabel(L"描述您的目标，输入 @ 添加媒体，输入 / 直接撰写提示词示例") &&
+              !promptLabel(L"描述您的目标，输入 @ 添加媒体，输入 / 直接撰写提示词"), "CONTROL");
       require(chatLabel(L"請說明目標，輸入 @ 可新增媒體，輸入 / 可直接輸入提示詞") &&
               !promptLabel(L"請說明目標，輸入 @ 可新增媒體，輸入 / 可直接輸入提示詞") &&
               directLabel(L"描述影片") && promptLabel(L"請說明圖片") && promptLabel(L"您想創作什麼？") &&

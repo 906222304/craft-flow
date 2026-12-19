@@ -313,7 +313,7 @@ def verify(browser, uri, driver, screenshots=False):
         select = page.locator("[data-select-login]")
         select.click()
         expect(page.locator("[data-mac-open=macContinue]")).to_be_visible()
-        expect(page.locator(".cf-flow-panel")).to_contain_text("项目素材库")
+        expect(page.locator(".cf-flow-panel")).to_contain_text("请在 Flow 左侧选择「所有媒体」")
         assert send("log")["saved"] == ""
         send("site", "foreground")
         select.click()

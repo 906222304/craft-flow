@@ -30107,7 +30107,7 @@ container holding the app. Specify either width or maxWidth, and either height o
             return;
           }
           clearLogin();
-          const message = step === "macUseWindow" ? t("\u8BF7\u5728\u8981\u4F7F\u7528\u7684 Chrome \u7A97\u53E3\u6253\u5F00 flow.google.com\uFF0C\u5C06\u9996\u9875\u653E\u5728\u6700\u524D\u9762\uFF0C\u518D\u70B9\u300C\u4F7F\u7528\u5F53\u524D Flow \u7A97\u53E3\u300D\u3002", "Open flow.google.com in your preferred Chrome window and bring the home page to the front. Then choose Use current Flow window again.") : step === "macSelect" ? t("\u8BF7\u628A\u8981\u8FDE\u63A5\u7684\u9879\u76EE\u7D20\u6750\u5E93\u653E\u5728 Chrome \u6700\u524D\u9762\uFF0C\u518D\u70B9\u300C\u8FDE\u63A5\u5F53\u524D\u9879\u76EE\u300D\u3002", "Bring the project library to the front in Chrome, then choose Connect current project.") : step === "macCreate" ? t("\u8FD8\u6CA1\u6536\u5230\u9879\u76EE\u521B\u5EFA\u7ED3\u679C\u3002\u8BF7\u5148\u68C0\u67E5\u539F\u7A97\u53E3\uFF0C\u907F\u514D\u91CD\u590D\u65B0\u5EFA\u3002", "Project creation is unconfirmed. Check the original window before creating anything else.") : err.message || t("\u8BF7\u6253\u5F00 Chrome \u540E\u518D\u8BD5\u3002", "Open Chrome and try again.");
+          const message = step === "macUseWindow" ? t("\u8BF7\u5728\u8981\u4F7F\u7528\u7684 Chrome \u7A97\u53E3\u6253\u5F00 flow.google.com\uFF0C\u5C06\u9996\u9875\u653E\u5728\u6700\u524D\u9762\uFF0C\u518D\u70B9\u300C\u4F7F\u7528\u5F53\u524D Flow \u7A97\u53E3\u300D\u3002", "Open flow.google.com in your preferred Chrome window and bring the home page to the front. Then choose Use current Flow window again.") : step === "macSelect" ? t("\u8BF7\u5728 Flow \u5DE6\u4FA7\u9009\u62E9\u300C\u6240\u6709\u5A92\u4F53\u300D\uFF0C\u628A\u8BE5\u9879\u76EE\u7A97\u53E3\u653E\u5728 Chrome \u6700\u524D\u9762\uFF0C\u518D\u70B9\u300C\u8FDE\u63A5\u5F53\u524D\u9879\u76EE\u300D\u3002", "Select All media in the Flow sidebar, bring that Chrome window to the front, then choose Connect current project.") : step === "macCreate" ? t("\u8FD8\u6CA1\u6536\u5230\u9879\u76EE\u521B\u5EFA\u7ED3\u679C\u3002\u8BF7\u5148\u68C0\u67E5\u539F\u7A97\u53E3\uFF0C\u907F\u514D\u91CD\u590D\u65B0\u5EFA\u3002", "Project creation is unconfirmed. Check the original window before creating anything else.") : err.message || t("\u8BF7\u6253\u5F00 Chrome \u540E\u518D\u8BD5\u3002", "Open Chrome and try again.");
           if (!permission) {
             const next = version2 + 1;
             await request("status");
@@ -34253,7 +34253,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
 
   // src/ui/app.ts
   var mockBridge = window.__CRAFT_FLOW_MOCK__ || null;
-  var appInfo = { name: "Craft Flow", version: "0.5.6" };
+  var appInfo = { name: "Craft Flow", version: "0.5.7" };
   var mcpApp = mockBridge ? null : new l(appInfo, {});
   var updates = updatePanel(
     appInfo.version,
