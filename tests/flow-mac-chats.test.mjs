@@ -70,7 +70,7 @@ function fixture({picker=false,zh=false,tw=false,chrome159=false,labels={}}={}){
     if(zh)for(const c of controls)c.AXTitle=({"All media":"所有媒体","Chats":"聊天",
       "Describe your goal, @ to add media, / for direct prompting":"描述目标，@ 添加媒体，/ 直接输入提示词",
       "Describe the image":"描述图片","Describe the video":"描述视频","Agent settings, Standard":"智能体设置，标准",
-      "Remove command":"移除指令","Settings trigger":"生成设置","Start generation":"开始生成"})[c.AXTitle]||c.AXTitle;
+      "Remove command":"移除指令","Settings trigger":"生成设置","Start generation":"开始生成",...labels})[c.AXTitle]||c.AXTitle;
     return array(controls);
   };
   const $=Object.assign(v=>v,{
@@ -630,4 +630,24 @@ test("Mac Chats keeps the matching sidebar title through both direct quotes",()=
     assert.ok(Number.isInteger(quote.credits));
   }
   assert.ok(!s.events.includes("開始生成") && !s.events.includes("write"));
+});
+
+test("Mac zh-CN Chats accepts live 描述您的目标，输入 @ 添加媒体，输入 / 直接撰写提示词 placeholder",()=>{
+  const {s,execute}=fixture({
+    picker:true,
+    zh:true,
+    chrome159:true,
+    labels:{
+      "Chats":"对话",
+      "Describe your goal, @ to add media, / for direct prompting":"描述您的目标，输入 @ 添加媒体，输入 / 直接撰写提示词"
+    }
+  });
+  const {ref}=execute({op:"connect"});
+  assert.equal(ref.layout,"chats");
+  for(const mode of ["image","video"]){
+    const quote=execute({op:"quote",mode,ref});
+    assert.equal(quote.direct,mode);
+    assert.ok(Number.isInteger(quote.credits));
+  }
+  assert.ok(!s.events.includes("开始生成") && !s.events.includes("write"));
 });

@@ -465,7 +465,7 @@ bool chatLabel(const wstring &label) {
   return at != wstring::npos && slash > at && slash != wstring::npos &&
     equalAny(text.substr(0,at), {L"描述目标，",L"描述你的目标，",L"描述您的目标，",L"描述目标，输入",L"描述你的目标，输入",L"描述您的目标，输入",L"描述目标，使用",L"描述你的目标，使用",L"描述您的目标，使用"}) &&
     equalAny(text.substr(at,slash-at), {L"@添加媒体，",L"@添加素材，",L"@添加媒体，输入",L"@添加素材，输入",L"@添加媒体，使用",L"@添加素材，使用"}) &&
-    equalAny(text.substr(slash), {L"/直接输入提示词",L"/直接提示",L"/直接生成",L"/直接输入提示",L"/以直接输入提示词",L"/以直接提示",L"/以直接生成",L"/以直接输入提示"});
+    equalAny(text.substr(slash), {L"/直接输入提示词",L"/直接撰写提示词",L"/直接提示",L"/直接生成",L"/直接输入提示",L"/以直接输入提示词",L"/以直接撰写提示词",L"/以直接提示",L"/以直接生成",L"/以直接输入提示"});
 }
 bool directLabel(const wstring &label) {
   if (label == L"Describe the image" || label == L"Describe the video") return true;

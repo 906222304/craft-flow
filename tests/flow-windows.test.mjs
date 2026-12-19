@@ -756,3 +756,27 @@ test("Windows Chats keeps the matching sidebar title through both direct quotes"
   }
   assert.ok(!actions.includes("submit") && !actions.includes("input"));
 });
+
+test("Windows zh-CN Chats accepts live 描述您的目标，输入 @ 添加媒体，输入 / 直接撰写提示词 placeholder",async t=>{
+  const {s,run,connect,actions}=fixture(t);
+  Object.assign(s,{chats:true,caption:"Google Flow - 纸船",balance:"1,000 个 Google Flow 积分"});
+  const names={
+    "Chats":"对话","All media":"所有媒体","Describe the video":"描述视频","Describe the image":"描述图片",
+    "Describe your goal, @ to add media, / for direct prompting":"描述您的目标，输入 @ 添加媒体，输入 / 直接撰写提示词",
+    "Remove command":"移除指令","Commands":"指令",
+    "/image Generate an image directly":"/image 直接生成图片","/video Generate a video directly":"/video 直接生成视频",
+    "Settings trigger":"生成设置","Start generation":"开始生成","Select model family":"选择模型系列",
+    "Account details":"账号详情","Account settings":"账号设置","Switch account":"切换账号","Close account panel":"关闭账号面板",
+    "Aspect ratio: 16:9":"宽高比：16:9","8 Sec":"8 秒"
+  };
+  s.mutate=nodes=>nodes.map(n=>({...n,name:names[n.name]??n.name}));
+  const ref=await connect();
+  assert.equal(ref.layout,"chats");
+  for(const mode of ["image","video"]){
+    s.priceText=mode==="image"?"0 积分":"15 积分";
+    const result=await run({op:"quote",mode,ref,expectedEmail:email});
+    assert.equal(result.direct,mode);
+    assert.equal(result.credits,mode==="image"?0:15);
+  }
+  assert.ok(!actions.includes("submit") && !actions.includes("input"));
+});
