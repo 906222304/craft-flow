@@ -212,7 +212,7 @@ async function nextItem(before,mode,inspect,sleep,signal,progress,now,expires) {
 
 // Only the in-memory quote can authorize a submission. A pending receipt
 // survives a restart solely to recognize an original in the same project.
-export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,folders,preflight,now=Date.now,sleep=wait,bookmark,receipt,book}={}) {
+export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,folders,preflight,now=Date.now,sleep=wait,bookmark,receipt,book,directDownload=false}={}) {
   let link,quote,busy=false,loginStep,verifyingLogin,tracker,selection,switching;
   const accounts=flowAccounts({book,now,run});
   const readPending=()=>receipt?.readForReview ? receipt.readForReview(now()) : receipt?.read(now());
@@ -564,6 +564,15 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,f
       temp=fs.mkdtempSync(path.join(os.tmpdir(),"cf-original-"));
       const file=path.join(temp,mode==="video"?"clip.mp4":"image");
       progress(72,100,"Google Flow · 正在取回原件");
+      if(directDownload){
+        const result=await run({op:"download",ref,title,mode,outputPath:file,...(expectedItems?{expectedItems}:{})},signal);
+        if(!result.downloaded || !fs.existsSync(file))fail("ORIGINAL");
+        signal?.throwIfAborted();
+        progress(94,100,"Google Flow · 正在导入作品");
+        const saved=await save(file,mode);
+        if(submittedHere || action==="macCollect")forgetJob();
+        return saved;
+      }
       try {
         const directory=folders?.resolve();
         download=await watch(title,file,{signal,mode,tile:true,...(directory?{directory}:{})});

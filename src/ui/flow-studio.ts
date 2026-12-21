@@ -46,9 +46,11 @@ export function flowStudioPanel(host: FlowHost) {
   let windows = false;
   type Downloads = {drive?:string; custom:boolean; name?:string; invalid?:boolean};
   let downloads:Downloads | undefined;
+  type BrowserBackend = "chrome" | "edge" | "ego-lite";
   let connection: {
     connected:boolean; title?:string; linkId?:string; helper?:boolean; images?:number; videos?:number;
     account?:FlowAccount; accountRequired?:boolean; accountIssue?:string; multipleProjects?:boolean; desktop?:string; downloads?:Downloads;
+    backend?:BrowserBackend; backends?:Partial<Record<BrowserBackend, string>>;
     originals?:boolean; firstVideo?:string; firstImage?:string; direct?:boolean; mac?:string;
     remembered?:boolean; notSaved?:boolean; paused?:{taskId:string;created:boolean;remembered?:boolean;missing?:boolean;switching?:boolean};
     recovery?:{mode:Mode; uncertain:boolean; otherProject:boolean; siteError?:boolean};
@@ -880,6 +882,24 @@ export function flowStudioPanel(host: FlowHost) {
         <button type="button" class="cf-chip" data-end-recovery ${disabled}>${t("放弃取回","Stop recovery")}</button>`}
     </div>`;
   }
+  function browserSwitcher(disabled: string) {
+    if (windows || !connection.backends) return "";
+    const cur = connection.backend || "chrome";
+    const items: Array<{ id: BrowserBackend; label: string }> = [
+      { id: "chrome", label: "Chrome" },
+      { id: "edge", label: "Edge" },
+      { id: "ego-lite", label: "Ego-lite" },
+    ];
+    return `<div class="cf-flow-row" data-browser-switcher style="gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+      <span style="font-size:12px;opacity:.72;">${t("浏览器","Browser")}:</span>
+      ${items.map(({ id, label }) => {
+        const st = connection.backends?.[id];
+        const mark = st === "ready" ? "●" : st === "permission" ? "◐" : "○";
+        const active = id === cur;
+        return `<button type="button" class="cf-chip ${active ? "is-active" : ""}" data-flow-backend="${id}" ${disabled || active ? "disabled" : ""} title="${esc(st || "unknown")}">${mark} ${label}</button>`;
+      }).join("")}
+    </div>`;
+  }
   function modal(close: string) {
     const { escape: esc } = host;
     const { connected, title, images, videos } = connection;
@@ -923,6 +943,7 @@ export function flowStudioPanel(host: FlowHost) {
     </div>`;
     return `${header}
       <div class="cf-flow-connect">
+        ${browserSwitcher(connected || pending || setup ? "disabled" : "")}
         ${direct && !setup ? currentAccount(esc,pending || connection.accountRequired ? undefined : connection.account,disabled,title) : ""}
         ${direct && !setup && !pending && connection.accountRequired ? `<p role="status">${accountHelp(connection.accountIssue)}</p>${projectButton(disabled)}` : ""}
         ${!pending && !setup && !connected ? host.setupWarning?.() || "" : ""}
@@ -1095,6 +1116,32 @@ export function flowStudioPanel(host: FlowHost) {
         else login?.invoke?.(choice);
       };
     }
+    document.querySelectorAll<HTMLButtonElement>("[data-flow-backend]").forEach(btn => {
+      btn.onclick = async () => {
+        if (!current() || btn.disabled) return;
+        const target = btn.dataset.flowBackend as BrowserBackend;
+        if (!target || target === connection.backend) return;
+        const nonce = ++version;
+        pending = "macSetBackend";
+        failure = "";
+        forgetQuote();
+        host.redraw();
+        try {
+          const res = await host.call({ action: "macSetBackend", backend: target });
+          if (nonce !== version) return;
+          connection = { ...connection, backend: res.backend, backends: res.backends, mac: res.mac, connected: false };
+          await request("status");
+        } catch (err: any) {
+          if (nonce !== version) return;
+          failure = err?.message || t("切换浏览器失败。", "Could not switch browser.");
+        } finally {
+          if (nonce === version) {
+            pending = "";
+            if (host.visible()) host.redraw();
+          }
+        }
+      };
+    });
     document.querySelectorAll<HTMLButtonElement>("[data-mac-open]").forEach(btn => {
       btn.onclick = () => { if (current() && !btn.disabled) void openMac(btn.dataset.macOpen as Start); };
     });

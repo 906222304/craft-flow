@@ -182,6 +182,30 @@ function resolveChrome() {
   return null;
 }
 
+function resolveEdge() {
+  const candidates = [
+    process.env.CRAFT_FLOW_EDGE_PATH,
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    "/usr/bin/microsoft-edge",
+  ].filter(Boolean);
+  for (const c of candidates) {
+    if (isExecutableFile(c)) return c;
+  }
+  return null;
+}
+
+function resolveCliBinary(envOverride, name, extra = []) {
+  const candidates = [
+    envOverride,
+    ...collectCandidatePaths(null, name),
+    ...extra,
+  ].filter(Boolean);
+  for (const c of candidates) {
+    if (isExecutableFile(c)) return c;
+  }
+  return null;
+}
+
 export function refreshRuntimeHealth() {
   macCltInstalledCache = null;
   return getRuntimeHealth(true);
@@ -193,6 +217,9 @@ export function getRuntimeHealth(forceRefresh = false) {
   const ffmpegPath = resolveFfmpeg();
   const ffprobePath = resolveFfprobe(ffmpegPath);
   const chromePath = resolveChrome();
+  const edgePath = resolveEdge();
+  const agentBrowserPath = resolveCliBinary(process.env.CRAFT_FLOW_AGENT_BROWSER, "agent-browser", ["/opt/homebrew/bin/agent-browser", "/usr/local/bin/agent-browser"]);
+  const egoBrowserPath = resolveCliBinary(process.env.CRAFT_FLOW_EGO_BROWSER, "ego-browser", [path.join(os.homedir(), ".local", "bin", "ego-browser")]);
   const nodeMajor = Number(String(process.versions.node || "0").split(".")[0]) || 0;
 
   cachedHealth = {
@@ -209,6 +236,9 @@ export function getRuntimeHealth(forceRefresh = false) {
     ffmpegPath,
     ffprobePath,
     chromePath,
+    edgePath,
+    agentBrowserPath,
+    egoBrowserPath,
   };
   return cachedHealth;
 }
