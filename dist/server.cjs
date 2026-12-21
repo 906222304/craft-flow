@@ -39142,7 +39142,9 @@ function detectEdgeCdpTarget() {
     try {
       const lines = import_node_fs22.default.readFileSync(file, "utf8").trim().split(/\r?\n/);
       const port = Number(lines[0]);
+      const wsPath = (lines[1] || "").trim();
       if (Number.isInteger(port) && port > 0 && port < 65536) {
+        if (wsPath.startsWith("/")) return `ws://127.0.0.1:${port}${wsPath}`;
         return String(port);
       }
     } catch {
