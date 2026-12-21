@@ -8,7 +8,7 @@ import {
   createBrowserMultiplexer,
   normalizeBackend,
 } from "../src/engines/flow-browser-backend.mjs";
-import { buildFlowPageScript, PROJECT_URL_RE, HOME_URL_RE } from "../src/engines/flow-dom-adapter.mjs";
+import { buildFlowPageScript, PROJECT_URL_RE, PROJECT_CHAT_URL_RE, HOME_URL_RE } from "../src/engines/flow-dom-adapter.mjs";
 import { createEdgeFlowDriver } from "../src/engines/flow-edge-driver.mjs";
 import { createEgoFlowDriver } from "../src/engines/flow-ego-driver.mjs";
 import { createMacFlow } from "../src/engines/flow-mac.mjs";
@@ -105,6 +105,8 @@ test("createBrowserMultiplexer auto-selects ready fallback when Chrome is missin
 test("buildFlowPageScript embeds controls and validates URLs", () => {
   assert.ok(PROJECT_URL_RE.test(PROJECT_URL));
   assert.ok(PROJECT_URL_RE.test("https://flow.google.com/u/1/project/11111111-2222-3333-4444-555555555555/"));
+  assert.ok(PROJECT_CHAT_URL_RE.test(`${PROJECT_URL}/chat/new`));
+  assert.ok(!PROJECT_CHAT_URL_RE.test(PROJECT_URL));
   assert.ok(HOME_URL_RE.test("https://flow.google.com/"));
   assert.ok(HOME_URL_RE.test("https://flow.google.com/u/2/?foo=bar"));
   const script = buildFlowPageScript({ op: "probe" });

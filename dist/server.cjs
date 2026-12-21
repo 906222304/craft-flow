@@ -38417,6 +38417,7 @@ var import_node_util9 = require("node:util");
 
 // src/engines/flow-dom-adapter.mjs
 var PROJECT_URL_RE = /^https:\/\/flow\.google\.com\/(?:u\/(?:0|[1-9]\d?)\/)?project\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/?$/;
+var PROJECT_CHAT_URL_RE = /^https:\/\/flow\.google\.com\/(?:u\/(?:0|[1-9]\d?)\/)?project\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/chat(?:\/.*)?$/;
 var HOME_URL_RE = /^https:\/\/flow\.google\.com\/(?:u\/(?:0|[1-9]\d?)\/)?(?:\?[^#]*)?$/;
 function serializeRegexMap(map) {
   const out = {};
@@ -38431,6 +38432,7 @@ function buildFlowDomConfig() {
     priceLabel: { source: flowPriceLabel.source, flags: flowPriceLabel.flags },
     models: flowModels,
     projectRe: { source: PROJECT_URL_RE.source, flags: PROJECT_URL_RE.flags },
+    projectChatRe: { source: PROJECT_CHAT_URL_RE.source, flags: PROJECT_CHAT_URL_RE.flags },
     homeRe: { source: HOME_URL_RE.source, flags: HOME_URL_RE.flags }
   };
 }
@@ -38443,6 +38445,7 @@ function buildFlowPageScript(payload) {
     const C = Object.fromEntries(Object.entries(CFG.controls).map(([k, v]) => [k, mk(v)]));
     const PRICE_RE = mk(CFG.priceLabel);
     const PROJECT_RE = mk(CFG.projectRe);
+    const PROJECT_CHAT_RE = mk(CFG.projectChatRe);
     const HOME_RE = mk(CFG.homeRe);
     const MODELS = CFG.models;
 
@@ -38950,6 +38953,8 @@ function buildFlowPageScript(payload) {
             isHome: HOME_RE.test(url),
           };
         }
+        // Also handle the home page Projects tab automatically when following
+        // onboarding so users don't get stuck on Quick Flows.
         if (Q.op === "new" || (Q.op === "follow" && HOME_RE.test(url))) {
           if (!HOME_RE.test(url)) stop("CHANGED");
           if (Q.url || Q.created) return { waiting: true };
@@ -38966,6 +38971,16 @@ function buildFlowPageScript(payload) {
           if (Q.homeDoc !== homeDoc) stop("CHANGED");
           clickEl(newBtns[0]);
           return { created: true };
+        }
+        if (Q.op === "follow" && PROJECT_CHAT_RE.test(url)) {
+          // Newly created Flow projects open on /project/<uuid>/chat/new.
+          // Click "All media" (\u6240\u6709\u5A92\u4F53) so the library URL becomes canonical.
+          const mediaLinks = allVisible().filter((e) => roleOf(e) === "link" && C.media.test(labelOf(e)));
+          if (mediaLinks.length === 1) clickEl(mediaLinks[0]);
+          return { waiting: true };
+        }
+        if (Q.op === "follow" && !PROJECT_RE.test(url) && !HOME_RE.test(url)) {
+          return { waiting: true };
         }
         if (!PROJECT_RE.test(url)) stop(Q.ref ? "CHANGED" : "CONNECT");
         if (Q.url && canonical(url) !== canonical(Q.url)) stop("CHANGED");
