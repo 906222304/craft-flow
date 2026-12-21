@@ -163,7 +163,7 @@ export function createEdgeFlowDriver({
     const data = unwrapAgentJson(out);
     const tabs = Array.isArray(data) ? data : (Array.isArray(data?.tabs) ? data.tabs : []);
     return tabs.map((t) => ({
-      id: String(t.id ?? t.index ?? ""),
+      id: String(t.tabId ?? t.id ?? t.index ?? ""),
       url: String(t.url || ""),
       title: String(t.title || ""),
       active: Boolean(t.active || t.current),

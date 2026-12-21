@@ -105,7 +105,7 @@ test("createEdgeFlowDriver handles support, accounts, connect, quote, and tab lo
       if (args.includes("tab") && !args.includes("t1") && !args.includes("new")) {
         return JSON.stringify({
           success: true,
-          data: { tabs: [{ id: "t1", url: PROJECT_URL, title: "Google Flow - Test", active: true }] },
+          data: { tabs: [{ tabId: "t1", url: PROJECT_URL, title: "Google Flow - Test", active: true }] },
         });
       }
       if (args.includes("tab") && args.includes("t1")) {
