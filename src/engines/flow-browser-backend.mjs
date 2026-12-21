@@ -16,6 +16,15 @@ export function normalizeBackend(value) {
 
 export function createBrowserBackendStore(dataDir, writeJson) {
   const file = path.join(dataDir, FILE_NAME);
+  function hasExplicit() {
+    if (process.env.CRAFT_FLOW_BROWSER) return true;
+    try {
+      const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+      return Boolean(parsed && typeof parsed.backend === "string" && BROWSER_BACKENDS.includes(parsed.backend));
+    } catch {
+      return false;
+    }
+  }
   function read() {
     if (process.env.CRAFT_FLOW_BROWSER) {
       return normalizeBackend(process.env.CRAFT_FLOW_BROWSER);
@@ -34,7 +43,7 @@ export function createBrowserBackendStore(dataDir, writeJson) {
     writeJson(file, { backend: normalized }, 0o600);
     return normalized;
   }
-  return { read, save, file };
+  return { read, save, hasExplicit, file };
 }
 
 /**
@@ -43,6 +52,7 @@ export function createBrowserBackendStore(dataDir, writeJson) {
  */
 export function createBrowserMultiplexer({ store, drivers, onSwitch }) {
   let current = store.read();
+  let autoSelected = false;
   const getDriver = (name = current) => drivers[name] || drivers.chrome;
 
   function active() {
@@ -60,17 +70,23 @@ export function createBrowserMultiplexer({ store, drivers, onSwitch }) {
   }
 
   async function statuses(signal) {
-    const out = {};
-    for (const name of BROWSER_BACKENDS) {
-      if (!drivers[name]) {
-        out[name] = "unavailable";
-        continue;
-      }
+    const entries = await Promise.all(BROWSER_BACKENDS.map(async (name) => {
+      if (!drivers[name]) return [name, "unavailable"];
       try {
-        out[name] = await drivers[name].support(signal);
+        return [name, await drivers[name].support(signal)];
       } catch {
         signal?.throwIfAborted();
-        out[name] = "unavailable";
+        return [name, "unavailable"];
+      }
+    }));
+    const out = Object.fromEntries(entries);
+    // On first launch with no explicit saved choice, automatically prefer an
+    // available non-Chrome backend when regular Google Chrome is missing.
+    if (!autoSelected && !store.hasExplicit?.() && !active() && out[current] !== "ready") {
+      const fallback = ["ego-lite", "edge"].find((name) => out[name] === "ready");
+      if (fallback) {
+        current = fallback;
+        autoSelected = true;
       }
     }
     return out;
@@ -90,12 +106,14 @@ export function createBrowserMultiplexer({ store, drivers, onSwitch }) {
       }
       store.save(target);
       current = target;
+      autoSelected = true;
       onSwitch?.(target);
     }
+    const backends = await statuses(signal);
     return {
       backend: current,
-      mac: await support(signal),
-      backends: await statuses(signal),
+      mac: backends[current] || "unavailable",
+      backends,
     };
   }
 
@@ -103,13 +121,30 @@ export function createBrowserMultiplexer({ store, drivers, onSwitch }) {
     if (args?.action === "macSetBackend") {
       return setBackend(args.backend, options?.signal);
     }
+    const isStatusLike = args?.action === "status" || args?.action === "disconnect" || args?.action === "macForget";
+    if (isStatusLike && !active()) {
+      const backends = await statuses(options?.signal);
+      const target = drivers[current] ? current : "chrome";
+      const result = await getDriver(target).request(args, options);
+      if (result && typeof result === "object") {
+        return {
+          ...result,
+          mac: backends[target] || result.mac,
+          backend: target,
+          backends,
+        };
+      }
+      return result;
+    }
     const target = drivers[current] ? current : "chrome";
     const result = await getDriver(target).request(args, options);
-    if (result && typeof result === "object" && (args?.action === "status" || args?.action === "disconnect" || args?.action === "macForget")) {
+    if (result && typeof result === "object" && isStatusLike) {
+      const backends = await statuses(options?.signal);
       return {
         ...result,
+        mac: backends[target] || result.mac,
         backend: target,
-        backends: await statuses(options?.signal),
+        backends,
       };
     }
     return result;

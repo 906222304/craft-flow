@@ -77,6 +77,31 @@ test("createBrowserMultiplexer blocks switching while active and returns all sta
   assert.equal(status.backend, "ego-lite");
 });
 
+test("createBrowserMultiplexer auto-selects ready fallback when Chrome is missing and no choice is saved", async () => {
+  const store = {
+    read: () => "chrome",
+    save: (v) => v,
+    hasExplicit: () => false,
+  };
+  const makeStub = (name, st) => ({
+    support: async () => st,
+    active: () => false,
+    request: async () => ({ connected: false, from: name }),
+  });
+  const mux = createBrowserMultiplexer({
+    store,
+    drivers: {
+      chrome: makeStub("chrome", "chrome"),
+      edge: makeStub("edge", "ready"),
+      "ego-lite": makeStub("ego-lite", "ready"),
+    },
+  });
+  const status = await mux.request({ action: "status" }, {});
+  assert.equal(status.backend, "ego-lite");
+  assert.equal(status.from, "ego-lite");
+  assert.equal(status.mac, "ready");
+});
+
 test("buildFlowPageScript embeds controls and validates URLs", () => {
   assert.ok(PROJECT_URL_RE.test(PROJECT_URL));
   assert.ok(PROJECT_URL_RE.test("https://flow.google.com/u/1/project/11111111-2222-3333-4444-555555555555/"));

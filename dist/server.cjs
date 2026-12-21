@@ -38277,6 +38277,15 @@ function normalizeBackend(value) {
 }
 function createBrowserBackendStore(dataDir, writeJson) {
   const file = import_node_path22.default.join(dataDir, FILE_NAME);
+  function hasExplicit() {
+    if (process.env.CRAFT_FLOW_BROWSER) return true;
+    try {
+      const parsed = JSON.parse(import_node_fs21.default.readFileSync(file, "utf8"));
+      return Boolean(parsed && typeof parsed.backend === "string" && BROWSER_BACKENDS.includes(parsed.backend));
+    } catch {
+      return false;
+    }
+  }
   function read() {
     if (process.env.CRAFT_FLOW_BROWSER) {
       return normalizeBackend(process.env.CRAFT_FLOW_BROWSER);
@@ -38296,10 +38305,11 @@ function createBrowserBackendStore(dataDir, writeJson) {
     writeJson(file, { backend: normalized }, 384);
     return normalized;
   }
-  return { read, save, file };
+  return { read, save, hasExplicit, file };
 }
 function createBrowserMultiplexer({ store, drivers, onSwitch }) {
   let current = store.read();
+  let autoSelected = false;
   const getDriver = (name = current) => drivers[name] || drivers.chrome;
   function active() {
     for (const name of BROWSER_BACKENDS) {
@@ -38314,17 +38324,21 @@ function createBrowserMultiplexer({ store, drivers, onSwitch }) {
     return current;
   }
   async function statuses(signal) {
-    const out = {};
-    for (const name of BROWSER_BACKENDS) {
-      if (!drivers[name]) {
-        out[name] = "unavailable";
-        continue;
-      }
+    const entries = await Promise.all(BROWSER_BACKENDS.map(async (name) => {
+      if (!drivers[name]) return [name, "unavailable"];
       try {
-        out[name] = await drivers[name].support(signal);
+        return [name, await drivers[name].support(signal)];
       } catch {
         signal?.throwIfAborted();
-        out[name] = "unavailable";
+        return [name, "unavailable"];
+      }
+    }));
+    const out = Object.fromEntries(entries);
+    if (!autoSelected && !store.hasExplicit?.() && !active() && out[current] !== "ready") {
+      const fallback = ["ego-lite", "edge"].find((name) => out[name] === "ready");
+      if (fallback) {
+        current = fallback;
+        autoSelected = true;
       }
     }
     return out;
@@ -38341,25 +38355,44 @@ function createBrowserMultiplexer({ store, drivers, onSwitch }) {
       }
       store.save(target);
       current = target;
+      autoSelected = true;
       onSwitch?.(target);
     }
+    const backends = await statuses(signal);
     return {
       backend: current,
-      mac: await support(signal),
-      backends: await statuses(signal)
+      mac: backends[current] || "unavailable",
+      backends
     };
   }
   async function request(args, options2) {
     if (args?.action === "macSetBackend") {
       return setBackend(args.backend, options2?.signal);
     }
+    const isStatusLike = args?.action === "status" || args?.action === "disconnect" || args?.action === "macForget";
+    if (isStatusLike && !active()) {
+      const backends = await statuses(options2?.signal);
+      const target2 = drivers[current] ? current : "chrome";
+      const result2 = await getDriver(target2).request(args, options2);
+      if (result2 && typeof result2 === "object") {
+        return {
+          ...result2,
+          mac: backends[target2] || result2.mac,
+          backend: target2,
+          backends
+        };
+      }
+      return result2;
+    }
     const target = drivers[current] ? current : "chrome";
     const result = await getDriver(target).request(args, options2);
-    if (result && typeof result === "object" && (args?.action === "status" || args?.action === "disconnect" || args?.action === "macForget")) {
+    if (result && typeof result === "object" && isStatusLike) {
+      const backends = await statuses(options2?.signal);
       return {
         ...result,
+        mac: backends[target] || result.mac,
         backend: target,
-        backends: await statuses(options2?.signal)
+        backends
       };
     }
     return result;
@@ -39256,10 +39289,8 @@ function createEdgeFlowDriver({
     if (data && typeof data === "object" && "result" in data) return data.result;
     return data;
   }
-  async function support(signal) {
+  async function support() {
     if (!getEdgeBin() || !getCliBin()) return "chrome";
-    if (await hasLiveSession(signal)) return "ready";
-    if (detectCdp()) return "ready";
     return "ready";
   }
   async function open2(settings, url = FLOW_HOME, _background = false) {
@@ -48536,10 +48567,14 @@ ${committed2.blueprint.items.map((it) => `- [${it.id}] ${it.name} (${it.category
         } else {
           result = await flowStudio.request(args, options2);
           if (args.action === "status" || args.action === "disconnect") {
-            result.mac = await desktopFlow.support(signal2);
             if (browserBackendStore) {
-              result.backend = desktopDriver.getBackend();
-              result.backends = await desktopDriver.statuses(signal2);
+              const backends = await desktopDriver.statuses(signal2);
+              const backend = desktopDriver.getBackend();
+              result.backend = backend;
+              result.backends = backends;
+              result.mac = backends[backend] || "unavailable";
+            } else {
+              result.mac = await desktopFlow.support(signal2);
             }
           }
         }

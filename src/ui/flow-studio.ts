@@ -350,16 +350,21 @@ export function flowStudioPanel(host: FlowHost) {
     }
     if (connection.mac === "chrome" || connection.mac === "unavailable" || (windows && permission)) {
       const missing = connection.mac === "chrome";
-      const title = missing ? t("未找到 Google Chrome","Google Chrome not found")
+      const altReady = !windows ? (["ego-lite", "edge"] as const).filter(id => id !== connection.backend && connection.backends?.[id] === "ready") : [];
+      const title = missing ? t(`未找到 ${activeBrowserName()}`,`${activeBrowserName()} not found`)
         : windows ? t("暂时无法连接 Chrome","Could not connect to Chrome")
+        : connection.backend === "ego-lite" ? t("暂时无法连接 Ego-lite","Could not connect to Ego-lite")
         : t("暂时无法检查系统权限","Could not check Mac permissions");
-      const help = missing ? t("请从 google.com/chrome 安装 Google Chrome 并打开一次，然后回到这里重新检查。无需安装浏览器扩展。","Install Google Chrome from google.com/chrome and open it once. Then check again here. No extension is needed.")
+      const help = missing && altReady.length
+        ? t(`未找到 ${activeBrowserName()}。你可以直接点击上方切换到已就绪的 ${altReady.map(id => id === "ego-lite" ? "Ego-lite" : "Edge").join(" / ")}。`,`${activeBrowserName()} not found. Switch to ${altReady.map(id => id === "ego-lite" ? "Ego-lite" : "Edge").join(" / ")} above.`)
+        : missing ? t("请从 google.com/chrome 安装 Google Chrome 并打开一次，然后回到这里重新检查。无需安装浏览器扩展。","Install Google Chrome from google.com/chrome and open it once. Then check again here. No extension is needed.")
         : !windows ? t("请确认 Antigravity 可以使用系统设置中的「辅助功能」，然后重新检查。","Check Accessibility access for Antigravity in System Settings, then try again.")
         : permission ? windowsPermissionHelp()
         : t("请打开普通 Chrome 窗口，再点「重新检查」。如果仍然无法连接，请检查是否已完整解压并安装 Craft Flow 的 Windows 版。","Open a regular Chrome window and choose Check again. If the problem persists, make sure you extracted and installed the complete Windows version of Craft Flow.");
       return `<strong class="cf-flow-membership">${googleIcon}${title}</strong>
         <p role="status">${help}</p>
-        <button type="button" class="cf-btn cf-btn-primary" data-studio="status" ${disabled}>${t("重新检查","Check again")}</button>${forget}`;
+        ${altReady.map(id => `<button type="button" class="cf-btn cf-btn-primary" data-flow-backend="${id}" ${disabled}>${id === "ego-lite" ? t("切换到 Ego-lite","Use Ego-lite") : t("切换到 Edge","Use Edge")}</button>`).join("")}
+        <button type="button" class="cf-btn ${altReady.length ? "cf-btn-ghost" : "cf-btn-primary"}" data-studio="status" ${disabled}>${t("重新检查","Check again")}</button>${forget}`;
     }
     if (permission) return `<strong class="cf-flow-membership">${googleIcon}${t("先允许 Antigravity 连接 Chrome","Allow Antigravity to connect to Chrome")}</strong>
       <p>${t("Mac 的「辅助功能」权限允许控制其他应用。Craft Flow 用它操作 Flow 的网页按钮，查看所需积分并取回作品。","Mac Accessibility permission allows control of other apps. Craft Flow uses it to operate Flow’s controls, check costs and retrieve results.")}</p>
@@ -388,11 +393,12 @@ export function flowStudioPanel(host: FlowHost) {
       <p role="status">${t("上次的项目在多个 Chrome 窗口中打开。请把要用的窗口放在最前面，再点「连接当前项目」。","Your last project is open in multiple Chrome windows. Bring the one you want to the front, then choose Connect current project.")}</p>
       <button type="button" data-studio="macConnect" class="cf-btn cf-btn-primary" ${disabled}>${pending === "macConnect" ? t("正在连接…","Connecting…") : t("连接当前项目","Connect current project")}</button>
       ${chooseProject}${accountButton(disabled)}${forget}`;
+    const bName = activeBrowserName();
     return `<strong class="cf-flow-membership">${t("用 Google Flow 会员积分创作","Create with Google Flow credits")}</strong>
-      ${!remembered ? `<ol class="cf-onboard" data-first-steps><li>${t("在常用 Chrome 里选 Google 账号","Choose an account in Chrome")}</li><li>${t("打开项目的「所有媒体」或确认新建","Open All media or confirm a new project")}</li><li>${t("核对下载位置和积分，再确认生成","Check the folder and cost before generating")}</li></ol>` : ""}
+      ${!remembered ? `<ol class="cf-onboard" data-first-steps><li>${t(`在 ${bName} 里选 Google 账号`,`Choose an account in ${bName}`)}</li><li>${t("打开项目的「所有媒体」或确认新建","Open All media or confirm a new project")}</li><li>${t("核对下载位置和积分，再确认生成","Check the folder and cost before generating")}</li></ol>` : ""}
       <button type="button" data-mac-open="${remembered ? "macResume" : "macStart"}" class="cf-flow-google" ${disabled}>${googleIcon}
         ${remembered ? t("继续上次项目","Continue last project") : t("用 Google 账号登录 Flow","Sign in to Flow with Google")}</button>
-      <p>${remembered ? t("用 Chrome 打开上次连接的项目，不会新建项目或生成作品。","Reopen your last Flow project in Chrome without creating anything.")
+      <p>${remembered ? t(`用 ${bName} 打开上次连接的项目，不会新建项目或生成作品。`,`Reopen your last Flow project in ${bName} without creating anything.`)
         : t("无需扩展或 API Key。确认生成前不会花积分。若已登录，可直接连接当前项目。","No extension or API key is required. You approve the cost before generation. Already signed in? Connect your current project.")}</p>
       ${!remembered ? `<button type="button" data-mac-open="macUseWindow" class="cf-chip" ${disabled}>${t("使用当前 Flow 窗口","Use current Flow window")}</button>` : ""}
       <button type="button" data-studio="macConnect" class="cf-chip" ${disabled}>${pending === "macConnect" ? t("正在连接…","Connecting…") : t("连接当前项目","Connect current project")}</button>${failure ? chooseProject : ""}${accountButton(disabled)}${forget}`;
@@ -882,8 +888,13 @@ export function flowStudioPanel(host: FlowHost) {
         <button type="button" class="cf-chip" data-end-recovery ${disabled}>${t("放弃取回","Stop recovery")}</button>`}
     </div>`;
   }
+  function activeBrowserName() {
+    if (connection.backend === "edge") return "Edge";
+    if (connection.backend === "ego-lite") return "Ego-lite";
+    return "Chrome";
+  }
   function browserSwitcher(disabled: string) {
-    if (windows || !connection.backends) return "";
+    if (windows || (!connection.backends && pending !== "status")) return "";
     const cur = connection.backend || "chrome";
     const items: Array<{ id: BrowserBackend; label: string }> = [
       { id: "chrome", label: "Chrome" },
@@ -894,9 +905,9 @@ export function flowStudioPanel(host: FlowHost) {
       <span style="font-size:12px;opacity:.72;">${t("浏览器","Browser")}:</span>
       ${items.map(({ id, label }) => {
         const st = connection.backends?.[id];
-        const mark = st === "ready" ? "●" : st === "permission" ? "◐" : "○";
-        const active = id === cur;
-        return `<button type="button" class="cf-chip ${active ? "is-active" : ""}" data-flow-backend="${id}" ${disabled || active ? "disabled" : ""} title="${esc(st || "unknown")}">${mark} ${label}</button>`;
+        const mark = !connection.backends ? "…" : st === "ready" ? "●" : st === "permission" ? "◐" : "○";
+        const active = id === cur && !!connection.backends;
+        return `<button type="button" class="cf-chip ${active ? "is-active" : ""}" data-flow-backend="${id}" ${disabled || active ? "disabled" : ""} title="${esc(st || "checking")}">${mark} ${label}</button>`;
       }).join("")}
     </div>`;
   }
@@ -904,6 +915,7 @@ export function flowStudioPanel(host: FlowHost) {
     const { escape: esc } = host;
     const { connected, title, images, videos } = connection;
     const desktopAvailable = ["ready","permission","chrome","unavailable"].includes(connection.mac || "");
+    const checkingInitial = pending === "status" && !connected && !connection.mac && !preferBuiltIn;
     const showSetup = !!setup || (!connected && desktopAvailable && !preferBuiltIn);
     const direct = connected && connection.direct;
     const items = connection.library?.[mode] || [];
@@ -947,7 +959,9 @@ export function flowStudioPanel(host: FlowHost) {
         ${direct && !setup ? currentAccount(esc,pending || connection.accountRequired ? undefined : connection.account,disabled,title) : ""}
         ${direct && !setup && !pending && connection.accountRequired ? `<p role="status">${accountHelp(connection.accountIssue)}</p>${projectButton(disabled)}` : ""}
         ${!pending && !setup && !connected ? host.setupWarning?.() || "" : ""}
-        ${showSetup ? `${loginCard(disabled)}
+        ${checkingInitial ? `<strong class="cf-flow-membership">${googleIcon}${t("正在检测可用浏览器…","Checking available browsers…")}</strong>
+          <p role="status">${t("正在探测 Chrome / Edge / Ego-lite 连接状态，请稍候…","Checking Chrome, Edge and Ego-lite availability…")}</p>`
+          : showSetup ? `${loginCard(disabled)}
           ${!setup && !connection.paused && (host.canAsk() || connection.helper) ? `<details class="cf-flow-signin"><summary>${t("其他连接方式","Other connection options")}</summary>
           ${host.canAsk() ? `<button type="button" class="cf-chip" data-switch-browser ${disabled}>${t("改用内置浏览器","Use built-in browser")}</button>` : ""}
           ${connection.helper ? `<button type="button" data-studio="status" class="cf-chip" ${disabled}>${t("检查扩展连接","Check extension")}</button>` : ""}</details>` : ""}`
@@ -955,9 +969,9 @@ export function flowStudioPanel(host: FlowHost) {
         ${connected && !setup && !connection.accountRequired && !(direct && pending) ? `<p class="cf-flow-ready" role="status">${direct ? t("免扩展 · ","Direct · ") : ""}${t(`已连接 · 可见图片 ${images || 0} 张，视频 ${videos || 0} 条。`, `Connected · ${images || 0} images and ${videos || 0} videos in view.`)}</p><p>${windows
           ? t("请在 Chrome 中选中项目标签页，保持窗口打开且不要最小化。","Keep the project tab selected in Chrome and leave its window open without minimizing it.")
           : t("Chrome 可放在后台。请选中项目标签页，不要最小化窗口。","Chrome can stay in the background. Keep the project tab selected and the window unminimized.")}</p>`
-          : !connected && !assisted && !showSetup && !pending ? `<p>${t("请在 Antigravity 已有的对话里点「⋯ → 插件 → Craft Flow」，使用内置浏览器查价和生成。也可在官网生成后拖入作品。", "In an existing Antigravity conversation, choose ⋯ → Plugins → Craft Flow to check prices and create with the built-in browser. Or create on Flow and drop the result here.")}</p>` : ""}
+          : !connected && !assisted && !showSetup && !checkingInitial && !pending ? `<p>${t("请在 Antigravity 已有的对话里点「⋯ → 插件 → Craft Flow」，使用内置浏览器查价和生成。也可在官网生成后拖入作品。", "In an existing Antigravity conversation, choose ⋯ → Plugins → Craft Flow to check prices and create with the built-in browser. Or create on Flow and drop the result here.")}</p>` : ""}
         ${connected && connection.notSaved ? `<p>${t("无法在本机记住项目，重启后请重新连接。","This project could not be remembered. Reconnect after restarting.")}</p>` : ""}
-        ${assisted || showSetup ? "" : `
+        ${assisted || showSetup || checkingInitial ? "" : `
         <div class="cf-flow-row">
           ${!connected ? `<button type="button" class="cf-btn cf-btn-primary" data-flow-open="studio">${t("打开官网 ↗","Open website ↗")}</button>` : ""}
           ${connected || connection.helper || pending ? `<button type="button" class="cf-btn" data-studio="status" ${disabled}>${pending==="status"?t("检查中…","Checking…"):t("检查连接","Check connection")}</button>` : ""}

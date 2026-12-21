@@ -183,11 +183,8 @@ export function createEdgeFlowDriver({
     return data;
   }
 
-  async function support(signal) {
+  async function support() {
     if (!getEdgeBin() || !getCliBin()) return "chrome";
-    if (await hasLiveSession(signal)) return "ready";
-    if (detectCdp()) return "ready";
-    // Edge + agent-browser are installed and can launch a dedicated Edge window on demand.
     return "ready";
   }
 

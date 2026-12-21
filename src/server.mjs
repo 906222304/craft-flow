@@ -6905,10 +6905,14 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
         else {
           result = await flowStudio.request(args, options);
           if (args.action === "status" || args.action === "disconnect") {
-            result.mac = await desktopFlow.support(signal);
             if (browserBackendStore) {
-              result.backend = desktopDriver.getBackend();
-              result.backends = await desktopDriver.statuses(signal);
+              const backends = await desktopDriver.statuses(signal);
+              const backend = desktopDriver.getBackend();
+              result.backend = backend;
+              result.backends = backends;
+              result.mac = backends[backend] || "unavailable";
+            } else {
+              result.mac = await desktopFlow.support(signal);
             }
           }
         }
