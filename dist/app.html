@@ -3667,14 +3667,14 @@ input[type="range"]::-moz-range-thumb {
     };
     return (labels[row.stage || row.state] || labels.paused) + (row.percent != null ? " \xB7 " + row.percent + "%" : "");
   }
-  function taskModal(data, failed, esc4, close) {
+  function taskModal(data, failed, esc3, close) {
     const heading = t("Flow \u4EFB\u52A1\u4E2D\u5FC3", "Flow tasks");
     function rows(entries, pending) {
       return entries.map((row, index) => {
         const mode = row.mode === "image" ? t("\u56FE\u7247", "Image") : row.mode === "video" ? t("\u89C6\u9891", "Video") : t("\u97F3\u4E50", "Music");
         const action = pending ? row.mode === "music" ? t("\u524D\u5F80\u97F3\u4E50", "Open music") : row.state === "monitoring" ? t("\u63A5\u7BA1\u68C0\u67E5", "Take over") : t("\u6838\u5BF9\u4F5C\u54C1", "Review") : t("\u6253\u5F00\u5DE5\u7A0B", "Open project");
-        const date5 = (time3) => esc4(new Date(time3).toLocaleString(void 0, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }));
-        return "<li><div><b>" + mode + " \xB7 " + esc4(row.title || t("\u672A\u627E\u5230\u539F\u5DE5\u7A0B", "Original project unavailable")) + '</b><span class="' + (pending || row.state === "saved" ? "" : "cf-task-notice") + '">' + esc4(status(row)) + "</span><small>" + date5(row.time) + (row.until ? t(" \xB7 \u53EF\u67E5\u627E\u5230 ", " \xB7 Review until ") + date5(row.until) : "") + "</small></div>" + (row.projectId && row.state !== "importing" ? '<button type="button" class="cf-chip" data-task-row="' + (pending ? "p" : "r") + index + '">' + action + "</button>" : "") + "</li>";
+        const date5 = (time3) => esc3(new Date(time3).toLocaleString(void 0, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }));
+        return "<li><div><b>" + mode + " \xB7 " + esc3(row.title || t("\u672A\u627E\u5230\u539F\u5DE5\u7A0B", "Original project unavailable")) + '</b><span class="' + (pending || row.state === "saved" ? "" : "cf-task-notice") + '">' + esc3(status(row)) + "</span><small>" + date5(row.time) + (row.until ? t(" \xB7 \u53EF\u67E5\u627E\u5230 ", " \xB7 Review until ") + date5(row.until) : "") + "</small></div>" + (row.projectId && row.state !== "importing" ? '<button type="button" class="cf-chip" data-task-row="' + (pending ? "p" : "r") + index + '">' + action + "</button>" : "") + "</li>";
       }).join("");
     }
     return '<div role="dialog" aria-modal="true" aria-labelledby="cf-tasks-title" class="cf-modal cf-tasks"><div class="cf-modal-head"><h3 class="cf-modal-title" id="cf-tasks-title">' + heading + '</h3><button type="button" class="cf-chip" id="btn-tasks-refresh">' + t("\u5237\u65B0", "Refresh") + '</button><button type="button" class="cf-icon-btn" id="btn-close-modal" aria-label="' + t("\u5173\u95ED", "Close") + '">' + close + "</button></div>" + (!data ? '<p role="status">' + (failed ? t("\u65E0\u6CD5\u8BFB\u53D6\u8BB0\u5F55\uFF0C\u8BF7\u5237\u65B0\u3002", "Could not load tasks. Refresh to retry.") : t("\u6B63\u5728\u8BFB\u53D6\u672C\u673A\u8BB0\u5F55\u2026", "Reading local records\u2026")) + "</p>" : "<p>" + t("\u8FD9\u91CC\u53EA\u67E5\u770B\u672C\u673A\u8BB0\u5F55\u3002\u63A5\u7BA1\u68C0\u67E5\u4F1A\u6682\u505C\u540E\u53F0\u8DDF\u8E2A\uFF0C\u4E0D\u4F1A\u91CD\u65B0\u63D0\u4EA4\u3002", "This list uses local records. Taking over pauses background checks without resubmitting.") + "</p>" + (data.incomplete ? '<p class="cf-task-notice">' + t("\u90E8\u5206\u8BB0\u5F55\u65E0\u6CD5\u8BFB\u53D6\uFF0C\u8BF7\u5148\u6838\u5BF9\u5B98\u7F51\uFF0C\u907F\u514D\u91CD\u590D\u751F\u6210\u3002", "Some records are unavailable. Check Flow before creating again.") + "</p>" : "") + "<h4>" + t("\u5F85\u53D6\u56DE", "Pending") + " \xB7 " + data.pending.length + "</h4>" + (data.pending.length ? "<ul>" + rows(data.pending, true) + "</ul>" : "<p>" + t("\u6CA1\u6709\u5F85\u53D6\u56DE\u7684\u4F5C\u54C1\u3002", "No pending imports.") + "</p>") + "<h4>" + t("\u6700\u8FD1\u8BB0\u5F55", "Recent activity") + "</h4>" + (data.recent.length ? "<ul>" + rows(data.recent, false) + "</ul>" : "<p>" + t("\u540E\u7EED\u7684\u53D6\u56DE\u7ED3\u679C\u4F1A\u663E\u793A\u5728\u8FD9\u91CC\u3002", "Future import results will appear here.") + "</p>")) + "</div>";
@@ -3732,7 +3732,7 @@ input[type="range"]::-moz-range-thumb {
   function editable(track) {
     return track?.kind === "music" && track.model === "lyria-4" && track.canEdit === true;
   }
-  function renderMusicSession({ esc: esc4 }, draft) {
+  function renderMusicSession({ esc: esc3 }, draft) {
     const { flowConnection: page, flowPending, flowApproval } = draft;
     const balance2 = page?.credits == null ? t("\u672A\u77E5", "unknown") : String(page.credits);
     const promptLabel = t("\u914D\u4E50\u63CF\u8FF0", "Music description");
@@ -3743,16 +3743,16 @@ input[type="range"]::-moz-range-thumb {
       ${page || flowPending || draft.song ? "" : `<span class="cf-card-sub">${t("Chrome \u5DF2\u663E\u793A\u97F3\u4E50\u5BF9\u8BDD\u65F6\uFF0C\u76F4\u63A5\u8FDE\u63A5\u5373\u53EF\u3002\u82E5\u505C\u5728\u9996\u9875\uFF0C\u70B9\u300C\u6253\u5F00 Flow Music\u300D\u8FDB\u5165\u5DE5\u4F5C\u5BA4\uFF0C\u6309\u5B98\u7F51\u63D0\u793A\u767B\u5F55\u3002", "If your chat is already open in Chrome, connect here. From the homepage, choose Open Flow Music to enter the studio. Sign in only if prompted.")}</span>`}
     </div>
     ${draft.song ? `<div class="cf-aud-actions">
-      <strong>@${esc4(draft.song.profile)} \xB7 ${esc4(draft.song.title)} \xB7 ${draft.song.durationSec}s</strong>
+      <strong>@${esc3(draft.song.profile)} \xB7 ${esc3(draft.song.title)} \xB7 ${draft.song.durationSec}s</strong>
       <button type="button" id="btn-music-receive" class="cf-btn cf-btn-primary">${t("\u53D6\u56DE\u8FD9\u9996 MP3", "Import this MP3")}</button>
       <p class="cf-card-sub">${t("\u53EA\u53D6\u56DE\u5F53\u524D\u5BF9\u8BDD\u6700\u540E\u4E00\u6761\u8BF7\u6C42\u5BF9\u5E94\u7684\u6B4C\u66F2\u3002\u8BF7\u5728\u4E24\u5206\u949F\u5185\u786E\u8BA4\uFF0C\u6700\u591A\u7B49\u5F85\u4E0B\u8F7D 60 \u79D2\u3002\u4E0D\u53D1\u9001\u65B0\u8BF7\u6C42\u3002", "Check the last song in this chat and confirm within two minutes. Download waits up to 60 seconds. No new generation.")}</p>
     </div>` : ""}
     ${page ? `<div>
-      <p class="cf-card-title">@${esc4(page.profile)} \xB7 ${esc4(page.model || t("\u672A\u8BC6\u522B\u6A21\u578B", "Model unknown"))}${page.plan ? " \xB7 " + esc4(page.plan) : ""}</p>
-      <p class="cf-card-sub">${t("\u97F3\u4E50\u79EF\u5206\u4F59\u989D", "Music credit balance")} ${esc4(balance2)} \xB7 ${t("\u5355\u6B21\u6263\u70B9\u672A\u77E5\uFF0C\u4F59\u989D\u53EF\u80FD\u5EF6\u8FDF\u66F4\u65B0\u3002\u4E0E\u56FE\u7247\u3001\u89C6\u9891\u5206\u5F00\u8BA1\u7B97\u3002", "Cost per request unknown. Balance updates may be delayed. Music credits are separate from images and videos.")}</p>
+      <p class="cf-card-title">@${esc3(page.profile)} \xB7 ${esc3(page.model || t("\u672A\u8BC6\u522B\u6A21\u578B", "Model unknown"))}${page.plan ? " \xB7 " + esc3(page.plan) : ""}</p>
+      <p class="cf-card-sub">${t("\u97F3\u4E50\u79EF\u5206\u4F59\u989D", "Music credit balance")} ${esc3(balance2)} \xB7 ${t("\u5355\u6B21\u6263\u70B9\u672A\u77E5\uFF0C\u4F59\u989D\u53EF\u80FD\u5EF6\u8FDF\u66F4\u65B0\u3002\u4E0E\u56FE\u7247\u3001\u89C6\u9891\u5206\u5F00\u8BA1\u7B97\u3002", "Cost per request unknown. Balance updates may be delayed. Music credits are separate from images and videos.")}</p>
       ${page.grantPending ? `<p class="cf-card-sub">${t("\u5B98\u7F51\u63D0\u793A\u5C1A\u672A\u6388\u6743 Google One \u4F1A\u5458\u6743\u76CA\u3002\u9700\u8981\u4F7F\u7528\u4F1A\u5458\u6743\u76CA\u65F6\uFF0C\u8BF7\u5728\u5B98\u7F51\u6388\u6743\u540E\u91CD\u65B0\u8FDE\u63A5\u3002", "Google One access is pending. To use your benefits, grant access on the site and reconnect.")}</p>` : ""}
     </div>` : ""}
-    ${draft.flowNote ? `<p class="cf-card-sub" role="status">${esc4(draft.flowNote)}</p>` : ""}
+    ${draft.flowNote ? `<p class="cf-card-sub" role="status">${esc3(draft.flowNote)}</p>` : ""}
     ${flowApproval || flowPending ? `<p class="cf-card-sub">${t("\u53EA\u4E0B\u8F7D\u552F\u4E00\u5339\u914D\u7684 MP3\uFF0C\u6700\u591A 60 \u79D2\u5185\u53EA\u8BC6\u522B\u672C\u6B21\u4E0B\u8F7D\u3002\u65F6\u95F4\u7EBF\u6CA1\u6709\u914D\u4E50\u65F6\u81EA\u52A8\u52A0\u5165\uFF0C\u5DF2\u6709\u914D\u4E50\u65F6\u4EC5\u4FDD\u5B58\u5230\u5DE5\u7A0B\u97F3\u8F68\u3002", "Only a unique MP3 match is downloaded. Craft Flow watches for that download alone for up to 60 seconds. If the timeline already has music, the new track stays in Project tracks. Otherwise it goes straight to the timeline.")}</p>` : ""}
     ${flowPending ? `
       <p class="cf-card-sub">${draft.backgroundUntil && Date.now() < draft.backgroundUntil ? t("\u53EF\u5207\u6362\u9762\u677F\u3002\u63D2\u4EF6\u5C06\u5728 30 \u5206\u949F\u5185\u5C1D\u8BD5\u67E5\u6536\uFF0C\u4FDD\u7559 Chrome \u539F\u5BF9\u8BDD\u3002\u624B\u52A8\u68C0\u67E5\u5C06\u63A5\u7BA1\u672C\u6B21\u67E5\u6536\u3002", "You can switch panels. Keep the original Chrome chat selected for checks over the next 30 minutes. A manual check takes over.") : draft.flowCheck ? t("\u6B63\u5728\u7B49\u5F85\u81EA\u52A8\u53D6\u56DE\u3002\u8BF7\u4FDD\u6301\u672C\u9762\u677F\u6253\u5F00\uFF0C\u5E76\u5728 Chrome \u9009\u4E2D\u539F\u5BF9\u8BDD\u3002\u624B\u52A8\u68C0\u67E5\u4F1A\u505C\u6B62\u81EA\u52A8\u67E5\u6536\u3002", "Waiting to retrieve your music automatically. Keep this panel open and the original Chrome chat selected. Checking manually stops automatic checks.") : t("\u8BF7\u9009\u4E2D\u539F\u5BF9\u8BDD\uFF0C\u70B9\u51FB\u300C\u68C0\u67E5\u4F5C\u54C1\u300D\u53D6\u56DE\u914D\u4E50\uFF0C\u4E5F\u53EF\u624B\u52A8\u5BFC\u5165\u3002", "Select the original chat and check for your track, or import it manually.")}</p>
@@ -3762,7 +3762,7 @@ input[type="range"]::-moz-range-thumb {
       </div>
       <p class="cf-card-sub">${t("\u7ED3\u675F\u8DDF\u8E2A\u540E\u65E0\u6CD5\u518D\u81EA\u52A8\u53D6\u56DE\uFF0C\u4E0D\u4F1A\u53D6\u6D88\u5B98\u7F51\u521B\u4F5C\u3002", "Stopping tracking prevents retrieval here. Creation on the site will continue.")}</p>` : page?.model ? `
       <textarea id="inp-music-prompt" class="cf-prompt-textarea" rows="3" maxlength="4000" aria-label="${promptLabel}"
-        placeholder="${t("\u63CF\u8FF0\u914D\u4E50\uFF0C\u4F8B\u5982\u8F7B\u67D4\u7684\u94A2\u7434\u72EC\u594F\uFF0C\u65E0\u4EBA\u58F0", "Describe the music, e.g. soft solo piano without vocals")}">${esc4(draft.flowPrompt || "")}</textarea>
+        placeholder="${t("\u63CF\u8FF0\u914D\u4E50\uFF0C\u4F8B\u5982\u8F7B\u67D4\u7684\u94A2\u7434\u72EC\u594F\uFF0C\u65E0\u4EBA\u58F0", "Describe the music, e.g. soft solo piano without vocals")}">${esc3(draft.flowPrompt || "")}</textarea>
       ${flowApproval ? `<p class="cf-card-sub">${t("\u8349\u7A3F\u5DF2\u5199\u5165\u5B98\u7F51\uFF0C\u5C1A\u672A\u53D1\u9001\u3002\u8BF7\u6838\u5BF9\u8D26\u53F7\u548C\u63CF\u8FF0\u3002\u53D1\u9001\u53EF\u80FD\u6D88\u8017\u97F3\u4E50\u79EF\u5206\uFF0C\u968F\u540E\u4F1A\u81EA\u52A8\u53D6\u56DE\u914D\u4E50\u3002", "Draft ready on the site. Check your account and description. Sending may spend music credits and starts automatic retrieval.")}</p>
         <div class="cf-aud-actions"><button type="button" class="cf-btn cf-btn-primary" id="btn-music-send">${t("\u53D1\u9001\u4E00\u6B21 \xB7 \u6263\u70B9\u672A\u77E5", "Send once \xB7 cost unknown")}</button></div>` : `<div class="cf-aud-actions">
           <button type="button" class="cf-btn" id="btn-music-draft">${t("\u51C6\u5907\u5B98\u7F51\u8349\u7A3F", "Prepare draft")}</button>
@@ -3787,7 +3787,7 @@ input[type="range"]::-moz-range-thumb {
     </div>
     <p class="cf-card-sub">${t("MP3 \u6216 WAV\uFF0C\u6700\u5927 64 MiB\u3002\u5BFC\u5165\u53EA\u5728\u672C\u673A\u5904\u7406\u3002", "MP3 or WAV up to 64 MiB. Imports stay on this device.")}</p>`;
   }
-  function renderMusicApi({ state: state2, esc: esc4, icons }, draft) {
+  function renderMusicApi({ state: state2, esc: esc3, icons }, draft) {
     const v4 = draft.model === "lyria-4";
     const oneTimeKey = v4 && canChooseKeyOnce(state2);
     const ready = v4 ? hasGeminiKey(state2) || oneTimeKey : state2.apiStatus?.configured;
@@ -3805,20 +3805,20 @@ input[type="range"]::-moz-range-thumb {
       <span class="cf-card-sub">${v4 ? t("\u7EA6 45 \u79D2\u81F3 5 \u5206\u949F \xB7 48 kHz", "~45 sec to 5 min \xB7 48 kHz") : t("\u6700\u957F\u7EA6 3 \u5206\u949F \xB7 44.1 kHz", "Up to ~3 min \xB7 44.1 kHz")}</span>
     </div>
     ${editing ? `<div class="cf-aud-actions">
-      <span class="cf-aud-name">${edit ? t("\u4FEE\u6539", "Edit") + " \xB7 " + esc4(edit.title) : t("\u539F\u97F3\u8F68\u4E0D\u53EF\u7528\uFF0C\u8BF7\u9000\u51FA\u4FEE\u6539", "Original track unavailable. Exit editing.")}</span>
+      <span class="cf-aud-name">${edit ? t("\u4FEE\u6539", "Edit") + " \xB7 " + esc3(edit.title) : t("\u539F\u97F3\u8F68\u4E0D\u53EF\u7528\uFF0C\u8BF7\u9000\u51FA\u4FEE\u6539", "Original track unavailable. Exit editing.")}</span>
       <button class="cf-chip" id="btn-aud-cancel-edit">${t("\u9000\u51FA\u4FEE\u6539", "Exit edit")}</button>
     </div>` : ""}
     <textarea id="inp-aud-prompt" class="cf-prompt-textarea" rows="3" aria-label="${editing ? t("\u4FEE\u6539\u6307\u4EE4", "Edit instructions") : t("\u914D\u4E50\u63CF\u8FF0", "Music description")}"
-      placeholder="${esc4(placeholder)}">${esc4((editing ? draft.editPrompt : state2.audMusicPrompt) || "")}</textarea>
+      placeholder="${esc3(placeholder)}">${esc3((editing ? draft.editPrompt : state2.audMusicPrompt) || "")}</textarea>
     ${editing ? "" : `
     <div class="cf-aud-actions">
-      <input id="inp-aud-mood" class="cf-input" value="${esc4(state2.audMood || "")}" placeholder="${t("\u60C5\u7EEA\uFF08\u53EF\u9009\uFF09", "Mood (optional)")}" aria-label="${t("\u60C5\u7EEA", "Mood")}" />
-      <label class="cf-aud-inline"><input id="inp-aud-bpm" class="cf-input mono" type="number" min="1" value="${esc4(String(state2.audBpm ?? ""))}" /> BPM</label>
+      <input id="inp-aud-mood" class="cf-input" value="${esc3(state2.audMood || "")}" placeholder="${t("\u60C5\u7EEA\uFF08\u53EF\u9009\uFF09", "Mood (optional)")}" aria-label="${t("\u60C5\u7EEA", "Mood")}" />
+      <label class="cf-aud-inline"><input id="inp-aud-bpm" class="cf-input mono" type="number" min="1" value="${esc3(String(state2.audBpm ?? ""))}" /> BPM</label>
       <label class="cf-aud-inline"><input type="checkbox" id="inp-aud-instrumental" ${draft.instrumental ? "checked" : ""} />${t("\u7EAF\u97F3\u4E50", "Instrumental")}</label>
     </div>
     ${v4 ? `<div class="cf-aud-actions">
       <input type="file" id="inp-aud-ref" accept=".mp3,.wav" hidden />
-      ${draft.reference ? `<span class="cf-aud-name">${esc4(draft.reference.name)}</span><button class="cf-chip" id="btn-aud-remove-ref">${t("\u79FB\u9664\u53C2\u8003", "Remove reference")}</button>` : `<button class="cf-chip" id="btn-aud-ref">${t("\uFF0B \u6DFB\u52A0\u5668\u4E50\u53C2\u8003", "+ Instrumental reference")}</button>`}
+      ${draft.reference ? `<span class="cf-aud-name">${esc3(draft.reference.name)}</span><button class="cf-chip" id="btn-aud-remove-ref">${t("\u79FB\u9664\u53C2\u8003", "Remove reference")}</button>` : `<button class="cf-chip" id="btn-aud-ref">${t("\uFF0B \u6DFB\u52A0\u5668\u4E50\u53C2\u8003", "+ Instrumental reference")}</button>`}
       <span class="cf-card-sub">${draft.reference ? t("\u70B9\u51FB\u751F\u6210\u624D\u4F1A\u5C06\u6B64\u6587\u4EF6\u53D1\u9001\u5230\u6240\u914D\u7F6E\u7684 API\u3002", "The file is sent to your configured API only when you generate.") : t("\u4EC5\u9650\u7EAF\u5668\u4E50\uFF0C\u5EFA\u8BAE 3\u201330 \u79D2 \xB7 MP3 / WAV \u2264 6 MiB", "No vocals. 3\u201330 sec recommended \xB7 MP3 / WAV \u2264 6 MiB")}</span>
     </div>` : ""}`}
     <div class="cf-prompt-controls cf-aud-submit">
@@ -3826,20 +3826,20 @@ input[type="range"]::-moz-range-thumb {
       ${ready ? `<button class="cf-btn cf-btn-primary" id="btn-aud-run" ${editing && !edit ? "disabled" : ""}>${icons.spark} ${oneTimeKey ? t("\u7528 Gemini Key \u751F\u6210", "Generate with Gemini key") : editing ? t("\u751F\u6210\u65B0\u7248\u672C", "Create revision") : t("\u751F\u6210\u914D\u4E50", "Generate music")}</button>` : `<button class="cf-btn" id="btn-aud-settings">${t("\u6253\u5F00 API \u8BBE\u7F6E", "API settings")}</button>`}
     </div>`;
   }
-  function renderVoice({ state: state2, esc: esc4, icons }) {
+  function renderVoice({ state: state2, esc: esc3, icons }) {
     const voices = state2.ttsVoices?.length ? state2.ttsVoices : Object.keys(VOICE_EN_LABELS).map((id) => ({ id, label: id }));
     return `
     <p class="cf-card-sub">${t("Gemini 3.8 Flash TTS \xB7 WAV \u65C1\u767D\uFF0CAPI \u5355\u72EC\u8BA1\u8D39\u3002", "Gemini 3.8 Flash TTS \xB7 WAV voiceover, billed through the API.")}</p>
     <textarea id="inp-aud-tts" class="cf-prompt-textarea" rows="3" aria-label="${t("\u65C1\u767D\u6587\u7A3F", "Voiceover script")}"
-      placeholder="${t("\u8F93\u5165\u4E2D\u6587\u6216\u82F1\u6587\u65C1\u767D\u6587\u7A3F\u2026", "Enter a voiceover script in Chinese or English\u2026")}">${esc4(state2.audTtsText || "")}</textarea>
+      placeholder="${t("\u8F93\u5165\u4E2D\u6587\u6216\u82F1\u6587\u65C1\u767D\u6587\u7A3F\u2026", "Enter a voiceover script in Chinese or English\u2026")}">${esc3(state2.audTtsText || "")}</textarea>
     <div class="cf-prompt-controls">
       <select id="sel-aud-voice" class="cf-select" aria-label="${t("\u65C1\u767D\u97F3\u8272", "Voice")}">
-        ${voices.map((v) => `<option value="${esc4(v.id)}" ${(state2.audVoice || "Kore") === v.id ? "selected" : ""}>${esc4(isEn() ? v.enLabel || VOICE_EN_LABELS[v.id] || v.label || v.id : v.label)}</option>`).join("")}
+        ${voices.map((v) => `<option value="${esc3(v.id)}" ${(state2.audVoice || "Kore") === v.id ? "selected" : ""}>${esc3(isEn() ? v.enLabel || VOICE_EN_LABELS[v.id] || v.label || v.id : v.label)}</option>`).join("")}
       </select>
       ${state2.apiStatus?.configured ? `<button class="cf-btn cf-btn-primary" id="btn-aud-run">${icons.spark} ${t("\u751F\u6210 WAV \u65C1\u767D", "Generate voiceover")}</button>` : `<button class="cf-btn" id="btn-aud-settings">${t("\u6253\u5F00 API \u8BBE\u7F6E", "API settings")}</button>`}
     </div>`;
   }
-  function renderTrack({ state: state2, esc: esc4 }, track) {
+  function renderTrack({ state: state2, esc: esc3 }, track) {
     const src = state2.imageCache.get(track.path);
     const field = track.kind === "music" ? "bgmPath" : "voicePath";
     const assigned = state2.project?.timeline?.[field] === track.path;
@@ -3849,14 +3849,14 @@ input[type="range"]::-moz-range-thumb {
     return `<div class="cf-media-row">
     <div class="cf-aud-track">
       <span class="cf-role-pill">${label}</span>
-      <strong class="cf-aud-name" title="${esc4(track.path)}">${esc4(track.title)}</strong>
+      <strong class="cf-aud-name" title="${esc3(track.path)}">${esc3(track.title)}</strong>
       <span class="mono">${duration3}</span>
     </div>
-    ${src ? `<audio controls preload="metadata" aria-label="${esc4(track.title)}" src="${esc4(src)}"></audio>` : ""}
+    ${src ? `<audio controls preload="metadata" aria-label="${esc3(track.title)}" src="${esc3(src)}"></audio>` : ""}
     <div class="cf-aud-actions">
-      ${src ? "" : `<button class="cf-chip" data-aud-load="${esc4(track.path)}">${state2.assetErrors?.has(track.path) ? t("\u91CD\u8BD5\u8BD5\u542C", "Retry preview") : t("\u8BD5\u542C", "Listen")}</button>`}
-      ${editable(track) ? `<button class="cf-chip" data-aud-edit="${esc4(track.id)}">${t("\u4FEE\u6539 \xB7 API", "Edit \xB7 API")}</button>` : ""}
-      <button class="cf-chip" data-aud-assign="${esc4(track.id)}" ${assigned ? "disabled" : ""}>${assigned ? t("\u5DF2\u6302\u5165\u65F6\u95F4\u7EBF", "On timeline") : t("\u6302\u5165\u65F6\u95F4\u7EBF", "Add to timeline")}</button>
+      ${src ? "" : `<button class="cf-chip" data-aud-load="${esc3(track.path)}">${state2.assetErrors?.has(track.path) ? t("\u91CD\u8BD5\u8BD5\u542C", "Retry preview") : t("\u8BD5\u542C", "Listen")}</button>`}
+      ${editable(track) ? `<button class="cf-chip" data-aud-edit="${esc3(track.id)}">${t("\u4FEE\u6539 \xB7 API", "Edit \xB7 API")}</button>` : ""}
+      <button class="cf-chip" data-aud-assign="${esc3(track.id)}" ${assigned ? "disabled" : ""}>${assigned ? t("\u5DF2\u6302\u5165\u65F6\u95F4\u7EBF", "On timeline") : t("\u6302\u5165\u65F6\u95F4\u7EBF", "Add to timeline")}</button>
     </div>
   </div>`;
   }
@@ -4976,7 +4976,7 @@ input[type="range"]::-moz-range-thumb {
     defineLazy: () => defineLazy,
     defineLazyInternal: () => defineLazyInternal,
     derived: () => derived,
-    esc: () => esc2,
+    esc: () => esc,
     escapeRegex: () => escapeRegex,
     explicitlyAborted: () => explicitlyAborted,
     extend: () => extend,
@@ -5207,7 +5207,7 @@ input[type="range"]::-moz-range-thumb {
     }
     return str;
   }
-  function esc2(str) {
+  function esc(str) {
     return JSON.stringify(str);
   }
   function slugify(input2) {
@@ -8007,7 +8007,7 @@ ${content.join("\n")}
         if (key === "__proto__")
           continue;
         const id = ids[key];
-        const k2 = typeof key === "symbol" ? `syms[${syms.indexOf(key)}]` : esc2(key);
+        const k2 = typeof key === "symbol" ? `syms[${syms.indexOf(key)}]` : esc(key);
         const isPresent = `${k2} in input`;
         const schema = shape[key];
         const optin = schema?._zod?.optin;
@@ -17682,7 +17682,7 @@ ${code}
     doc.write(`if (${accessor} == null) return INVALID;`);
     const shape = def.shape;
     for (const key of Reflect.ownKeys(shape)) {
-      const keyExpr = typeof key === "symbol" ? addConstant(ctx, key) : esc2(key);
+      const keyExpr = typeof key === "symbol" ? addConstant(ctx, key) : esc(key);
       const inputVar = newVar(ctx);
       doc.write(`const ${inputVar} = ${accessor}[${keyExpr}];`);
       compileChild(doc, ctx, shape[key], inputVar, false);
@@ -17856,16 +17856,16 @@ ${code}
         doc.write(`if (${accessor} !== ${accessor}.toUpperCase()) return INVALID;`);
         break;
       case "includes":
-        doc.write(`if (!${accessor}.includes(${esc2(def.includes)})) return INVALID;`);
+        doc.write(`if (!${accessor}.includes(${esc(def.includes)})) return INVALID;`);
         break;
       case "starts_with": {
         const prefix = def.prefix;
-        doc.write(`if (${accessor}.slice(0, ${prefix.length}) !== ${esc2(prefix)}) return INVALID;`);
+        doc.write(`if (${accessor}.slice(0, ${prefix.length}) !== ${esc(prefix)}) return INVALID;`);
         break;
       }
       case "ends_with": {
         const suffix = def.suffix;
-        doc.write(`if (${accessor}.slice(-${suffix.length}) !== ${esc2(suffix)}) return INVALID;`);
+        doc.write(`if (${accessor}.slice(-${suffix.length}) !== ${esc(suffix)}) return INVALID;`);
         break;
       }
       default: {
@@ -18071,8 +18071,8 @@ ${code}
     const keys = Object.keys(shape);
     const symbolKeys = Object.getOwnPropertySymbols(shape);
     const allKeys = symbolKeys.length ? [...keys, ...symbolKeys] : keys;
-    const keyExpr = (k2) => typeof k2 === "symbol" ? addConstant(ctx, k2) : esc2(k2);
-    const propKey = (k2) => typeof k2 === "symbol" ? `[${keyExpr(k2)}]` : esc2(k2);
+    const keyExpr = (k2) => typeof k2 === "symbol" ? addConstant(ctx, k2) : esc(k2);
+    const propKey = (k2) => typeof k2 === "symbol" ? `[${keyExpr(k2)}]` : esc(k2);
     const propShape = shape;
     if (keys.includes("__proto__")) {
       throw new ZodCompileUnsupportedError('object shape key "__proto__"');
@@ -18116,7 +18116,7 @@ ${code}
     if (catchall) {
       const catchallType = catchall._zod.def.type;
       if (catchallType === "never") {
-        const condition = keys.map((k2) => `k !== ${esc2(k2)}`).join(" && ") || "true";
+        const condition = keys.map((k2) => `k !== ${esc(k2)}`).join(" && ") || "true";
         doc.write(`for (const k in ${accessor}) {`);
         doc.indented((d2) => {
           d2.write(`if (${condition}) return INVALID;`);
@@ -18387,7 +18387,7 @@ ${code}
       return accessor;
     }
     if (typeof value === "string") {
-      doc.write(`if (${accessor} !== ${esc2(value)}) return INVALID;`);
+      doc.write(`if (${accessor} !== ${esc(value)}) return INVALID;`);
     } else if (typeof value === "number" || typeof value === "boolean") {
       doc.write(`if (${accessor} !== ${value}) return INVALID;`);
     } else if (value === null) {
@@ -18588,7 +18588,7 @@ ${code}
     }
     const discVar = newVar(ctx);
     const outputVar = newVar(ctx);
-    doc.write(`const ${discVar} = ${accessor}?.[${esc2(def.discriminator)}];`);
+    doc.write(`const ${discVar} = ${accessor}?.[${esc(def.discriminator)}];`);
     doc.write(`let ${outputVar};`);
     let firstBranch = true;
     const claimed = /* @__PURE__ */ new Set();
@@ -18618,7 +18618,7 @@ ${code}
   }
   function literalEquality(ctx, accessor, value) {
     if (typeof value === "string")
-      return `${accessor} === ${esc2(value)}`;
+      return `${accessor} === ${esc(value)}`;
     if (typeof value === "number") {
       if (Number.isNaN(value))
         return `Number.isNaN(${accessor})`;
@@ -18750,7 +18750,7 @@ ${code}
   }
   function literalPropertyKey(ctx, key) {
     if (typeof key === "string")
-      return esc2(key);
+      return esc(key);
     return addConstant(ctx, key);
   }
   function generateMapCheck(doc, ctx, schema, accessor) {
@@ -29447,7 +29447,7 @@ container holding the app. Specify either width or maxWidth, and either height o
   <path fill="#FBBC05" d="M10.53 28.59a14.4 14.4 0 0 1 0-9.18l-7.98-6.19a23.98 23.98 0 0 0 0 21.56l7.98-6.19Z"/>
   <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.88-5.81l-7.73-6c-2.15 1.45-4.92 2.31-8.15 2.31-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/>
 </svg>`;
-  function accountControls(call, esc4, toggle, toast) {
+  function accountControls(call, esc3, toggle, toast) {
     let account;
     let busy = null;
     let checking = false;
@@ -29459,13 +29459,13 @@ container holding the app. Specify either width or maxWidth, and either height o
     }
     function avatar() {
       const initial = Array.from((account?.name || account?.email || "").trim())[0] || "G";
-      return `<span class="cf-account-avatar">${esc4(initial.toUpperCase())}</span>`;
+      return `<span class="cf-account-avatar">${esc3(initial.toUpperCase())}</span>`;
     }
     function button() {
       const text = busy === "login" ? t("\u767B\u5F55\u4E2D\u2026", "Signing in\u2026") : label();
       return `<button class="cf-account-btn ${account ? "is-in" : ""}" id="btn-google-account"
-      title="${esc4(text)}" aria-label="${esc4(text)}" aria-haspopup="dialog">
-      ${account ? avatar() : googleIcon}<span class="cf-account-caption">${esc4(text)}</span></button>`;
+      title="${esc3(text)}" aria-label="${esc3(text)}" aria-haspopup="dialog">
+      ${account ? avatar() : googleIcon}<span class="cf-account-caption">${esc3(text)}</span></button>`;
     }
     function message() {
       switch (failure2) {
@@ -29500,8 +29500,8 @@ container holding the app. Specify either width or maxWidth, and either height o
         <button class="cf-icon-btn" id="btn-close-modal" aria-label="${t("\u5173\u95ED", "Close")}">${close}</button>
       </div>
       ${waiting ? `<div class="cf-account-profile" role="status">${googleIcon}<div><strong>${t("\u5728\u6D4F\u89C8\u5668\u4E2D\u9009\u62E9 Google \u8D26\u53F7", "Choose an account in your browser")}</strong>
-        <p>${t("\u5B8C\u6210\u540E\u4F1A\u81EA\u52A8\u8FD4\u56DE\u767B\u5F55\u7ED3\u679C\u3002", "Craft Flow will update automatically.")}</p></div></div>` : account ? `<div class="cf-account-profile">${avatar()}<div><strong>${esc4(account.name || account.email)}</strong>
-          ${account.name ? `<p>${esc4(account.email)}</p>` : ""}</div></div>` : ""}
+        <p>${t("\u5B8C\u6210\u540E\u4F1A\u81EA\u52A8\u8FD4\u56DE\u767B\u5F55\u7ED3\u679C\u3002", "Craft Flow will update automatically.")}</p></div></div>` : account ? `<div class="cf-account-profile">${avatar()}<div><strong>${esc3(account.name || account.email)}</strong>
+          ${account.name ? `<p>${esc3(account.email)}</p>` : ""}</div></div>` : ""}
       ${failure2 ? `<p class="cf-account-error" role="alert">${message()}</p>` : ""}
       <p>${t("\u4E2A\u4EBA\u8D44\u6599\u53EA\u7528\u4E8E\u663E\u793A\u59D3\u540D\u548C\u90AE\u7BB1\u3002\u9879\u76EE\u548C\u751F\u6210\u8BBE\u7F6E\u4FDD\u5B58\u5728\u672C\u673A\u3002\u8981\u4F7F\u7528\u4F1A\u5458\u79EF\u5206\uFF0C\u8BF7\u5728\u9876\u680F\u70B9 Google Flow\u3002", "This profile displays your name and email. Projects and settings stay on this device. To use your credits, select Google Flow in the toolbar.")}</p>
       <div class="cf-modal-foot">
@@ -29827,21 +29827,21 @@ container holding the app. Specify either width or maxWidth, and either height o
         );
     }
   }
-  function currentAccount(esc4, account, disabled, title) {
+  function currentAccount(esc3, account, disabled, title) {
     return `<div class="cf-flow-owner">
     <div>
-      <b data-flow-account-current>${disabled ? t("\u6B63\u5728\u6838\u5BF9\u8D26\u53F7\u2026", "Checking account\u2026") : account?.email ? esc4(account.email) : t("\u672A\u6838\u5B9E\u8D26\u53F7", "Account not verified")}</b>
+      <b data-flow-account-current>${disabled ? t("\u6B63\u5728\u6838\u5BF9\u8D26\u53F7\u2026", "Checking account\u2026") : account?.email ? esc3(account.email) : t("\u672A\u6838\u5B9E\u8D26\u53F7", "Account not verified")}</b>
       ${disabled ? "" : `<span data-flow-account-credits>${account?.email ? balance(account.credits) : t("\u8BF7\u68C0\u67E5\u8FDE\u63A5", "Check connection")}</span>`}
-      ${!disabled && account?.email && title ? `<span class="cf-flow-account-project">${t("\u9879\u76EE \xB7 ", "Project \xB7 ")}${esc4(title)}</span>` : ""}
+      ${!disabled && account?.email && title ? `<span class="cf-flow-account-project">${t("\u9879\u76EE \xB7 ", "Project \xB7 ")}${esc3(title)}</span>` : ""}
     </div>
     ${accountButton(disabled)}
   </div>`;
   }
-  function accountMenu(esc4, sheet, pending) {
+  function accountMenu(esc3, sheet, pending) {
     const { accounts, incomplete, forget, projects, ambiguous } = sheet;
     if (forget) return `<div class="cf-flow-switch">
     <strong>${t("\u5FD8\u8BB0\u6B64\u8D26\u53F7\u7684\u9879\u76EE\uFF1F", "Forget this account\u2019s project?")}</strong>
-    <b>${esc4(forget.email)}</b>
+    <b>${esc3(forget.email)}</b>
     <p>${t("\u4EC5\u6E05\u9664\u672C\u673A\u8BB0\u4F4F\u7684\u9879\u76EE\uFF0C\u4E0D\u4F1A\u9000\u51FA Google \u6216\u5220\u9664\u5B98\u7F51\u4F5C\u54C1\u3002", "Only the project saved on this device will be forgotten. You stay signed in to Google and your work stays in Flow.")}</p>
     <div class="cf-flow-row">
       <button type="button" class="cf-btn" data-flow-forget-cancel ${pending ? "disabled" : ""}>${t("\u4FDD\u7559", "Keep")}</button>
@@ -29849,18 +29849,18 @@ container holding the app. Specify either width or maxWidth, and either height o
     </div>
   </div>`;
     const rows = accounts.map((row) => {
-      const id = esc4(row.accountId);
+      const id = esc3(row.accountId);
       const action = row.current ? t("\u5F53\u524D", "Current") : projects ? t("\u8FDE\u63A5", "Connect") : row.available ? t("\u5207\u6362", "Switch") : t("\u5728 Chrome \u6253\u5F00", "Open in Chrome");
       return `<div class="cf-flow-account-row">
       <button type="button" data-flow-account="${id}" aria-current="${row.current}" ${row.current || pending ? "disabled" : ""}>
         <span class="cf-flow-account-details">
-          <b>${esc4(row.email)}</b>
+          <b>${esc3(row.email)}</b>
           ${row.available ? `<span data-flow-balance>${balance(row.credits)}</span>` : ""}
-          ${row.title ? `<span class="cf-flow-account-project">${esc4(row.title)}</span>` : ""}
+          ${row.title ? `<span class="cf-flow-account-project">${esc3(row.title)}</span>` : ""}
         </span>
         <span class="cf-flow-account-choice">${action}</span>
       </button>
-      ${!row.current && row.remembered ? `<button type="button" class="cf-chip" data-flow-forget-account="${id}" aria-label="${t("\u5FD8\u8BB0", "Forget")} ${esc4(row.email)}" ${pending ? "disabled" : ""}>${t("\u5FD8\u8BB0", "Forget")}</button>` : ""}
+      ${!row.current && row.remembered ? `<button type="button" class="cf-chip" data-flow-forget-account="${id}" aria-label="${t("\u5FD8\u8BB0", "Forget")} ${esc3(row.email)}" ${pending ? "disabled" : ""}>${t("\u5FD8\u8BB0", "Forget")}</button>` : ""}
     </div>`;
     }).join("");
     return `<div class="cf-flow-switch">
@@ -30633,7 +30633,7 @@ container holding the app. Specify either width or maxWidth, and either height o
       }
     }
     function recoveryCard(disabled) {
-      const { escape: esc4 } = host;
+      const { escape: esc3 } = host;
       const expired = !!connection.expires && connection.expires <= Date.now();
       const tooLate = pastReviewDeadline();
       const different = connection.recovery?.otherProject || draftProject !== host.project();
@@ -30652,16 +30652,16 @@ container holding the app. Specify either width or maxWidth, and either height o
       const items = different || tooLate || review?.needsOpen ? [] : review?.items || [];
       const selected = items.find((item) => item.index === reviewIndex);
       return `<div class="cf-flow-connect cf-flow-review">
-      <strong>${label}${title ? " \xB7 " + esc4(title) : ""}</strong>
+      <strong>${label}${title ? " \xB7 " + esc3(title) : ""}</strong>
       <p role="status">${help}</p>
-      ${!different && !tooLate && Number.isFinite(connection.reviewUntil) ? `<p data-review-deadline>${t("\u53EF\u67E5\u627E\u5230", "Find results until")} ${esc4(new Date(connection.reviewUntil).toLocaleString())}</p>` : ""}
-      ${failure2 && !different ? `<p role="alert">${esc4(failure2)}</p>` : ""}
+      ${!different && !tooLate && Number.isFinite(connection.reviewUntil) ? `<p data-review-deadline>${t("\u53EF\u67E5\u627E\u5230", "Find results until")} ${esc3(new Date(connection.reviewUntil).toLocaleString())}</p>` : ""}
+      ${failure2 && !different ? `<p role="alert">${esc3(failure2)}</p>` : ""}
       ${attempted && !different && !tooLate ? `<p>${t("\u82E5\u5DF2\u5C1D\u8BD5\u4E0B\u8F7D\uFF0C\u8BF7\u5148\u6838\u5BF9\u5DE5\u7A0B\u548C\u4E0B\u8F7D\u76EE\u5F55\uFF0C\u907F\u514D\u91CD\u590D\u5BFC\u5165\u3002", "If you tried downloading, check the project and download folder before importing again.")}</p>` : ""}
       ${items.length > 1 ? `<select class="cf-select" data-review-select aria-label="${t("\u9009\u62E9\u4F5C\u54C1", "Choose result")}" ${blocked}>
         <option value="">${t("\u8BF7\u9009\u62E9\u8981\u53D6\u56DE\u7684\u4F5C\u54C1", "Choose a result to import")}</option>
-        ${items.map((item) => `<option value="${item.index}" ${selected === item ? "selected" : ""}>${esc4(item.title)}</option>`).join("")}
+        ${items.map((item) => `<option value="${item.index}" ${selected === item ? "selected" : ""}>${esc3(item.title)}</option>`).join("")}
       </select>` : ""}
-      ${selected ? `<strong data-review-title>${esc4(selected.title)}</strong>` : ""}
+      ${selected ? `<strong data-review-title>${esc3(selected.title)}</strong>` : ""}
       ${items.length ? `<button type="button" class="cf-btn cf-btn-primary" data-review-collect ${selected ? blocked : "disabled"}>${mode === "image" ? t("\u53D6\u56DE\u539F\u56FE", "Import original image") : t("\u53D6\u56DE\u539F\u7247", "Import original video")}</button>` : ""}
       ${resumable ? `<button type="button" class="cf-btn cf-btn-primary" data-resume-tracking ${disabled}>${t("\u7EE7\u7EED\u68C0\u67E5\u5E76\u81EA\u52A8\u53D6\u56DE", "Resume and import")}</button>` : ""}
       ${!connection.linkId ? `<button type="button" class="cf-btn" data-recovery-retry ${disabled}>${t("\u91CD\u65B0\u68C0\u67E5", "Check again")}</button>` : `<button type="button" class="cf-btn ${resumable || items.length ? "" : "cf-btn-primary"}" data-recover ${blocked}>${pending === "macReview" ? t("\u67E5\u627E\u4E2D\u2026", "Checking\u2026") : review || openedOriginal ? t("\u5237\u65B0\u4F5C\u54C1", "Refresh results") : t("\u67E5\u627E\u5DF2\u751F\u6210\u7684\u4F5C\u54C1", "Find completed work")}</button>
@@ -30676,6 +30676,7 @@ container holding the app. Specify either width or maxWidth, and either height o
     }
     function browserSwitcher(disabled) {
       if (windows || !connection.backends && pending !== "status") return "";
+      const { escape: esc3 } = host;
       const cur = connection.backend || "chrome";
       const items = [
         { id: "chrome", label: "Chrome" },
@@ -30688,12 +30689,12 @@ container holding the app. Specify either width or maxWidth, and either height o
         const st = connection.backends?.[id];
         const mark = !connection.backends ? "\u2026" : st === "ready" ? "\u25CF" : st === "permission" ? "\u25D0" : "\u25CB";
         const active = id === cur && !!connection.backends;
-        return `<button type="button" class="cf-chip ${active ? "is-active" : ""}" data-flow-backend="${id}" ${disabled || active ? "disabled" : ""} title="${esc(st || "checking")}">${mark} ${label}</button>`;
+        return `<button type="button" class="cf-chip ${active ? "is-active" : ""}" data-flow-backend="${id}" ${disabled || active ? "disabled" : ""} title="${esc3(st || "checking")}">${mark} ${label}</button>`;
       }).join("")}
     </div>`;
     }
     function modal(close2) {
-      const { escape: esc4 } = host;
+      const { escape: esc3 } = host;
       const { connected, title, images, videos } = connection;
       const desktopAvailable = ["ready", "permission", "chrome", "unavailable"].includes(connection.mac || "");
       const checkingInitial = pending === "status" && !connected && !connection.mac && !preferBuiltIn;
@@ -30712,9 +30713,9 @@ container holding the app. Specify either width or maxWidth, and either height o
       </div>`;
       if (tracking) return `${header}
       <div class="cf-flow-connect" data-flow-tracking>
-        <strong>${mode === "image" ? t("\u7B49\u5F85 Flow \u56FE\u7247", "Waiting for your image") : t("\u7B49\u5F85 Flow \u89C6\u9891", "Waiting for your video")}${title ? " \xB7 " + esc4(title) : ""}</strong>
-        <p class="cf-flow-ready" role="status" data-track-state>${esc4(trackingStage(tracking))}</p>
-        <p class="mono" data-track-clock>${esc4(trackingClock(tracking))}</p>
+        <strong>${mode === "image" ? t("\u7B49\u5F85 Flow \u56FE\u7247", "Waiting for your image") : t("\u7B49\u5F85 Flow \u89C6\u9891", "Waiting for your video")}${title ? " \xB7 " + esc3(title) : ""}</strong>
+        <p class="cf-flow-ready" role="status" data-track-state>${esc3(trackingStage(tracking))}</p>
+        <p class="mono" data-track-clock>${esc3(trackingClock(tracking))}</p>
         <p>${connection.canBackground ? t("\u5173\u95ED\u9762\u677F\u540E\uFF0C\u63D2\u4EF6\u4F1A\u5728\u63D0\u4EA4\u540E 30 \u5206\u949F\u5185\u7EE7\u7EED\u68C0\u67E5\u5E76\u5C1D\u8BD5\u53D6\u56DE\u539F\u4EF6\u3002\u8BF7\u4FDD\u6301 Antigravity \u548C Chrome \u9879\u76EE\u9875\u6253\u5F00\u3002", "Closing this panel keeps checks and automatic import running for up to 30 minutes after submission. Keep Antigravity and the Chrome project open.") : t("\u5B8C\u6210\u540E\u5C06\u5C1D\u8BD5\u81EA\u52A8\u53D6\u56DE\u3002\u8BF7\u4FDD\u7559 Chrome \u9879\u76EE\u6807\u7B7E\u9875\u3002\u5173\u95ED\u9762\u677F\u4F1A\u6682\u505C\u68C0\u67E5\uFF0C\u63D0\u4EA4\u540E 30 \u5206\u949F\u5185\u53EF\u7EE7\u7EED\u3002", "Craft Flow will try to import your result. Keep the project tab open in Chrome. Closing this panel pauses checks. Resume within 30 minutes of submission.")}</p>
         <p>${t("\u6392\u961F\u8D85\u8FC7 30 \u5206\u949F\u6216\u91CD\u542F\u540E\uFF0C\u8BF7\u7528\u539F\u8D26\u53F7\u56DE\u5230\u539F\u5DE5\u7A0B\uFF0C\u5728\u63D0\u4EA4\u540E 7 \u5929\u5185\u70B9\u300C\u67E5\u627E\u5DF2\u751F\u6210\u7684\u4F5C\u54C1\u300D\u3002\u65E0\u9700\u91CD\u65B0\u63D0\u4EA4\u3002", "After a restart or a wait over 30 minutes, use the same account and project to find results within 7 days of submission. No resubmission needed.")}</p>
         <button type="button" class="cf-chip" data-pause-tracking>${t("\u6682\u505C\u68C0\u67E5", "Pause checks")}</button>
@@ -30727,22 +30728,22 @@ container holding the app. Specify either width or maxWidth, and either height o
         <span>${t("\u4E5F\u53EF\u76F4\u63A5\u62D6\u5165\u4E0B\u8F7D\u597D\u7684\u539F\u4EF6\u3002", "You can also drop the original here.")}</span>
         <button type="button" class="cf-chip" data-flow-pick>${t("\u5BFC\u5165\u4F5C\u54C1", "Import media")}</button>
       </div></div>`;
-      if (accounts) return `${header}${accountMenu(esc4, accounts, pending)}</div>`;
+      if (accounts) return `${header}${accountMenu(esc3, accounts, pending)}</div>`;
       if (setup?.switching || connection.paused?.switching) return `${header}
       <div class="cf-flow-connect">${loginCard(disabled)}</div>
-      ${failure2 ? `<p role="alert">${esc4(failure2)}</p>` : ""}
+      ${failure2 ? `<p role="alert">${esc3(failure2)}</p>` : ""}
     </div>`;
       return `${header}
       <div class="cf-flow-connect">
         ${browserSwitcher(connected || pending || setup ? "disabled" : "")}
-        ${direct && !setup ? currentAccount(esc4, pending || connection.accountRequired ? void 0 : connection.account, disabled, title) : ""}
+        ${direct && !setup ? currentAccount(esc3, pending || connection.accountRequired ? void 0 : connection.account, disabled, title) : ""}
         ${direct && !setup && !pending && connection.accountRequired ? `<p role="status">${accountHelp(connection.accountIssue)}</p>${projectButton(disabled)}` : ""}
         ${!pending && !setup && !connected ? host.setupWarning?.() || "" : ""}
         ${checkingInitial ? `<strong class="cf-flow-membership">${googleIcon}${t("\u6B63\u5728\u68C0\u6D4B\u53EF\u7528\u6D4F\u89C8\u5668\u2026", "Checking available browsers\u2026")}</strong>
           <p role="status">${t("\u6B63\u5728\u63A2\u6D4B Chrome / Edge / Ego-lite \u8FDE\u63A5\u72B6\u6001\uFF0C\u8BF7\u7A0D\u5019\u2026", "Checking Chrome, Edge and Ego-lite availability\u2026")}</p>` : showSetup ? `${loginCard(disabled)}
           ${!setup && !connection.paused && (host.canAsk() || connection.helper) ? `<details class="cf-flow-signin"><summary>${t("\u5176\u4ED6\u8FDE\u63A5\u65B9\u5F0F", "Other connection options")}</summary>
           ${host.canAsk() ? `<button type="button" class="cf-chip" data-switch-browser ${disabled}>${t("\u6539\u7528\u5185\u7F6E\u6D4F\u89C8\u5668", "Use built-in browser")}</button>` : ""}
-          ${connection.helper ? `<button type="button" data-studio="status" class="cf-chip" ${disabled}>${t("\u68C0\u67E5\u6269\u5C55\u8FDE\u63A5", "Check extension")}</button>` : ""}</details>` : ""}` : assisted ? browser.header() : `<strong>${connected ? esc4(title || "Google Flow") : t("\u4F7F\u7528\u81EA\u5DF1\u7684 Google \u8D26\u53F7", "Use your Google account")}</strong>`}
+          ${connection.helper ? `<button type="button" data-studio="status" class="cf-chip" ${disabled}>${t("\u68C0\u67E5\u6269\u5C55\u8FDE\u63A5", "Check extension")}</button>` : ""}</details>` : ""}` : assisted ? browser.header() : `<strong>${connected ? esc3(title || "Google Flow") : t("\u4F7F\u7528\u81EA\u5DF1\u7684 Google \u8D26\u53F7", "Use your Google account")}</strong>`}
         ${connected && !setup && !connection.accountRequired && !(direct && pending) ? `<p class="cf-flow-ready" role="status">${direct ? t("\u514D\u6269\u5C55 \xB7 ", "Direct \xB7 ") : ""}${t(`\u5DF2\u8FDE\u63A5 \xB7 \u53EF\u89C1\u56FE\u7247 ${images || 0} \u5F20\uFF0C\u89C6\u9891 ${videos || 0} \u6761\u3002`, `Connected \xB7 ${images || 0} images and ${videos || 0} videos in view.`)}</p><p>${windows ? t("\u8BF7\u5728 Chrome \u4E2D\u9009\u4E2D\u9879\u76EE\u6807\u7B7E\u9875\uFF0C\u4FDD\u6301\u7A97\u53E3\u6253\u5F00\u4E14\u4E0D\u8981\u6700\u5C0F\u5316\u3002", "Keep the project tab selected in Chrome and leave its window open without minimizing it.") : t("Chrome \u53EF\u653E\u5728\u540E\u53F0\u3002\u8BF7\u9009\u4E2D\u9879\u76EE\u6807\u7B7E\u9875\uFF0C\u4E0D\u8981\u6700\u5C0F\u5316\u7A97\u53E3\u3002", "Chrome can stay in the background. Keep the project tab selected and the window unminimized.")}</p>` : !connected && !assisted && !showSetup && !checkingInitial && !pending ? `<p>${t("\u8BF7\u5728 Antigravity \u5DF2\u6709\u7684\u5BF9\u8BDD\u91CC\u70B9\u300C\u22EF \u2192 \u63D2\u4EF6 \u2192 Craft Flow\u300D\uFF0C\u4F7F\u7528\u5185\u7F6E\u6D4F\u89C8\u5668\u67E5\u4EF7\u548C\u751F\u6210\u3002\u4E5F\u53EF\u5728\u5B98\u7F51\u751F\u6210\u540E\u62D6\u5165\u4F5C\u54C1\u3002", "In an existing Antigravity conversation, choose \u22EF \u2192 Plugins \u2192 Craft Flow to check prices and create with the built-in browser. Or create on Flow and drop the result here.")}</p>` : ""}
         ${connected && connection.notSaved ? `<p>${t("\u65E0\u6CD5\u5728\u672C\u673A\u8BB0\u4F4F\u9879\u76EE\uFF0C\u91CD\u542F\u540E\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002", "This project could not be remembered. Reconnect after restarting.")}</p>` : ""}
         ${assisted || showSetup || checkingInitial ? "" : `
@@ -30761,27 +30762,27 @@ container holding the app. Specify either width or maxWidth, and either height o
       </div>
       ${direct && !connection.accountRequired ? `<div class="cf-flow-row">
         ${models[mode] ? `<select class="cf-select" data-flow-model aria-label="${t("\u6A21\u578B", "Model")}" ${disabled}>
-          ${models[mode].map((m2) => `<option value="${esc4(m2)}" ${m2 === chosen[mode] ? "selected" : ""}>${esc4(m2)}</option>`).join("")}
+          ${models[mode].map((m2) => `<option value="${esc3(m2)}" ${m2 === chosen[mode] ? "selected" : ""}>${esc3(m2)}</option>`).join("")}
         </select>` : ""}
         <button class="cf-chip" type="button" data-read-models ${disabled}>${pending === "macModels" ? t("\u8BFB\u53D6\u4E2D\u2026", "Checking\u2026") : models[mode] ? t("\u5237\u65B0\u6A21\u578B", "Refresh models") : t("\u67E5\u770B\u53EF\u7528\u6A21\u578B", "Check available models")}</button>
       </div>` : ""}
       ${direct ? downloadFolder(disabled) : ""}
       ${direct && media && !connection.accountRequired && !pending ? `<div class="cf-flow-row cf-mac-media">
         ${items.length > 1 ? `<select class="cf-select" data-flow-media aria-label="${mode === "image" ? t("\u9009\u62E9\u9879\u76EE\u56FE\u7247", "Choose project image") : t("\u9009\u62E9\u9879\u76EE\u89C6\u9891", "Choose project video")}" ${disabled}>
-          ${items.map((item) => `<option value="${item.index}" ${item.title === media ? "selected" : ""}>${esc4(item.title)}</option>`).join("")}
-        </select>` : `<span>${esc4(media)}</span>`}
+          ${items.map((item) => `<option value="${item.index}" ${item.title === media ? "selected" : ""}>${esc3(item.title)}</option>`).join("")}
+        </select>` : `<span>${esc3(media)}</span>`}
         <button type="button" class="cf-chip" data-studio="latest" ${disabled}>${mode === "image" ? t("\u53D6\u56DE\u539F\u56FE", "Import image") : t("\u53D6\u56DE\u539F\u7247", "Import video")}</button>
       </div>` : ""}
       ${hasOriginals ? `<div class="cf-flow-original">
-        ${original ? `<p>${t("\u9996\u6761\u89C6\u9891", "First video")} \xB7 <strong>${esc4(original)}</strong></p>` : ""}
+        ${original ? `<p>${t("\u9996\u6761\u89C6\u9891", "First video")} \xB7 <strong>${esc3(original)}</strong></p>` : ""}
         <label><input type="checkbox" data-flow-auto ${autoDownload ? "checked" : ""} ${disabled} />${t("\u65B0\u89C6\u9891\u751F\u6210\u540E\u4E5F\u81EA\u52A8\u53D6\u56DE\u539F\u7247", "Also import the original after generation")}</label>
         <p>${t("\u6BCF\u6B21\u53D6\u56DE\u539F\u7247\u65F6\uFF0C\u6700\u591A\u7559\u610F\u300C\u4E0B\u8F7D\u300D\u6587\u4EF6\u5939 60 \u79D2\uFF0C\u53EA\u5BFC\u5165\u4E0E\u4F5C\u54C1\u6807\u9898\u5339\u914D\u7684\u65B0 MP4\u3002", "Each original download checks new filenames in Downloads for up to 60 seconds. Only the matching new MP4 is imported.")}</p>
       </div>` : ""}
-      <textarea class="cf-prompt-textarea" aria-label="${mode === "image" ? t("\u56FE\u7247\u63D0\u793A\u8BCD", "Image prompt") : t("\u89C6\u9891\u63D0\u793A\u8BCD", "Video prompt")}" id="flow-draft" rows="4" maxlength="5000" ${browser.active() || pending && pending !== "status" ? "readonly" : ""} placeholder="${mode === "image" ? t("\u63CF\u8FF0\u4F60\u60F3\u751F\u6210\u7684\u753B\u9762\u2026", "Describe the image\u2026") : t("\u63CF\u8FF0\u52A8\u4F5C\u3001\u8FD0\u955C\u548C\u58F0\u97F3\u2026", "Describe motion, camera and audio\u2026")}">${esc4(drafts[mode])}</textarea>
-      ${failure2 ? `<p role="alert" aria-live="polite">${esc4(failure2)}</p>` : ""}
+      <textarea class="cf-prompt-textarea" aria-label="${mode === "image" ? t("\u56FE\u7247\u63D0\u793A\u8BCD", "Image prompt") : t("\u89C6\u9891\u63D0\u793A\u8BCD", "Video prompt")}" id="flow-draft" rows="4" maxlength="5000" ${browser.active() || pending && pending !== "status" ? "readonly" : ""} placeholder="${mode === "image" ? t("\u63CF\u8FF0\u4F60\u60F3\u751F\u6210\u7684\u753B\u9762\u2026", "Describe the image\u2026") : t("\u63CF\u8FF0\u52A8\u4F5C\u3001\u8FD0\u955C\u548C\u58F0\u97F3\u2026", "Describe motion, camera and audio\u2026")}">${esc3(drafts[mode])}</textarea>
+      ${failure2 ? `<p role="alert" aria-live="polite">${esc3(failure2)}</p>` : ""}
       ${assisted ? browser.controls() : ""}
       ${connected ? `<div class="cf-flow-price">
-        ${quote ? `<strong>${quote.credits} ${t("\u79EF\u5206", "credits")}</strong> <span>${esc4(quote.details)}</span>` : direct ? `<span>${esc4(chosen[mode] || flowModels[mode][0])} \xB7 ${t("\u67E5\u4EF7\u4F1A\u9009\u5B9A\u8BE5\u6A21\u578B\u548C\u5355\u4EFD\u8F93\u51FA\u3002\u786E\u8BA4\u540E\u624D\u63D0\u4EA4\u3002", "Checking selects this model and one output. Confirm before submitting.")}</span>` : `<span>${t("\u67E5\u8BE2\u4F1A\u5C06\u9879\u76EE\u5207\u6362\u5230\u6240\u9009\u6A21\u5F0F\u3001\u6570\u91CF 1\u3002\u786E\u8BA4\u540E\u624D\u4F1A\u63D0\u4EA4\u3002", "Checking sets the project mode and output count to one. Confirm before submitting.")}</span>`}
+        ${quote ? `<strong>${quote.credits} ${t("\u79EF\u5206", "credits")}</strong> <span>${esc3(quote.details)}</span>` : direct ? `<span>${esc3(chosen[mode] || flowModels[mode][0])} \xB7 ${t("\u67E5\u4EF7\u4F1A\u9009\u5B9A\u8BE5\u6A21\u578B\u548C\u5355\u4EFD\u8F93\u51FA\u3002\u786E\u8BA4\u540E\u624D\u63D0\u4EA4\u3002", "Checking selects this model and one output. Confirm before submitting.")}</span>` : `<span>${t("\u67E5\u8BE2\u4F1A\u5C06\u9879\u76EE\u5207\u6362\u5230\u6240\u9009\u6A21\u5F0F\u3001\u6570\u91CF 1\u3002\u786E\u8BA4\u540E\u624D\u4F1A\u63D0\u4EA4\u3002", "Checking sets the project mode and output count to one. Confirm before submitting.")}</span>`}
         <button type="button" id="flow-confirm" class="cf-btn cf-btn-primary" ${pending || setup || connection.accountRequired || direct && downloads?.invalid && quote || !drafts[mode].trim() ? "disabled" : ""}>
           ${quote ? t("\u786E\u8BA4\u751F\u6210", "Confirm generation") : pending === "quote" ? t("\u6B63\u5728\u67E5\u8BE2\u2026", "Checking\u2026") : t("\u67E5\u770B\u6240\u9700\u79EF\u5206", "Check credits")}
         </button>
@@ -31140,7 +31141,7 @@ container holding the app. Specify either width or maxWidth, and either height o
         return t("\u6682\u65F6\u65E0\u6CD5\u8FDE\u63A5 GitHub\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002", "Could not reach GitHub. Try again later.");
     }
   }
-  function updatePanel(current, esc4, request, prepare) {
+  function updatePanel(current, esc3, request, prepare) {
     let result;
     let local;
     let phase = "idle";
@@ -31183,7 +31184,7 @@ container holding the app. Specify either width or maxWidth, and either height o
       if (r?.web) details += t("\uFF08\u7248\u672C\u4FE1\u606F\u6765\u81EA GitHub \u53D1\u5E03\u9875\uFF09", " (via GitHub Releases)");
       if (phase === "idle" && r?.canSwitch && !r.switching && r.state !== "installed")
         actions += button("stable", t("\u5207\u6362\u5230\u6B63\u5F0F\u7248", "Switch to stable"));
-      return "<div><strong>" + esc4(title) + '</strong><div class="cf-update-note">' + esc4(details) + "</div></div>" + (actions ? '<div class="cf-update-actions">' + actions + "</div>" : "");
+      return "<div><strong>" + esc3(title) + '</strong><div class="cf-update-note">' + esc3(details) + "</div></div>" + (actions ? '<div class="cf-update-actions">' + actions + "</div>" : "");
     }
     function refresh() {
       const dot = document.getElementById("cf-update-badge");
@@ -31434,7 +31435,7 @@ container holding the app. Specify either width or maxWidth, and either height o
     return t("\u4E2A\u4EBA\u6269\u5C55", "User Pack");
   }
   function renderFlowsView(host) {
-    const { state: state2, esc: esc4, icons } = host;
+    const { state: state2, esc: esc3, icons } = host;
     const workflows = state2.workflows || [];
     const plaza = state2.plaza || {
       categories: [{ id: "all", label: t("\u5168\u90E8\u7CBE\u9009", "All Featured"), enLabel: "All Featured" }],
@@ -31483,33 +31484,33 @@ container holding the app. Specify either width or maxWidth, and either height o
   `;
   }
   function renderInstalledShelf(host, workflows) {
-    const { state: state2, esc: esc4 } = host;
+    const { state: state2, esc: esc3 } = host;
     const plazaPacks = state2.plaza?.packs || [];
     const selectedId = state2.selectedWorkflowId && workflows.some((w2) => w2.id === state2.selectedWorkflowId) ? state2.selectedWorkflowId : workflows[0]?.id || null;
     const packCards = workflows.map((w2) => {
       const isSel = w2.id === selectedId;
       const levelLabel = w2.runtime === "script" ? w2.source === "builtin" ? t("L2 \u811A\u672C", "L2 Official Script") : t("L2 \u811A\u672C", "L2 External Script") : t("L1 \u58F0\u660E\u5F0F", "L1 Declarative");
       return `
-        <div class="cf-flow-card ${isSel ? "is-active" : ""}" data-wf-select="${esc4(w2.id)}">
+        <div class="cf-flow-card ${isSel ? "is-active" : ""}" data-wf-select="${esc3(w2.id)}">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
             <div style="display:flex;align-items:center;gap:6px;min-width:0;">
-              <span class="cf-flow-badge mono">${esc4(w2.badge)}</span>
-              <strong style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc4(pickPackTitle(w2))}</strong>
+              <span class="cf-flow-badge mono">${esc3(w2.badge)}</span>
+              <strong style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc3(pickPackTitle(w2))}</strong>
             </div>
             <button
               class="cf-chip ${w2.pinned ? "is-active" : ""}"
-              data-wf-pin="${esc4(w2.id)}"
+              data-wf-pin="${esc3(w2.id)}"
               data-wf-pinned="${w2.pinned ? "1" : "0"}"
               style="height:20px;padding:0 6px;font-size:10px;"
-              title="${esc4(w2.pinned ? t("\u53D6\u6D88\u9489\u9009\u5DE6\u4FA7\u680F", "Unpin from left rail") : t("\u9489\u9009\u5230\u5DE6\u4FA7\u4E3B\u8F68", "Pin to left rail"))}"
+              title="${esc3(w2.pinned ? t("\u53D6\u6D88\u9489\u9009\u5DE6\u4FA7\u680F", "Unpin from left rail") : t("\u9489\u9009\u5230\u5DE6\u4FA7\u4E3B\u8F68", "Pin to left rail"))}"
             >${w2.pinned ? t("\u5DF2\u9489\u9009", "Unpin") : t("\u9489\u9009", "Pin to Rail")}</button>
           </div>
           <div style="font-size:11px;color:var(--cf-text-2);line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">
-            ${esc4(resolveWorkflowDesc(w2, plazaPacks) || pickPackTitle(w2))}
+            ${esc3(resolveWorkflowDesc(w2, plazaPacks) || pickPackTitle(w2))}
           </div>
           <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:2px;">
-            <span class="cf-role-pill">${esc4(levelLabel)}</span>
-            <span class="cf-layer-badge mono">${esc4(sourceLabel(w2.source))}</span>
+            <span class="cf-role-pill">${esc3(levelLabel)}</span>
+            <span class="cf-layer-badge mono">${esc3(sourceLabel(w2.source))}</span>
             ${!w2.trusted ? `<span class="cf-layer-badge mono" style="color:var(--cf-amber);border-color:rgba(227,160,72,0.45);">${t("\u5F85\u4FE1\u4EFB", "Audit Required")}</span>` : ""}
             ${!w2.valid ? `<span class="cf-layer-badge mono" style="color:var(--cf-accent);">${t("\u914D\u7F6E\u5F02\u5E38", "Invalid Config")}</span>` : ""}
           </div>
@@ -31519,7 +31520,7 @@ container holding the app. Specify either width or maxWidth, and either height o
     return `<div class="cf-flow-shelf">${packCards}</div>`;
   }
   function renderPlazaToolbar(host, plaza) {
-    const { state: state2, esc: esc4 } = host;
+    const { state: state2, esc: esc3 } = host;
     const cat = state2.plazaCategory || "all";
     const categories = plaza.categories || [
       { id: "all", label: t("\u5168\u90E8\u7CBE\u9009", "All Featured"), enLabel: "All Featured" }
@@ -31529,15 +31530,15 @@ container holding the app. Specify either width or maxWidth, and either height o
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
         <div class="cf-chip-row">
           ${categories.map(
-      (c2) => `<button class="cf-chip ${cat === c2.id ? "is-active" : ""}" data-plaza-cat="${esc4(c2.id)}">${esc4(pickCatLabel(c2))}</button>`
+      (c2) => `<button class="cf-chip ${cat === c2.id ? "is-active" : ""}" data-plaza-cat="${esc3(c2.id)}">${esc3(pickCatLabel(c2))}</button>`
     ).join("")}
         </div>
         <input
           id="inp-plaza-search"
           class="cf-input"
           style="width:210px;height:28px;"
-          placeholder="${esc4(t("\u641C\u7D22\u5DE5\u4F5C\u6D41\u3001\u6807\u7B7E\u6216\u7528\u9014\u2026", "Search flows, tags, or use cases\u2026"))}"
-          value="${esc4(state2.plazaSearch || "")}"
+          placeholder="${esc3(t("\u641C\u7D22\u5DE5\u4F5C\u6D41\u3001\u6807\u7B7E\u6216\u7528\u9014\u2026", "Search flows, tags, or use cases\u2026"))}"
+          value="${esc3(state2.plazaSearch || "")}"
         />
       </div>
 
@@ -31545,8 +31546,8 @@ container holding the app. Specify either width or maxWidth, and either height o
         <input
           id="inp-plaza-import"
           class="cf-input mono"
-          placeholder="${esc4(t("\u7C98\u8D34 GitHub \u76EE\u5F55/flow.json \u94FE\u63A5\uFF0C\u6216\u8F93\u5165\u672C\u673A\u5DE5\u4F5C\u6D41\u6587\u4EF6\u5939\u8DEF\u5F84\u4E00\u952E\u5BFC\u5165\u2026", "Paste GitHub folder/flow.json URL or local workflow directory path\u2026"))}"
-          value="${esc4(state2.plazaImportInput || "")}"
+          placeholder="${esc3(t("\u7C98\u8D34 GitHub \u76EE\u5F55/flow.json \u94FE\u63A5\uFF0C\u6216\u8F93\u5165\u672C\u673A\u5DE5\u4F5C\u6D41\u6587\u4EF6\u5939\u8DEF\u5F84\u4E00\u952E\u5BFC\u5165\u2026", "Paste GitHub folder/flow.json URL or local workflow directory path\u2026"))}"
+          value="${esc3(state2.plazaImportInput || "")}"
         />
         <button class="cf-btn" id="btn-plaza-import" style="height:30px;white-space:nowrap;">${t("\u5BFC\u5165\u5B89\u88C5", "Import")}</button>
       </div>
@@ -31554,7 +31555,7 @@ container holding the app. Specify either width or maxWidth, and either height o
   `;
   }
   function renderPlazaGrid(host, packs) {
-    const { state: state2, esc: esc4, icons } = host;
+    const { state: state2, esc: esc3, icons } = host;
     const cat = state2.plazaCategory || "all";
     const q2 = (state2.plazaSearch || "").trim().toLowerCase();
     const filtered = packs.filter((p2) => {
@@ -31591,29 +31592,29 @@ container holding the app. Specify either width or maxWidth, and either height o
         <div class="cf-plaza-card ${p2.installed ? "is-installed" : ""}">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
             <div style="display:flex;align-items:center;gap:7px;min-width:0;">
-              <span class="cf-flow-badge mono">${esc4(p2.badge)}</span>
+              <span class="cf-flow-badge mono">${esc3(p2.badge)}</span>
               <div style="min-width:0;">
-                <div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc4(title)}</div>
-                <div class="mono" style="font-size:10px;color:var(--cf-text-3);">${esc4(subtitle)}</div>
+                <div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc3(title)}</div>
+                <div class="mono" style="font-size:10px;color:var(--cf-text-3);">${esc3(subtitle)}</div>
               </div>
             </div>
             ${p2.featured ? `<span class="cf-layer-badge mono" style="color:var(--cf-accent-hover);border-color:rgba(232,84,50,0.4);">${t("\u9996\u53D1\u7CBE\u9009", "Featured")}</span>` : ""}
           </div>
 
-          <div class="cf-plaza-desc">${esc4(pickPackDesc(p2))}</div>
-          ${useCase ? `<div class="cf-plaza-use">${esc4(useCase)}</div>` : ""}
+          <div class="cf-plaza-desc">${esc3(pickPackDesc(p2))}</div>
+          ${useCase ? `<div class="cf-plaza-use">${esc3(useCase)}</div>` : ""}
 
           <div class="cf-plaza-tags">
             ${safetyBadge}
-            ${pickPackTags(p2).map((tag) => `<span class="cf-plaza-tag">${esc4(tag)}</span>`).join("")}
+            ${pickPackTags(p2).map((tag) => `<span class="cf-plaza-tag">${esc3(tag)}</span>`).join("")}
           </div>
 
           <div class="cf-plaza-foot">
-            <button class="cf-btn" data-wf-inspect="${esc4(p2.id)}" style="height:28px;font-size:11px;">${t("\u770B\u6E90\u7801", "Inspect Source")}</button>
+            <button class="cf-btn" data-wf-inspect="${esc3(p2.id)}" style="height:28px;font-size:11px;">${t("\u770B\u6E90\u7801", "Inspect Source")}</button>
             ${p2.installed ? `
-                  <button class="cf-btn cf-btn-installed" data-plaza-open="${esc4(p2.id)}" style="flex:1;height:28px;font-size:11.5px;">${t("\u5DF2\u5B89\u88C5 \xB7 \u53BB\u8FD0\u884C \u2192", "Installed \xB7 Open \u2192")}</button>
-                  ${p2.canUninstall ? `<button class="cf-icon-btn" data-plaza-uninstall="${esc4(p2.id)}" title="${esc4(t("\u4ECE\u672C\u673A\u5378\u8F7D", "Uninstall"))}">${icons.trash}</button>` : ""}
-                ` : `<button class="cf-btn cf-btn-primary" data-plaza-install="${esc4(p2.id)}" style="flex:1;height:28px;font-size:11.5px;">${icons.plus} ${t("\u4E00\u952E\u5B89\u88C5", "Install")}</button>`}
+                  <button class="cf-btn cf-btn-installed" data-plaza-open="${esc3(p2.id)}" style="flex:1;height:28px;font-size:11.5px;">${t("\u5DF2\u5B89\u88C5 \xB7 \u53BB\u8FD0\u884C \u2192", "Installed \xB7 Open \u2192")}</button>
+                  ${p2.canUninstall ? `<button class="cf-icon-btn" data-plaza-uninstall="${esc3(p2.id)}" title="${esc3(t("\u4ECE\u672C\u673A\u5378\u8F7D", "Uninstall"))}">${icons.trash}</button>` : ""}
+                ` : `<button class="cf-btn cf-btn-primary" data-plaza-install="${esc3(p2.id)}" style="flex:1;height:28px;font-size:11.5px;">${icons.plus} ${t("\u4E00\u952E\u5B89\u88C5", "Install")}</button>`}
           </div>
         </div>
       `;
@@ -31621,7 +31622,7 @@ container holding the app. Specify either width or maxWidth, and either height o
     return `<div class="cf-plaza-grid">${cards}</div>`;
   }
   function renderCreateDrawer(host) {
-    const { state: state2, esc: esc4, icons } = host;
+    const { state: state2, esc: esc3, icons } = host;
     return `
     <div class="cf-card" style="border-color:rgba(232,84,50,0.45);">
       <div class="cf-card-head">
@@ -31640,15 +31641,15 @@ container holding the app. Specify either width or maxWidth, and either height o
       <div class="cf-wf-create-grid">
         <label class="cf-field">
           <span class="cf-field-label">${t("\u82F1\u6587 ID (slug)", "Pack ID (slug)")}</span>
-          <input id="inp-new-wf-id" class="cf-input mono" placeholder="my-polaroid-3d" value="${esc4(state2.newWfId || "")}" />
+          <input id="inp-new-wf-id" class="cf-input mono" placeholder="my-polaroid-3d" value="${esc3(state2.newWfId || "")}" />
         </label>
         <label class="cf-field">
           <span class="cf-field-label">${t("\u4E2D\u6587\u663E\u793A\u540D\u79F0", "Display Name")}</span>
-          <input id="inp-new-wf-name" class="cf-input" placeholder="${esc4(t("\u590D\u53E4\u62CD\u7ACB\u5F97\u76F8\u6846", "Retro Polaroid Frame"))}" value="${esc4(state2.newWfName || "")}" />
+          <input id="inp-new-wf-name" class="cf-input" placeholder="${esc3(t("\u590D\u53E4\u62CD\u7ACB\u5F97\u76F8\u6846", "Retro Polaroid Frame"))}" value="${esc3(state2.newWfName || "")}" />
         </label>
         <label class="cf-field">
           <span class="cf-field-label">${t("\u89D2\u6807 Badge", "Badge")}</span>
-          <input id="inp-new-wf-badge" class="cf-input mono" placeholder="FLOW" value="${esc4(state2.newWfBadge || "FLOW")}" />
+          <input id="inp-new-wf-badge" class="cf-input mono" placeholder="FLOW" value="${esc3(state2.newWfBadge || "FLOW")}" />
         </label>
         <label class="cf-field">
           <span class="cf-field-label">${t("\u8FD0\u884C\u7EA7\u522B", "Runtime Level")}</span>
@@ -31659,7 +31660,7 @@ container holding the app. Specify either width or maxWidth, and either height o
         </label>
       </div>
       <div class="cf-prompt-row">
-        <input id="inp-new-wf-desc" class="cf-input" placeholder="${esc4(t("\u4E00\u53E5\u8BDD\u63CF\u8FF0\u5DE5\u4F5C\u6D41\u7528\u9014\u2026", "One-line workflow description\u2026"))}" value="${esc4(state2.newWfDesc || "")}" />
+        <input id="inp-new-wf-desc" class="cf-input" placeholder="${esc3(t("\u4E00\u53E5\u8BDD\u63CF\u8FF0\u5DE5\u4F5C\u6D41\u7528\u9014\u2026", "One-line workflow description\u2026"))}" value="${esc3(state2.newWfDesc || "")}" />
         <button class="cf-btn cf-btn-primary" id="btn-wf-do-create" style="height:30px;padding:0 14px;">${icons.plus} ${t("\u521B\u5EFA\u5E76\u9489\u9009", "Create & Pin")}</button>
       </div>
     </div>
@@ -31677,15 +31678,15 @@ container holding the app. Specify either width or maxWidth, and either height o
     return state2.popoutDraft;
   }
   function renderPopoutSource(host, draft, vals) {
-    const { state: state2, esc: esc4, basename: basename2, icons } = host;
+    const { state: state2, esc: esc3, basename: basename2, icons } = host;
     const count = state2.project?.layers?.filter((l2) => l2.visible !== false && l2.path).length || 0;
     const modes = [["pair", t("\u672C\u5730\u4E24\u5F20\u56FE", "Local pair")], ["layers", t("\u5F53\u524D\u56FE\u5C42", "Layers")], ["api", t("\u5355\u56FE\u62C6\u5C42 \xB7 API", "Extract \xB7 API")]];
     const tabs = modes.map(([key, title]) => `<button class="cf-seg-btn ${draft.mode === key ? "is-active" : ""}" data-pop-source="${key}" aria-pressed="${draft.mode === key}">${title}</button>`).join("");
     const file2 = (id, title, accept) => {
       const source = draft[id]?.preview;
       return `<button class="cf-pop-file" data-wf-upload="${id}">
-      ${source ? `<img src="${esc4(source)}" alt=""/>` : icons.plus}
-      <span>${title}</span><small>${vals[id] ? esc4(draft[id]?.name || basename2(vals[id])) : t("\u9009\u62E9\u6587\u4EF6", "Choose file")}</small>
+      ${source ? `<img src="${esc3(source)}" alt=""/>` : icons.plus}
+      <span>${title}</span><small>${vals[id] ? esc3(draft[id]?.name || basename2(vals[id])) : t("\u9009\u62E9\u6587\u4EF6", "Choose file")}</small>
     </button><input type="file" data-wf-file="${id}" accept="${accept}" hidden/>`;
     };
     let body = "";
@@ -31703,7 +31704,7 @@ container holding the app. Specify either width or maxWidth, and either height o
     return `<div class="cf-seg cf-pop-modes">${tabs}</div>${body ? `<div class="cf-flow-context-pill">${body}</div>` : ""}`;
   }
   function renderInstalledRunner(host, workflows) {
-    const { state: state2, esc: esc4, basename: basename2, icons } = host;
+    const { state: state2, esc: esc3, basename: basename2, icons } = host;
     const plazaPacks = state2.plaza?.packs || [];
     const selectedId = state2.selectedWorkflowId && workflows.some((w2) => w2.id === state2.selectedWorkflowId) ? state2.selectedWorkflowId : workflows[0]?.id || null;
     const activePack = workflows.find((w2) => w2.id === selectedId) || null;
@@ -31728,11 +31729,11 @@ container holding the app. Specify either width or maxWidth, and either height o
       if (f2.type === "select") {
         return `
           <label class="cf-field">
-            <span class="cf-field-label">${esc4(fLabel)}</span>
-            <select class="cf-select" data-wf-input="${esc4(f2.id)}" style="height:30px;">
+            <span class="cf-field-label">${esc3(fLabel)}</span>
+            <select class="cf-select" data-wf-input="${esc3(f2.id)}" style="height:30px;">
               ${(f2.options || []).map((o) => {
           const oLabel = isEn() ? o.enLabel || o.label : o.label || o.enLabel;
-          return `<option value="${esc4(o.value)}" ${String(cur) === String(o.value) ? "selected" : ""}>${esc4(oLabel)}</option>`;
+          return `<option value="${esc3(o.value)}" ${String(cur) === String(o.value) ? "selected" : ""}>${esc3(oLabel)}</option>`;
         }).join("")}
             </select>
           </label>
@@ -31745,49 +31746,49 @@ container holding the app. Specify either width or maxWidth, and either height o
         return `
           <div class="cf-slider-row">
             <div class="cf-slider-head">
-              <span>${esc4(fLabel)}</span>
-              <span class="cf-slider-val" id="val-wf-${esc4(f2.id)}">${esc4(cur)}</span>
+              <span>${esc3(fLabel)}</span>
+              <span class="cf-slider-val" id="val-wf-${esc3(f2.id)}">${esc3(cur)}</span>
             </div>
-            <input type="range" data-wf-slider="${esc4(f2.id)}" min="${min}" max="${max}" step="${step}" value="${esc4(cur)}" />
+            <input type="range" data-wf-slider="${esc3(f2.id)}" min="${min}" max="${max}" step="${step}" value="${esc3(cur)}" />
           </div>
         `;
       }
       if (f2.type === "boolean") {
         return `
           <label class="cf-flow-toggle">
-            <input type="checkbox" data-wf-check="${esc4(f2.id)}" ${cur ? "checked" : ""} />
-            <span>${esc4(fLabel)}</span>
+            <input type="checkbox" data-wf-check="${esc3(f2.id)}" ${cur ? "checked" : ""} />
+            <span>${esc3(fLabel)}</span>
           </label>
         `;
       }
       if (f2.type === "textarea") {
         return `
           <label class="cf-field">
-            <span class="cf-field-label">${esc4(fLabel)}</span>
-            <textarea class="cf-ai-textarea" data-wf-input="${esc4(f2.id)}" placeholder="${esc4(fPlaceholder)}" style="min-height:66px;">${esc4(cur)}</textarea>
+            <span class="cf-field-label">${esc3(fLabel)}</span>
+            <textarea class="cf-ai-textarea" data-wf-input="${esc3(f2.id)}" placeholder="${esc3(fPlaceholder)}" style="min-height:66px;">${esc3(cur)}</textarea>
           </label>
         `;
       }
       if (f2.type === "image") {
         return `
           <div class="cf-field">
-            <span class="cf-field-label">${esc4(fLabel)}</span>
+            <span class="cf-field-label">${esc3(fLabel)}</span>
             <div style="display:flex;gap:6px;">
-              <input class="cf-input mono" style="flex:1;" data-wf-input="${esc4(f2.id)}" value="${esc4(cur)}" placeholder="${esc4(fPlaceholder || "/path/to/image.png")}" />
-              <button class="cf-btn" data-wf-upload="${esc4(f2.id)}" style="height:30px;">${t("\u4E0A\u4F20", "Upload")}</button>
-              <input type="file" data-wf-file="${esc4(f2.id)}" accept="image/*" style="display:none;" />
+              <input class="cf-input mono" style="flex:1;" data-wf-input="${esc3(f2.id)}" value="${esc3(cur)}" placeholder="${esc3(fPlaceholder || "/path/to/image.png")}" />
+              <button class="cf-btn" data-wf-upload="${esc3(f2.id)}" style="height:30px;">${t("\u4E0A\u4F20", "Upload")}</button>
+              <input type="file" data-wf-file="${esc3(f2.id)}" accept="image/*" style="display:none;" />
             </div>
           </div>
         `;
       }
       return `
         <label class="cf-field">
-          <span class="cf-field-label">${esc4(fLabel)}</span>
-          <input class="cf-input" data-wf-input="${esc4(f2.id)}" value="${esc4(cur)}" placeholder="${esc4(fPlaceholder)}" />
+          <span class="cf-field-label">${esc3(fLabel)}</span>
+          <input class="cf-input" data-wf-input="${esc3(f2.id)}" value="${esc3(cur)}" placeholder="${esc3(fPlaceholder)}" />
         </label>
       `;
     }).join("");
-    const shaShort = esc4((activePack.packSha256 || activePack.entrySha256 || "").slice(0, 16));
+    const shaShort = esc3((activePack.packSha256 || activePack.entrySha256 || "").slice(0, 16));
     const fileCount = activePack.fileCount || 1;
     const trustBanner = activePack.runtime === "script" && !activePack.trusted ? `
         <div class="cf-trust-gate">
@@ -31797,21 +31798,21 @@ container holding the app. Specify either width or maxWidth, and either height o
     )}</div>
           <div style="font-size:11px;color:var(--cf-text-2);line-height:1.45;">
             ${t(
-      `\u6B64\u5DE5\u4F5C\u6D41\u5305\u542B\u672C\u5730\u53EF\u6267\u884C\u811A\u672C\uFF08${fileCount} \u4E2A\u6587\u4EF6\uFF09\uFF0C\u5C06\u4EE5\u5F53\u524D\u7CFB\u7EDF\u7528\u6237\u6743\u9650\u8FD0\u884C\uFF1A<span class="mono">${esc4(activePack.entryPath)}</span><br/>\u6574\u5305 SHA-256\uFF1A<span class="mono">${shaShort}\u2026</span>\uFF08\u4EFB\u4F55\u6587\u4EF6\u53D8\u66F4\u540E\u81EA\u52A8\u64A4\u9500\u4FE1\u4EFB\uFF09`,
-      `This workflow contains a local script (${fileCount} ${fileCount === 1 ? "file" : "files"}) running with your user permissions: <span class="mono">${esc4(activePack.entryPath)}</span><br/>Pack SHA-256: <span class="mono">${shaShort}\u2026</span> (trust revokes automatically on any file change)`
+      `\u6B64\u5DE5\u4F5C\u6D41\u5305\u542B\u672C\u5730\u53EF\u6267\u884C\u811A\u672C\uFF08${fileCount} \u4E2A\u6587\u4EF6\uFF09\uFF0C\u5C06\u4EE5\u5F53\u524D\u7CFB\u7EDF\u7528\u6237\u6743\u9650\u8FD0\u884C\uFF1A<span class="mono">${esc3(activePack.entryPath)}</span><br/>\u6574\u5305 SHA-256\uFF1A<span class="mono">${shaShort}\u2026</span>\uFF08\u4EFB\u4F55\u6587\u4EF6\u53D8\u66F4\u540E\u81EA\u52A8\u64A4\u9500\u4FE1\u4EFB\uFF09`,
+      `This workflow contains a local script (${fileCount} ${fileCount === 1 ? "file" : "files"}) running with your user permissions: <span class="mono">${esc3(activePack.entryPath)}</span><br/>Pack SHA-256: <span class="mono">${shaShort}\u2026</span> (trust revokes automatically on any file change)`
     )}
           </div>
           <div style="display:flex;gap:8px;">
-            <button class="cf-btn cf-btn-amber" data-wf-inspect="${esc4(activePack.id)}" style="height:28px;">${t(
+            <button class="cf-btn cf-btn-amber" data-wf-inspect="${esc3(activePack.id)}" style="height:28px;">${t(
       "\u5BA1\u9605\u5168\u90E8\u6E90\u7801\u5E76\u786E\u8BA4\u4FE1\u4EFB \u2192",
       "Audit Source & Trust \u2192"
     )}</button>
           </div>
         </div>
       ` : "";
-    const scopePill = activePack.projectScope === "active" && (!source || source.mode === "layers") ? `<span class="cf-layer-badge mono" title="${esc4(
+    const scopePill = activePack.projectScope === "active" && (!source || source.mode === "layers") ? `<span class="cf-layer-badge mono" title="${esc3(
       t("\u6B64\u5DE5\u4F5C\u6D41\u53EF\u590D\u7528\u5F53\u524D\u6D3B\u8DC3\u5DE5\u7A0B\u56FE\u5C42\uFF0C\u5E76\u5728\u8FD0\u884C\u524D\u81EA\u52A8\u5907\u4EFD", "Reuses layers from the active project with an automatic pre-run backup")
-    )}">${t("\u4F5C\u7528\u4E8E\u5F53\u524D\u5DE5\u7A0B", "Active Project")}</span>` : `<span class="cf-layer-badge mono" title="${esc4(
+    )}">${t("\u4F5C\u7528\u4E8E\u5F53\u524D\u5DE5\u7A0B", "Active Project")}</span>` : `<span class="cf-layer-badge mono" title="${esc3(
       t("\u8FD0\u884C\u5C06\u81EA\u52A8\u65B0\u5EFA\u72EC\u7ACB\u5DE5\u7A0B\uFF0C\u4E0D\u4F1A\u8986\u76D6\u73B0\u6709\u7CBE\u4FEE\u56FE\u5C42", "Creates an isolated new project without modifying your current layers")
     )}">${t("\u72EC\u7ACB\u65B0\u5DE5\u7A0B", "New Project")}</span>`;
     const extractHint = source ? renderPopoutSource(host, source, vals) : "";
@@ -31823,20 +31824,20 @@ container holding the app. Specify either width or maxWidth, and either height o
         <div class="cf-card-head">
           <div style="min-width:0;">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span class="cf-flow-badge mono">${esc4(activePack.badge)}</span>
-              <h3 class="cf-card-title">${esc4(runnerHeading)}</h3>
+              <span class="cf-flow-badge mono">${esc3(activePack.badge)}</span>
+              <h3 class="cf-card-title">${esc3(runnerHeading)}</h3>
               ${scopePill}
             </div>
-            <p class="cf-card-sub">${esc4(resolveWorkflowDesc(activePack, plazaPacks))}</p>
+            <p class="cf-card-sub">${esc3(resolveWorkflowDesc(activePack, plazaPacks))}</p>
           </div>
           <div style="display:flex;gap:5px;flex-shrink:0;">
-            <button class="cf-chip" data-wf-inspect="${esc4(activePack.id)}">${t("\u770B\u6E90\u7801", "Inspect Source")}</button>
-            ${activePack.source === "user" ? `<button class="cf-icon-btn" data-plaza-uninstall="${esc4(activePack.id)}" title="${esc4(t("\u5378\u8F7D\u5DE5\u4F5C\u6D41", "Delete"))}">${icons.trash}</button>` : ""}
+            <button class="cf-chip" data-wf-inspect="${esc3(activePack.id)}">${t("\u770B\u6E90\u7801", "Inspect Source")}</button>
+            ${activePack.source === "user" ? `<button class="cf-icon-btn" data-plaza-uninstall="${esc3(activePack.id)}" title="${esc3(t("\u5378\u8F7D\u5DE5\u4F5C\u6D41", "Delete"))}">${icons.trash}</button>` : ""}
           </div>
         </div>
 
         <div class="mono" style="font-size:10px;color:var(--cf-text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-          ${esc4(activePack.author)} \xB7 v${esc4(activePack.version)}${source ? "" : " \xB7 " + esc4(activePack.manifestPath)}
+          ${esc3(activePack.author)} \xB7 v${esc3(activePack.version)}${source ? "" : " \xB7 " + esc3(activePack.manifestPath)}
         </div>
 
         ${extractHint}
@@ -31852,7 +31853,7 @@ container holding the app. Specify either width or maxWidth, and either height o
           style="height:34px;margin-top:4px;"
           ${!activePack.valid || activePack.runtime === "script" && !activePack.trusted ? "disabled" : ""}
         >
-          ${icons.spark} ${esc4(t(`\u8FD0\u884C\u300C${activePack.zhName}\u300D`, activeTitle ? `Run ${activeTitle}` : "Run Flow"))}
+          ${icons.spark} ${esc3(t(`\u8FD0\u884C\u300C${activePack.zhName}\u300D`, activeTitle ? `Run ${activeTitle}` : "Run Flow"))}
         </button>
       </div>
 
@@ -31861,14 +31862,14 @@ container holding the app. Specify either width or maxWidth, and either height o
           <h4 class="cf-card-title">${t("\u56FE\u5C42\u9884\u89C8", "Layer preview")}</h4>
           <p class="cf-card-sub">${t("\u5148\u786E\u8BA4\u80CC\u666F\u548C\u524D\u666F\u7684\u4F4D\u7F6E\u3002\u8FD0\u884C\u540E\uFF0C\u5728\u8FD9\u91CC\u67E5\u770B\u7834\u6846\u6548\u679C\u3002", "Check layer alignment here before rendering the pop-out effect.")}</p>
           <div class="cf-result-frame cf-pop-preview">
-            ${!source.backgroundPath && !source.foregroundPath ? esc4(t("\u9009\u62E9\u80CC\u666F\u548C\u900F\u660E\u524D\u666F\u540E\u9884\u89C8", "Choose images to preview the layers")) : ""}
-            ${["backgroundPath", "foregroundPath"].map((key) => source[key] ? `<img src="${esc4(source[key].preview)}" alt="${esc4(source[key].name)}"/>` : "").join("")}
+            ${!source.backgroundPath && !source.foregroundPath ? esc3(t("\u9009\u62E9\u80CC\u666F\u548C\u900F\u660E\u524D\u666F\u540E\u9884\u89C8", "Choose images to preview the layers")) : ""}
+            ${["backgroundPath", "foregroundPath"].map((key) => source[key] ? `<img src="${esc3(source[key].preview)}" alt="${esc3(source[key].name)}"/>` : "").join("")}
           </div>
         ` : `
         <div class="cf-card-head">
           <div>
             <h4 class="cf-card-title" style="font-size:13px;">${t("\u5DE5\u4F5C\u6D41\u4EA7\u51FA\u9884\u89C8 & \u8DE8\u6A21\u5757\u6D41\u8F6C", "Output Preview & Handoff")}</h4>
-            <p class="cf-card-sub">${latestRun ? esc4(latestRun.summary) : t(
+            <p class="cf-card-sub">${latestRun ? esc3(latestRun.summary) : t(
       "\u8FD0\u884C\u540E\u7ED3\u679C\u4F1A\u81EA\u52A8\u6302\u8F7D\u5230\u5F53\u524D\u5DE5\u7A0B\uFF0C\u5E76\u53EF\u4E00\u952E\u9001\u5165\u62C6\u56FE\u5C42 / \u89C6\u5DEE\u7247 / \u526A\u6210\u7247\u7EE7\u7EED\u7CBE\u4FEE\u3002",
       "Outputs attach automatically to the project for 1-click handoff to Extract, Parallax, SVG, or Scene Builder."
     )}</p>
@@ -31887,9 +31888,9 @@ container holding the app. Specify either width or maxWidth, and either height o
                 ${latestRun.outputs.map(
       (o) => `
                   <div class="mono" style="font-size:10.5px;color:var(--cf-text-2);display:flex;align-items:center;gap:6px;overflow:hidden;">
-                    <span class="cf-role-pill">${esc4(o.kind)}</span>
-                    <span style="white-space:nowrap;">${esc4(o.label)}</span>
-                    <span style="color:var(--cf-text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc4(basename2(o.path))}</span>
+                    <span class="cf-role-pill">${esc3(o.kind)}</span>
+                    <span style="white-space:nowrap;">${esc3(o.label)}</span>
+                    <span style="color:var(--cf-text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc3(basename2(o.path))}</span>
                   </div>
                 `
     ).join("")}
@@ -32500,7 +32501,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
         break;
     }
   }
-  function renderIngredientsView({ state: state2, esc: esc4, icons }) {
+  function renderIngredientsView({ state: state2, esc: esc3, icons }) {
     const list = state2.ingredients || [];
     const activeCount = list.filter((i2) => i2.active).length;
     const cards = list.map((ing) => {
@@ -32508,18 +32509,18 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
       return `
         <div class="cf-ing-card ${ing.active ? "is-active" : ""}">
           <div class="cf-ing-thumb">
-            ${thumb ? `<img src="${thumb}" alt="${esc4(ing.name)}" />` : `<span class="mono">REF</span>`}
+            ${thumb ? `<img src="${thumb}" alt="${esc3(ing.name)}" />` : `<span class="mono">REF</span>`}
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
-            <strong style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc4(ing.name)}</strong>
-            <span class="cf-role-pill">${esc4(ing.role)}</span>
+            <strong style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc3(ing.name)}</strong>
+            <span class="cf-role-pill">${esc3(ing.role)}</span>
           </div>
-          ${ing.notes ? `<div style="font-size:10.5px;color:var(--cf-text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc4(ing.notes)}</div>` : ""}
+          ${ing.notes ? `<div style="font-size:10.5px;color:var(--cf-text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc3(ing.notes)}</div>` : ""}
           <div style="display:flex;gap:5px;margin-top:2px;">
-            <button class="cf-btn ${ing.active ? "cf-btn-primary" : ""}" data-ing-toggle="${esc4(ing.id)}" style="flex:1;height:24px;font-size:11px;">
+            <button class="cf-btn ${ing.active ? "cf-btn-primary" : ""}" data-ing-toggle="${esc3(ing.id)}" style="flex:1;height:24px;font-size:11px;">
               ${ing.active ? t("\u5DF2\u542F\u7528", "Active") : t("\u542F\u7528\u53C2\u8003", "Enable")}
             </button>
-            <button class="cf-icon-btn" data-ing-del="${esc4(ing.id)}" title="${t("\u79FB\u9664", "Remove")}">${icons.trash}</button>
+            <button class="cf-icon-btn" data-ing-del="${esc3(ing.id)}" title="${t("\u79FB\u9664", "Remove")}">${icons.trash}</button>
           </div>
         </div>
       `;
@@ -32546,7 +32547,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
           <div class="cf-grid-2" style="grid-template-columns:1.2fr 1fr 1.6fr auto;gap:8px;align-items:end;">
             <label class="cf-field">
               <span class="cf-field-label">${t("\u7D20\u6750\u540D\u79F0", "Name")}</span>
-              <input id="inp-ing-name" class="cf-input" placeholder="${t("\u5982\uFF1AIP \u89D2\u8272\u5C0F\u6A58 / \u6731\u7EA2\u98CE\u683C\u5361", "e.g., Mascot Ginger / Vermilion Style Card")}" value="${esc4(state2.ingDraftName || "")}" />
+              <input id="inp-ing-name" class="cf-input" placeholder="${t("\u5982\uFF1AIP \u89D2\u8272\u5C0F\u6A58 / \u6731\u7EA2\u98CE\u683C\u5361", "e.g., Mascot Ginger / Vermilion Style Card")}" value="${esc3(state2.ingDraftName || "")}" />
             </label>
             <label class="cf-field">
               <span class="cf-field-label">${t("\u53C2\u8003\u89D2\u8272", "Role")}</span>
@@ -32556,7 +32557,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
             </label>
             <label class="cf-field">
               <span class="cf-field-label">${t("\u672C\u673A\u56FE\u7247\u8DEF\u5F84\uFF08\u6216\u70B9\u53F3\u4E0A\u89D2\u6D4F\u89C8\u4E0A\u4F20\uFF09", "Local image path (or upload above)")}</span>
-              <input id="inp-ing-path" class="cf-input mono" placeholder="${t("~/Desktop/character.png", "/path/to/image.png")}" value="${esc4(state2.ingDraftPath || "")}" />
+              <input id="inp-ing-path" class="cf-input mono" placeholder="${t("~/Desktop/character.png", "/path/to/image.png")}" value="${esc3(state2.ingDraftPath || "")}" />
             </label>
             <button class="cf-btn" id="btn-ing-add-path" style="height:30px;">${t("\u52A0\u5165\u5E93", "Add")}</button>
           </div>
@@ -32653,7 +32654,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
       });
     });
   }
-  function renderParallaxView({ state: state2, esc: esc4, icons }) {
+  function renderParallaxView({ state: state2, esc: esc3, icons }) {
     const proj = state2.project;
     const visibleLayers = (proj?.layers || []).filter((l2) => l2.visible);
     const motion = state2.parallaxMotion || "orbit";
@@ -32690,11 +32691,11 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
     )}<br/>
                   <button class="cf-btn cf-btn-primary" id="btn-px-goto-extract" style="margin-top:12px;">${t("\u524D\u5F80 Extract \u62C6\u89E3\u56FE\u5C42", "Go to Extract")}</button>
                 </div>` : state2.parallaxShowVideo && latestVidUrl ? `<video class="cf-video-player" src="${latestVidUrl}" controls autoplay loop muted></video>
-                 <div class="mono" style="font-size:11px;color:var(--cf-text-2);">${t("\u8F93\u51FA\u6587\u4EF6\uFF1A", "Output: ")}${esc4(latestVid.path)}</div>` : `<div class="cf-parallax-stage" id="cf-parallax-stage">
-                  <div class="cf-parallax-frame" style="width:${frameW}px;height:${frameH}px;background:${esc4(proj?.canvasBg || "#0d0e12")};">
+                 <div class="mono" style="font-size:11px;color:var(--cf-text-2);">${t("\u8F93\u51FA\u6587\u4EF6\uFF1A", "Output: ")}${esc3(latestVid.path)}</div>` : `<div class="cf-parallax-stage" id="cf-parallax-stage">
+                  <div class="cf-parallax-frame" style="width:${frameW}px;height:${frameH}px;background:${esc3(proj?.canvasBg || "#0d0e12")};">
                     ${visibleLayers.map((l2, idx) => {
       const url2 = state2.imageCache.get(l2.path) || "";
-      return `<div class="cf-parallax-layer" data-px-depth="${idx}">${url2 ? `<img src="${url2}" alt="${esc4(l2.name)}" />` : ""}</div>`;
+      return `<div class="cf-parallax-layer" data-px-depth="${idx}">${url2 ? `<img src="${url2}" alt="${esc3(l2.name)}" />` : ""}</div>`;
     }).join("")}
                   </div>
                 </div>`}
@@ -32839,7 +32840,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
       parallaxRafId = requestAnimationFrame(tick);
     }
   }
-  function renderCollageView({ state: state2, esc: esc4, basename: basename2, icons }) {
+  function renderCollageView({ state: state2, esc: esc3, basename: basename2, icons }) {
     const queue = state2.collageQueue || [];
     const quickImages = state2.quickImages || [];
     return `
@@ -32863,7 +32864,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
       const u = state2.imageCache.get(p2);
       return `<div class="cf-thumb-card" style="width:94px;position:relative;">
                         <div class="cf-thumb-box">${u ? `<img src="${u}" />` : `<span class="mono">#${idx + 1}</span>`}</div>
-                        <div class="cf-thumb-name">${idx === 0 ? t("\u5E95\u56FE \xB7 ", "BG \xB7 ") : t(`\u524D\u666F${idx} \xB7 `, `FG ${idx} \xB7 `)}${esc4(basename2(p2))}</div>
+                        <div class="cf-thumb-name">${idx === 0 ? t("\u5E95\u56FE \xB7 ", "BG \xB7 ") : t(`\u524D\u666F${idx} \xB7 `, `FG ${idx} \xB7 `)}${esc3(basename2(p2))}</div>
                         <button class="cf-icon-btn" data-col-rm="${idx}" style="position:absolute;top:2px;right:2px;width:20px;height:20px;background:rgba(0,0,0,0.65);">${icons.close}</button>
                       </div>`;
     }).join("") : `<div style="margin:auto;color:var(--cf-text-3);font-size:12px;">${t(
@@ -32890,9 +32891,9 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
           <div class="cf-thumb-grid">
             ${quickImages.slice(0, 12).map((img) => {
       const u = state2.imageCache.get(img.path);
-      return `<div class="cf-thumb-card" data-col-add="${esc4(img.path)}">
-                  <div class="cf-thumb-box">${u ? `<img src="${u}" />` : `<span class="mono">${esc4(img.ext)}</span>`}</div>
-                  <div class="cf-thumb-name">${esc4(img.name)}</div>
+      return `<div class="cf-thumb-card" data-col-add="${esc3(img.path)}">
+                  <div class="cf-thumb-box">${u ? `<img src="${u}" />` : `<span class="mono">${esc3(img.ext)}</span>`}</div>
+                  <div class="cf-thumb-name">${esc3(img.name)}</div>
                 </div>`;
     }).join("")}
           </div>
@@ -32968,7 +32969,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
       }
     });
   }
-  function renderStickersView({ state: state2, esc: esc4, icons }) {
+  function renderStickersView({ state: state2, esc: esc3, icons }) {
     const proj = state2.project;
     const stickers = proj?.stickers || [];
     const style = state2.stickerStyle || "diecut-white";
@@ -32991,7 +32992,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
           <textarea id="inp-stk-prompt" class="cf-prompt-textarea" rows="2" placeholder="${t(
       "\u63CF\u8FF0\u4F60\u60F3\u505A\u7684\u8D34\u7EB8\u4E3B\u9898\uFF1A\u4F8B\u5982\u300C\u4E00\u53EA\u6234\u7740\u9ED1\u6846\u773C\u955C\u559D\u51B0\u7F8E\u5F0F\u7684\u5706\u6EDA\u6EDA\u6A58\u732B\uFF0C4 \u4E2A\u6253\u5DE5\u4EBA\u65E5\u5E38\u8868\u60C5\uFF1A\u51B2\u5440\u3001\u6478\u9C7C\u3001\u4E0B\u73ED\u3001\u8D5E\u300D\u2026",
       "Describe your sticker theme, e.g., a chubby orange cat in black-rim glasses sipping iced coffee, 4 daily moods: Let's Go, Slacking, Off Work, Nice\u2026"
-    )}">${esc4(state2.stickerPrompt || "")}</textarea>
+    )}">${esc3(state2.stickerPrompt || "")}</textarea>
 
           <div class="cf-prompt-controls">
             <div class="cf-chip-row">
@@ -33019,9 +33020,9 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
       const u = state2.imageCache.get(s.path);
       const label = s.name || `Sticker #${s.index ?? idx + 1}`;
       return `<div class="cf-sticker-card">
-                        <div class="cf-sticker-preview">${u ? `<img src="${u}" alt="${esc4(label)}" />` : `<span class="mono">#${s.index ?? idx + 1}</span>`}</div>
+                        <div class="cf-sticker-preview">${u ? `<img src="${u}" alt="${esc3(label)}" />` : `<span class="mono">#${s.index ?? idx + 1}</span>`}</div>
                         <div class="mono" style="font-size:10.5px;color:var(--cf-text-2);display:flex;justify-content:space-between;gap:4px;">
-                          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc4(label)}</span><span>${s.width}\xD7${s.height}</span>
+                          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc3(label)}</span><span>${s.width}\xD7${s.height}</span>
                         </div>
                       </div>`;
     }).join("")}
@@ -33079,7 +33080,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
     });
   }
   var BRUSH_SWATCHES = ["#e85432", "#e3a048", "#f4efe6", "#5b93e6", "#9f7aea", "#1a1d26"];
-  function renderBrushView({ state: state2, esc: esc4, icons }) {
+  function renderBrushView({ state: state2, esc: esc3, icons }) {
     const proj = state2.project;
     const baseUrl = proj?.brushBasePath ? state2.imageCache.get(proj.brushBasePath) : null;
     const resUrl = proj?.brushResultPath ? state2.imageCache.get(proj.brushResultPath) : null;
@@ -33143,7 +33144,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
             <textarea id="inp-brush-prompt" class="cf-prompt-textarea" rows="1" placeholder="${t(
       "\u63CF\u8FF0\u4F60\u60F3\u628A\u8FD9\u5E45\u6D82\u9E26\u6E32\u67D3\u6210\u4EC0\u4E48\u98CE\u683C\u548C\u6750\u8D28\uFF08\u4F8B\u5982\uFF1A\u7535\u5F71\u7EA7\u5FAE\u7F29\u9676\u571F\u6A21\u578B\u3001\u843D\u65E5\u526A\u5F71\u6D77\u6EE9\u3001\u65E5\u7CFB\u6C34\u5F69\u63D2\u753B\uFF09\u2026",
       "Describe the target style and materials (e.g., cinematic clay miniature, sunset silhouette beach, Japanese watercolor)\u2026"
-    )}">${esc4(state2.brushPrompt || "")}</textarea>
+    )}">${esc3(state2.brushPrompt || "")}</textarea>
             <button class="cf-btn cf-btn-primary" id="btn-brush-run" style="height:40px;padding:0 16px;">${icons.spark} ${t("\u6309\u7B14\u89E6\u751F\u6210", "Render from Sketch")}</button>
           </div>
         </div>
@@ -33297,7 +33298,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
       [t("\u84EC\u677E\u79EF\u4E91", "Sunlit Clouds"), "fluffy sunlit cumulus clouds sculpted in golden hour light"]
     ];
   }
-  function renderFormFillView({ state: state2, esc: esc4, icons }) {
+  function renderFormFillView({ state: state2, esc: esc3, icons }) {
     const proj = state2.project;
     const text = state2.ffText ?? proj?.formFillText ?? "CRAFT";
     const material = state2.ffMaterial ?? proj?.formFillMaterial ?? DEFAULT_FORM_FILL_MATERIAL;
@@ -33321,17 +33322,17 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
           <div class="cf-grid-2" style="grid-template-columns:1fr 2fr;gap:10px;">
             <label class="cf-field">
               <span class="cf-field-label">${t("\u5851\u5F62\u6587\u5B57", "Text")}</span>
-              <input id="inp-ff-text" class="cf-input" style="font-weight:700;font-size:14px;" value="${esc4(text)}" placeholder="TOMATO / CRAFT" />
+              <input id="inp-ff-text" class="cf-input" style="font-weight:700;font-size:14px;" value="${esc3(text)}" placeholder="TOMATO / CRAFT" />
             </label>
             <label class="cf-field">
               <span class="cf-field-label">${t("\u6750\u8D28 / \u7269\u4F53\u5F62\u6001", "Material / Object")}</span>
-              <input id="inp-ff-mat" class="cf-input" value="${esc4(material)}" placeholder="${t("\u4F8B\u5982\uFF1A\u6210\u719F\u7684\u7EA2\u756A\u8304 / \u78E8\u7802\u7425\u73C0\u73BB\u7483 / \u9752\u82B1\u74F7", "e.g., ripe red heirloom tomatoes / frosted amber glass / porcelain")}" />
+              <input id="inp-ff-mat" class="cf-input" value="${esc3(material)}" placeholder="${t("\u4F8B\u5982\uFF1A\u6210\u719F\u7684\u7EA2\u756A\u8304 / \u78E8\u7802\u7425\u73C0\u73BB\u7483 / \u9752\u82B1\u74F7", "e.g., ripe red heirloom tomatoes / frosted amber glass / porcelain")}" />
             </label>
           </div>
 
           <div class="cf-chip-row">
             ${getMaterialPresets().map(
-      ([lbl, val]) => `<button class="cf-chip" data-ff-preset="${esc4(val)}">${lbl}</button>`
+      ([lbl, val]) => `<button class="cf-chip" data-ff-preset="${esc3(val)}">${lbl}</button>`
     ).join("")}
           </div>
 
@@ -33404,7 +33405,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
       }
     });
   }
-  function renderBlueprintView({ state: state2, esc: esc4, icons }) {
+  function renderBlueprintView({ state: state2, esc: esc3, icons }) {
     const bp = state2.project?.blueprint || null;
     const origUrl = bp?.sourcePath ? state2.imageCache.get(bp.sourcePath) : null;
     const renUrl = bp?.renderedPath ? state2.imageCache.get(bp.renderedPath) : null;
@@ -33445,7 +33446,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
                   </div>
                   <div>
                     <div class="cf-insp-label" style="margin-bottom:6px;">
-                      <span>${t(`2D \u4EA4\u4E92\u5E73\u9762\u56FE \xB7 ${esc4(bp.roomName)} (${bp.items.length} \u4EF6)`, `2D Floorplan \xB7 ${esc4(bp.roomName)} (${bp.items.length})`)}</span>
+                      <span>${t(`2D \u4EA4\u4E92\u5E73\u9762\u56FE \xB7 ${esc3(bp.roomName)} (${bp.items.length} \u4EF6)`, `2D Floorplan \xB7 ${esc3(bp.roomName)} (${bp.items.length})`)}</span>
                       <button class="cf-chip" id="btn-bp-add-item">${icons.plus} ${t("\u52A0\u5BB6\u5177", "Add Item")}</button>
                     </div>
                     <div class="cf-blueprint-board" id="cf-bp-board">
@@ -33461,11 +33462,11 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
       const nm = it.name || it.label || "Item";
       return `<div
                             class="cf-bp-item ${isSel ? "is-selected" : ""}"
-                            data-bp-id="${esc4(it.id)}"
+                            data-bp-id="${esc3(it.id)}"
                             style="left:${xp}%;top:${yp}%;width:${wp}%;height:${hp}%;transform:rotate(${rot}deg);"
                           >
-                            <span class="cf-bp-item-name">${esc4(nm)}</span>
-                            <span class="cf-bp-item-cat">${esc4(it.category || "")}</span>
+                            <span class="cf-bp-item-name">${esc3(nm)}</span>
+                            <span class="cf-bp-item-cat">${esc3(it.category || "")}</span>
                           </div>`;
     }).join("")}
                     </div>
@@ -33473,7 +33474,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
                 </div>
 
                 ${selItem ? `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:var(--cf-r-sm);background:var(--cf-raised);border:1px solid var(--cf-line);">
-                        <strong style="font-size:12px;">${t("\u9009\u4E2D\uFF1A", "Selected: ")}${esc4(selItem.name || selItem.label || "Item")}</strong>
+                        <strong style="font-size:12px;">${t("\u9009\u4E2D\uFF1A", "Selected: ")}${esc3(selItem.name || selItem.label || "Item")}</strong>
                         <span class="mono" style="font-size:11px;color:var(--cf-text-2);">(${Math.round(selItem.xPct ?? selItem.x ?? 0)}%, ${Math.round(selItem.yPct ?? selItem.y ?? 0)}%) \xB7 ${selItem.rotation || 0}\xB0</span>
                         <button class="cf-chip" id="btn-bp-rot-l">\u21BA -15\xB0</button>
                         <button class="cf-chip" id="btn-bp-rot-r">\u21BB +15\xB0</button>
@@ -33481,7 +33482,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
                       </div>` : ""}
 
                 <div class="cf-prompt-row">
-                  <input id="inp-bp-prompt" class="cf-input" value="${esc4(state2.bpPrompt || "")}" placeholder="${t("\u53EF\u9009\u7A7A\u95F4\u98CE\u683C\u8865\u5145\uFF08\u4F8B\u5982\uFF1A\u4FDD\u6301\u539F\u6709\u5899\u9762\u4E0E\u5730\u677F\uFF0C\u6539\u4E3A\u6E05\u6668\u81EA\u7136\u9633\u5149\uFF09\u2026", "Optional style notes (e.g., keep walls and floor, switch to warm morning sunlight)\u2026")}" />
+                  <input id="inp-bp-prompt" class="cf-input" value="${esc3(state2.bpPrompt || "")}" placeholder="${t("\u53EF\u9009\u7A7A\u95F4\u98CE\u683C\u8865\u5145\uFF08\u4F8B\u5982\uFF1A\u4FDD\u6301\u539F\u6709\u5899\u9762\u4E0E\u5730\u677F\uFF0C\u6539\u4E3A\u6E05\u6668\u81EA\u7136\u9633\u5149\uFF09\u2026", "Optional style notes (e.g., keep walls and floor, switch to warm morning sunlight)\u2026")}" />
                   <button class="cf-btn cf-btn-primary" id="btn-bp-render" style="height:32px;padding:0 16px;">${icons.spark} ${t("\u6309\u65B0\u5E73\u9762\u91CD\u7ED8\u7A7A\u95F4", "Re-render Room")}</button>
                 </div>
               `}
@@ -33638,7 +33639,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
       });
     }
   }
-  function renderVideoView({ state: state2, esc: esc4, icons }) {
+  function renderVideoView({ state: state2, esc: esc3, icons }) {
     const proj = state2.project;
     const clips = proj?.videoClips || [];
     const latest = clips[clips.length - 1] || null;
@@ -33697,7 +33698,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
             </div>
           ` : ""}
 
-          <textarea id="inp-vid-prompt" class="cf-prompt-textarea" rows="2" ${isFlow ? 'data-flow-compose="video" maxlength="5000"' : ""} aria-label="${t("\u89C6\u9891\u63D0\u793A\u8BCD", "Video prompt")}" placeholder="${esc4(promptPlaceholder)}">${esc4(isFlow ? state2.flowDrafts.video : state2.vidPrompt || "")}</textarea>
+          <textarea id="inp-vid-prompt" class="cf-prompt-textarea" rows="2" ${isFlow ? 'data-flow-compose="video" maxlength="5000"' : ""} aria-label="${t("\u89C6\u9891\u63D0\u793A\u8BCD", "Video prompt")}" placeholder="${esc3(promptPlaceholder)}">${esc3(isFlow ? state2.flowDrafts.video : state2.vidPrompt || "")}</textarea>
 
           ${isFlow ? flowAction("video", false, latest?.provider === "Google Flow") : `
           ${provider === "veo" && !state2.apiStatus?.veoConfigured ? `<div style="font-size:11.5px;color:var(--cf-text-2);background:var(--cf-raised);border:1px solid var(--cf-line);border-radius:8px;padding:8px 10px;">
@@ -33714,13 +33715,13 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
                 <select id="sel-vid-src-clip" class="cf-select">
                   <option value="">${t("\u2014 \u9009\u62E9\u5DF2\u6709\u89C6\u9891\u955C\u5934 \u2014", "\u2014 Select existing clip \u2014")}</option>
                   ${[...clips].reverse().map(
-      (c2) => `<option value="${esc4(c2.id)}" ${selectedClipId === c2.id ? "selected" : ""}>${esc4(c2.title)} (${c2.durationSec || 5}s${c2.interactionId ? " \xB7 Omni ID" : t(" \xB7 \u672C\u5730\u6587\u4EF6", " \xB7 Local file")})</option>`
+      (c2) => `<option value="${esc3(c2.id)}" ${selectedClipId === c2.id ? "selected" : ""}>${esc3(c2.title)} (${c2.durationSec || 5}s${c2.interactionId ? " \xB7 Omni ID" : t(" \xB7 \u672C\u5730\u6587\u4EF6", " \xB7 Local file")})</option>`
     ).join("")}
                 </select>
               </label>
               <label class="cf-field">
                 <span class="cf-field-label">${t("\u6216\u8F93\u5165\u4EFB\u610F\u672C\u5730\u6E90\u89C6\u9891\u8DEF\u5F84\uFF08MP4/WebM \u226424 MB\uFF09", "Or enter a local video path (MP4/WebM \u226424 MB)")}</span>
-                <input id="inp-vid-src-path" class="cf-input mono" value="${esc4(state2.vidSourceVideoPath || "")}" placeholder="${t("\u7559\u7A7A\u5219\u4F7F\u7528\u5DE6\u4FA7\u6240\u9009\u5DE5\u7A0B\u955C\u5934", "Leave blank to use selected clip")}" />
+                <input id="inp-vid-src-path" class="cf-input mono" value="${esc3(state2.vidSourceVideoPath || "")}" placeholder="${t("\u7559\u7A7A\u5219\u4F7F\u7528\u5DE6\u4FA7\u6240\u9009\u5DE5\u7A0B\u955C\u5934", "Leave blank to use selected clip")}" />
               </label>
             </div>
           ` : `
@@ -33728,13 +33729,13 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
               <label class="cf-field">
                 <span class="cf-field-label">${t("\u8D77\u59CB\u5E27 Start Frame\uFF08\u53EF\u9009\uFF1B\u652F\u6301 Frames-to-Video\uFF09", "Start Frame (optional \xB7 Frames-to-Video)")}</span>
                 <div style="display:flex;gap:5px;">
-                  <input id="inp-vid-start" class="cf-input mono" value="${esc4(state2.vidStartPath || "")}" placeholder="${t("\u672C\u5730\u56FE\u7247\u8DEF\u5F84", "Local image path")}" />
+                  <input id="inp-vid-start" class="cf-input mono" value="${esc3(state2.vidStartPath || "")}" placeholder="${t("\u672C\u5730\u56FE\u7247\u8DEF\u5F84", "Local image path")}" />
                   ${proj?.polishedPath || proj?.latestPreviewPath ? `<button class="cf-chip" id="btn-vid-use-cur">${t("\u7528\u5F53\u524D\u6210\u56FE", "Use Current")}</button>` : ""}
                 </div>
               </label>
               <label class="cf-field">
                 <span class="cf-field-label">${t("\u7ED3\u675F\u5E27 End Frame\uFF08Omni 1.2 Flash / Veo \u9996\u5C3E\u5E27\u63D2\u503C\u53EF\u9009\uFF09", "End Frame (optional \xB7 Omni 1.2 Flash / Veo)")}</span>
-                <input id="inp-vid-end" class="cf-input mono" value="${esc4(state2.vidEndPath || "")}" placeholder="${t("\u53EF\u9009\u5C3E\u5E27\u56FE\u7247\u8DEF\u5F84\uFF083\u201310s\uFF09", "Optional end frame path (3\u201310s)")}" ${provider === "kinetic" ? "disabled" : ""} />
+                <input id="inp-vid-end" class="cf-input mono" value="${esc3(state2.vidEndPath || "")}" placeholder="${t("\u53EF\u9009\u5C3E\u5E27\u56FE\u7247\u8DEF\u5F84\uFF083\u201310s\uFF09", "Optional end frame path (3\u201310s)")}" ${provider === "kinetic" ? "disabled" : ""} />
               </label>
             </div>
           `}
@@ -33784,12 +33785,12 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
           ${latest ? (() => {
       const loadErr = state2.assetErrors?.get?.(latest.path) || "";
       const isLoading = Boolean(state2.loadingAssets?.has?.(latest.path));
-      const fallbackHtml = latestUrl ? `<video class="cf-video-player" src="${latestUrl}" controls playsinline></video>` : `<div class="cf-hint" style="padding:10px 12px;border:1px solid var(--cf-border);border-radius:8px;background:var(--cf-surface-2);font-size:11px;color:var(--cf-text-2);">${isLoading ? t("\u6B63\u5728\u8F7D\u5165\u89C6\u9891\u9884\u89C8\u2026", "Loading video preview\u2026") : loadErr ? esc4(loadErr) : t("\u89C6\u9891\u6682\u672A\u8F7D\u5165\u5185\u8054\u9884\u89C8\uFF08\u672C\u5730\u6587\u4EF6\u8DEF\u5F84\u89C1\u4E0B\u65B9\uFF09\u3002", "Inline preview unavailable (local file path shown below).")}</div>`;
+      const fallbackHtml = latestUrl ? `<video class="cf-video-player" src="${latestUrl}" controls playsinline></video>` : `<div class="cf-hint" style="padding:10px 12px;border:1px solid var(--cf-border);border-radius:8px;background:var(--cf-surface-2);font-size:11px;color:var(--cf-text-2);">${isLoading ? t("\u6B63\u5728\u8F7D\u5165\u89C6\u9891\u9884\u89C8\u2026", "Loading video preview\u2026") : loadErr ? esc3(loadErr) : t("\u89C6\u9891\u6682\u672A\u8F7D\u5165\u5185\u8054\u9884\u89C8\uFF08\u672C\u5730\u6587\u4EF6\u8DEF\u5F84\u89C1\u4E0B\u65B9\uFF09\u3002", "Inline preview unavailable (local file path shown below).")}</div>`;
       return `${fallbackHtml}
                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
                    <details class="cf-clip-info">
-                     <summary>${esc4(latest.provider)}${latest.resolution ? ` \xB7 ${esc4(latest.resolution)}` : ""}${Number.isFinite(latest.durationSec) ? " \xB7 " + Number(latest.durationSec.toFixed(1)) + t(" \u79D2", "s") : ""}${latest.hasNativeAudio ? t(" \xB7 \u539F\u58F0", " \xB7 Audio") : ""}</summary>
-                     <span class="mono">${esc4(latest.path)}</span>
+                     <summary>${esc3(latest.provider)}${latest.resolution ? ` \xB7 ${esc3(latest.resolution)}` : ""}${Number.isFinite(latest.durationSec) ? " \xB7 " + Number(latest.durationSec.toFixed(1)) + t(" \u79D2", "s") : ""}${latest.hasNativeAudio ? t(" \xB7 \u539F\u58F0", " \xB7 Audio") : ""}</summary>
+                     <span class="mono">${esc3(latest.path)}</span>
                    </details>
                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
                      ${!isFlow && state2.apiStatus?.configured ? `<button class="cf-chip" id="btn-vid-quick-extend">${t("\u7EED\u5199\u5EF6\u957F \u2192", "Extend \u2192")}</button>
@@ -33953,7 +33954,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
       }
     });
   }
-  function renderTimelineView({ state: state2, esc: esc4, basename: basename2, icons }) {
+  function renderTimelineView({ state: state2, esc: esc3, basename: basename2, icons }) {
     const proj = state2.project;
     const tl = proj?.timeline || {
       clips: [],
@@ -33985,7 +33986,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
           </div>
 
           ${finalUrl ? `<video class="cf-video-player" src="${finalUrl}" controls></video>
-                 <div class="mono" style="font-size:11px;color:var(--cf-text-2);">${t("\u6700\u7EC8\u6210\u7247\uFF1A", "Final MP4: ")}${esc4(tl.renderedPath)}</div>` : ""}
+                 <div class="mono" style="font-size:11px;color:var(--cf-text-2);">${t("\u6700\u7EC8\u6210\u7247\uFF1A", "Final MP4: ")}${esc3(tl.renderedPath)}</div>` : ""}
 
           <div>
             <div class="cf-insp-label" style="margin-bottom:6px;gap:10px;flex-wrap:wrap;">
@@ -34010,8 +34011,8 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
                           <button class="cf-icon-btn" data-tl-rm="${idx}" title="${t("\u79FB\u9664", "Remove")}">${icons.close}</button>
                         </div>
                       </div>
-                      <div style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc4(c2.label || basename2(c2.path))}</div>
-                      <div class="mono" style="font-size:10px;color:var(--cf-text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc4(basename2(c2.path))}</div>
+                      <div style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc3(c2.label || basename2(c2.path))}</div>
+                      <div class="mono" style="font-size:10px;color:var(--cf-text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc3(basename2(c2.path))}</div>
                       <div style="display:flex;gap:4px;align-items:center;margin-top:4px;">
                         <input type="number" step="0.5" min="0" class="cf-input mono" data-tl-trim-start="${idx}" value="${c2.trimStart ?? ""}" placeholder="${t("\u5165\u70B9s", "In (s)")}" title="${t("\u88C1\u526A\u5165\u70B9\uFF08\u79D2\uFF09", "Trim in (seconds)")}" style="height:22px;padding:0 5px;font-size:10px;width:54px;" />
                         <span style="font-size:10px;color:var(--cf-text-3);">\u2013</span>
@@ -34028,30 +34029,30 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
           <div style="display:flex;flex-direction:column;gap:8px;">
             <div class="cf-audio-track-bar">
               <span class="cf-role-pill">BGM</span>
-              <span class="mono" style="flex:1;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${tl.bgmPath ? esc4(basename2(tl.bgmPath)) : t("\u672A\u6302\u8F7D\u914D\u4E50\uFF08\u53EF\u5728 Audio \u751F\u6210\uFF09", "No BGM attached (generate in Audio)")}</span>
+              <span class="mono" style="flex:1;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${tl.bgmPath ? esc3(basename2(tl.bgmPath)) : t("\u672A\u6302\u8F7D\u914D\u4E50\uFF08\u53EF\u5728 Audio \u751F\u6210\uFF09", "No BGM attached (generate in Audio)")}</span>
               <span class="mono" style="font-size:11px;color:var(--cf-text-2);">${Math.round((tl.bgmVolume ?? 0.28) * 100)}%</span>
               <input type="range" id="rng-tl-bgm" min="0" max="100" value="${Math.round((tl.bgmVolume ?? 0.28) * 100)}" style="width:90px;" />
             </div>
             ${tl.bgmPath ? `
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:11px;color:var(--cf-text-2);">
                 <label>${t("\u914D\u4E50\u5165\u70B9\uFF08\u79D2\uFF09", "Music in-point (s)")}
-                  <input id="inp-tl-bgm-start" type="number" min="0" step="any" class="cf-input mono" style="width:76px;height:26px;" value="${esc4(tl.bgmStartSec ?? 0)}" />
+                  <input id="inp-tl-bgm-start" type="number" min="0" step="any" class="cf-input mono" style="width:76px;height:26px;" value="${esc3(tl.bgmStartSec ?? 0)}" />
                 </label>
                 <label>${t("\u6DE1\u5165\u6DE1\u51FA\u5404\uFF08\u79D2\uFF09", "Each fade (s)")}
-                  <input id="inp-tl-bgm-fade" type="number" min="0" step="any" class="cf-input mono" style="width:64px;height:26px;" value="${esc4(tl.bgmFadeSec ?? 0)}" />
+                  <input id="inp-tl-bgm-fade" type="number" min="0" step="any" class="cf-input mono" style="width:64px;height:26px;" value="${esc3(tl.bgmFadeSec ?? 0)}" />
                 </label>
                 <span>${t("\u6E32\u67D3\u65F6\u81EA\u52A8\u88C1\u5207\u6216\u5FAA\u73AF\u81F3\u7247\u5C3E\u3002\u586B 0 \u5173\u95ED\u6DE1\u5165\u6DE1\u51FA\u3002", "Music trims or loops to fit. Set fade to 0 to disable.")}</span>
               </div>
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                 ${bgmUrl ? `
-                  <audio id="tl-bgm-source" controls preload="metadata" style="height:32px;min-width:170px;flex:1;" aria-label="${t("\u8BD5\u542C\u539F\u66F2", "Preview source track")}" src="${esc4(bgmUrl)}"></audio>
+                  <audio id="tl-bgm-source" controls preload="metadata" style="height:32px;min-width:170px;flex:1;" aria-label="${t("\u8BD5\u542C\u539F\u66F2", "Preview source track")}" src="${esc3(bgmUrl)}"></audio>
                   <button class="cf-chip" id="btn-tl-bgm-mark">${t("\u8BBE\u4E3A\u5165\u70B9", "Set in-point")}</button>
                 ` : `<button class="cf-chip" id="btn-tl-bgm-load">${t("\u8BD5\u542C\u539F\u66F2\u5E76\u9009\u62E9\u5165\u70B9", "Preview track and choose in-point")}</button>`}
               </div>
             ` : ""}
             <div class="cf-audio-track-bar">
               <span class="cf-role-pill">VOICE</span>
-              <span class="mono" style="flex:1;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${tl.voicePath ? esc4(basename2(tl.voicePath)) : t("\u672A\u6302\u8F7D\u65C1\u767D\uFF08\u53EF\u5728 Audio \u751F\u6210\uFF09", "No voiceover attached (generate in Audio)")}</span>
+              <span class="mono" style="flex:1;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${tl.voicePath ? esc3(basename2(tl.voicePath)) : t("\u672A\u6302\u8F7D\u65C1\u767D\uFF08\u53EF\u5728 Audio \u751F\u6210\uFF09", "No voiceover attached (generate in Audio)")}</span>
               <span class="mono" style="font-size:11px;color:var(--cf-text-2);">${Math.round((tl.voiceVolume ?? 1) * 100)}%</span>
               <input type="range" id="rng-tl-vo" min="0" max="150" value="${Math.round((tl.voiceVolume ?? 1) * 100)}" style="width:90px;" />
             </div>
@@ -34082,7 +34083,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
             <textarea id="inp-tl-srt" class="cf-prompt-textarea mono" rows="4" placeholder="${t(
       "1&#10;00:00:00,000 --> 00:00:02,500&#10;\u70B9\u51FB\u4E0B\u65B9\u300CAI \u8BC6\u522B\u5B57\u5E55\u300D\u81EA\u52A8\u751F\u6210\uFF0C\u6216\u76F4\u63A5\u7C98\u8D34 / \u7F16\u8F91\u6807\u51C6 SRT \u5B57\u5E55\u2026",
       "1&#10;00:00:00,000 --> 00:00:02,500&#10;Click AI Transcribe (.srt) below, or paste and edit standard SRT captions\u2026"
-    )}">${esc4(tl.srtText || "")}</textarea>
+    )}">${esc3(tl.srtText || "")}</textarea>
             <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
               <button class="cf-btn" id="btn-tl-transcribe">${t("AI \u8BC6\u522B\u5B57\u5E55 (.srt)", "AI Transcribe (.srt)")}</button>
               <button class="cf-btn" id="btn-tl-burn">${t("\u70E7\u5F55\u5B57\u5E55\u5230\u89C6\u9891", "Burn Captions")}</button>
@@ -34311,7 +34312,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
   var mcpApp = mockBridge ? null : new l(appInfo, {});
   var updates = updatePanel(
     appInfo.version,
-    esc3,
+    esc2,
     (args) => callTool("studio_plugin_update", args, { timeoutMs: 16e4 }),
     async () => {
       if (state.busy || state.conflictServerProject) return false;
@@ -35218,7 +35219,7 @@ Overwriting will replace the matching folder in ~/.craft-flow/workflows/.`
     }
     return !state.saveError && !state.conflictServerProject;
   }
-  function esc3(str) {
+  function esc2(str) {
     return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
   function basename(p2) {
@@ -36835,7 +36836,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
   function getPanelHost() {
     return {
       state,
-      esc: esc3,
+      esc: esc2,
       basename,
       callTool,
       ensureAsset: ensureImageLoaded,
@@ -36900,12 +36901,12 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       if (!title && !desc) return;
       tip.innerHTML = `
       <div class="cf-tip-head">
-        <span class="cf-tip-title">${esc3(title)}</span>
-        <span class="cf-tip-en">${esc3(en)}</span>
+        <span class="cf-tip-title">${esc2(title)}</span>
+        <span class="cf-tip-en">${esc2(en)}</span>
       </div>
-      ${engine ? `<div class="cf-tip-engine">${esc3(engine)}</div>` : ""}
-      ${desc ? `<div class="cf-tip-desc">${esc3(desc)}</div>` : ""}
-      ${use ? `<div class="cf-tip-use">${esc3(use)}</div>` : ""}
+      ${engine ? `<div class="cf-tip-engine">${esc2(engine)}</div>` : ""}
+      ${desc ? `<div class="cf-tip-desc">${esc2(desc)}</div>` : ""}
+      ${use ? `<div class="cf-tip-use">${esc2(use)}</div>` : ""}
     `;
       const rect = el.getBoundingClientRect();
       tip.style.left = `${Math.round(rect.right + 10)}px`;
@@ -36931,7 +36932,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
   }
   var google = accountControls(
     (action) => callTool("studio_google_account", { action }, { timeoutMs: 195e3 }),
-    esc3,
+    esc2,
     (visible) => {
       if (state.modal && state.modal.kind !== "account" && !(visible && state.modal.kind === "settings")) return;
       state.modal = visible ? { kind: "account" } : null;
@@ -36956,7 +36957,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       if (result?.isError) throw new Error("Message was declined");
     },
     call: (args) => callTool("studio_google_flow", args),
-    escape: esc3,
+    escape: esc2,
     visible: () => state.modal?.kind === "flowStudio",
     redraw: redrawFlowStudio,
     notify: (message) => showToast(message, "info"),
@@ -37139,7 +37140,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
         <span class="cf-sep"></span>
         <div class="cf-project-picker">
           <button class="cf-picker-btn" id="btn-proj-picker" title="${t("\u5207\u6362\u6216\u65B0\u5EFA\u5DE5\u7A0B", "Switch or create project")}">
-            <span class="cf-picker-title">${esc3(projTitle)}</span>
+            <span class="cf-picker-title">${esc2(projTitle)}</span>
             ${ICONS.chevron}
           </button>
           ${state.projectMenuOpen ? renderProjectPopover() : ""}
@@ -37159,8 +37160,8 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
         <button class="cf-icon-btn" id="btn-sync-studio" title="${t("\u540C\u6B65\u78C1\u76D8\u4E0E Agent \u6700\u65B0\u6539\u52A8", "Sync latest disk & Agent edits")}">${ICONS.reset}</button>
         <button class="cf-chip mono" id="btn-lang-toggle" title="${t("\u5207\u6362\u754C\u9762\u8BED\u8A00 (English / \u7B80\u4F53\u4E2D\u6587)", "Switch UI language (English / \u7B80\u4F53\u4E2D\u6587)")}" style="height:28px;padding:0 8px;font-size:11px;font-weight:600;">${langEn ? "\u4E2D" : "EN"}</button>
         ${state.conflictServerProject ? `<button class="cf-chip is-active" id="btn-conflict-keep-mine" title="${t("\u4EE5\u5F53\u524D\u672C\u5730\u8349\u7A3F\u8986\u76D6\u670D\u52A1\u7AEF\u6700\u65B0\u7248\u672C", "Overwrite server version with your local draft")}" style="border-color:rgba(232,84,50,0.75);color:var(--cf-accent-hover);">${t("\u51B2\u7A81 \xB7 \u4FDD\u7559\u6211\u7684\u4FEE\u6539", "Conflict \xB7 Keep Mine")}</button>
-               <button class="cf-chip" id="btn-conflict-use-server" title="${t("\u653E\u5F03\u672C\u5730\u8349\u7A3F\uFF0C\u91C7\u7528 Agent \u6700\u65B0\u7248\u672C", "Discard local draft and load latest Agent version")}">${t("\u91C7\u7528\u670D\u52A1\u7AEF\u6700\u65B0", "Use Latest")}</button>` : state.saveError ? `<button class="cf-chip is-active" id="btn-retry-save" title="${esc3(state.saveErrorMsg || t("\u70B9\u51FB\u91CD\u8BD5\u4FDD\u5B58", "Click to retry saving"))}" style="border-color:rgba(232,84,50,0.65);color:var(--cf-accent-hover);">${t("\u672A\u4FDD\u5B58 \xB7 \u91CD\u8BD5", "Unsaved \xB7 Retry")}</button>` : ""}
-        <button class="cf-api-pill" id="btn-api-settings" title="${apiReady ? t("\u751F\u6210\u670D\u52A1\u8BBE\u7F6E", "AI generation settings") + " \xB7 " + esc3(state.apiStatus.source) : t("\u53EF\u9009\u7684 API \u8BBE\u7F6E\u3002\u4F7F\u7528 Google Flow \u65F6\u53EF\u8DF3\u8FC7\u3002", "Optional API settings. Google Flow works without these.")}">
+               <button class="cf-chip" id="btn-conflict-use-server" title="${t("\u653E\u5F03\u672C\u5730\u8349\u7A3F\uFF0C\u91C7\u7528 Agent \u6700\u65B0\u7248\u672C", "Discard local draft and load latest Agent version")}">${t("\u91C7\u7528\u670D\u52A1\u7AEF\u6700\u65B0", "Use Latest")}</button>` : state.saveError ? `<button class="cf-chip is-active" id="btn-retry-save" title="${esc2(state.saveErrorMsg || t("\u70B9\u51FB\u91CD\u8BD5\u4FDD\u5B58", "Click to retry saving"))}" style="border-color:rgba(232,84,50,0.65);color:var(--cf-accent-hover);">${t("\u672A\u4FDD\u5B58 \xB7 \u91CD\u8BD5", "Unsaved \xB7 Retry")}</button>` : ""}
+        <button class="cf-api-pill" id="btn-api-settings" title="${apiReady ? t("\u751F\u6210\u670D\u52A1\u8BBE\u7F6E", "AI generation settings") + " \xB7 " + esc2(state.apiStatus.source) : t("\u53EF\u9009\u7684 API \u8BBE\u7F6E\u3002\u4F7F\u7528 Google Flow \u65F6\u53EF\u8DF3\u8FC7\u3002", "Optional API settings. Google Flow works without these.")}">
           ${apiReady ? '<span class="cf-dot-status is-ready"></span>' : ""}
           <span>${apiReady ? state.apiStatus.effectiveAuthMode === "vertex_adc" ? "Vertex AI" : "API" : t("\u8BBE\u7F6E", "Settings")}</span>
           <span id="cf-update-badge">${updates.badge()}</span>
@@ -37177,15 +37178,15 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       const active = state.project?.id === p2.id;
       const meta3 = p2.mode === "svg" ? t("SVG \u5206\u5C42", "Layered SVG") : t(`${p2.layerCount} \u56FE\u5C42`, `${p2.layerCount} layers`);
       return `
-        <div class="cf-proj-row ${active ? "is-active" : ""}" data-open-proj="${esc3(p2.id)}">
+        <div class="cf-proj-row ${active ? "is-active" : ""}" data-open-proj="${esc2(p2.id)}">
           <div class="cf-proj-info">
-            <div class="cf-proj-name">${esc3(p2.title)}</div>
+            <div class="cf-proj-name">${esc2(p2.title)}</div>
             <div class="cf-proj-sub mono">
               <span>${meta3}</span>
               <span>\xB7 ${p2.canvasWidth}\xD7${p2.canvasHeight}</span>
             </div>
           </div>
-          <button class="cf-icon-btn" data-del-proj="${esc3(p2.id)}" title="${t("\u5220\u9664\u5DE5\u7A0B", "Delete project")}">${ICONS.trash}</button>
+          <button class="cf-icon-btn" data-del-proj="${esc2(p2.id)}" title="${t("\u5220\u9664\u5DE5\u7A0B", "Delete project")}">${ICONS.trash}</button>
         </div>
       `;
     }).join("");
@@ -37210,16 +37211,16 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       return `
       <button
         class="cf-rail-item ${m2.status === "planned" ? "is-planned" : ""} ${state.activeModule === m2.id ? "is-active" : ""}"
-        data-module="${esc3(m2.id)}"
-        data-tip-title="${create ? t("\u4F1A\u5458\u521B\u4F5C", "Create with Google Flow") : esc3(pickModTitle(m2))}"
-        data-tip-en="${create ? "" : esc3(tipSub)}"
-        data-tip-engine="${create ? "Google Flow" : esc3(pickModEngine(m2))}"
-        data-tip-desc="${create ? t("\u4F7F\u7528\u81EA\u5DF1\u7684 Flow \u79EF\u5206\u751F\u56FE\u6216\u751F\u89C6\u9891\u3002", "Create images and videos with your Flow credits.") : esc3(pickModSummary(m2))}"
-        data-tip-use="${create ? t("\u786E\u8BA4\u6240\u9700\u79EF\u5206\u540E\u624D\u4F1A\u751F\u6210\u3002", "Review the cost before submitting.") : esc3(pickModUseCase(m2))}"
+        data-module="${esc2(m2.id)}"
+        data-tip-title="${create ? t("\u4F1A\u5458\u521B\u4F5C", "Create with Google Flow") : esc2(pickModTitle(m2))}"
+        data-tip-en="${create ? "" : esc2(tipSub)}"
+        data-tip-engine="${create ? "Google Flow" : esc2(pickModEngine(m2))}"
+        data-tip-desc="${create ? t("\u4F7F\u7528\u81EA\u5DF1\u7684 Flow \u79EF\u5206\u751F\u56FE\u6216\u751F\u89C6\u9891\u3002", "Create images and videos with your Flow credits.") : esc2(pickModSummary(m2))}"
+        data-tip-use="${create ? t("\u786E\u8BA4\u6240\u9700\u79EF\u5206\u540E\u624D\u4F1A\u751F\u6210\u3002", "Review the cost before submitting.") : esc2(pickModUseCase(m2))}"
       >
         ${iconFor(m2.id)}
-        <span class="cf-rail-label">${create ? t("\u521B\u4F5C", "Create") : esc3(pickModLabel(m2))}</span>
-        <span class="cf-rail-badge">${create ? "FLOW" : esc3(badge)}</span>
+        <span class="cf-rail-label">${create ? t("\u521B\u4F5C", "Create") : esc2(pickModLabel(m2))}</span>
+        <span class="cf-rail-badge">${create ? "FLOW" : esc2(badge)}</span>
       </button>
     `;
     };
@@ -37237,16 +37238,16 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       return `
       <button
         class="cf-rail-item ${isAct ? "is-active" : ""}"
-        data-pinned-wf="${esc3(w2.id)}"
-        data-tip-title="${esc3(tipTitle)}"
-        data-tip-en="${esc3(langEn ? "" : w2.name || "")}"
-        data-tip-engine="${esc3(w2.runtime === "script" ? t("L2 \u811A\u672C\u5DE5\u4F5C\u6D41", "L2 Script Flow") : t("L1 \u58F0\u660E\u5F0F\u5DE5\u4F5C\u6D41", "L1 Declarative Flow"))}"
-        data-tip-desc="${esc3(tipDesc)}"
+        data-pinned-wf="${esc2(w2.id)}"
+        data-tip-title="${esc2(tipTitle)}"
+        data-tip-en="${esc2(langEn ? "" : w2.name || "")}"
+        data-tip-engine="${esc2(w2.runtime === "script" ? t("L2 \u811A\u672C\u5DE5\u4F5C\u6D41", "L2 Script Flow") : t("L1 \u58F0\u660E\u5F0F\u5DE5\u4F5C\u6D41", "L1 Declarative Flow"))}"
+        data-tip-desc="${esc2(tipDesc)}"
         data-tip-use="${t("\u70B9\u51FB\u76F4\u8FBE\u6B64\u5DE5\u4F5C\u6D41\u8FD0\u884C\u53F0 \xB7 \u53EF\u5728\u5DE5\u4F5C\u6D41\u4E2D\u5FC3\u53D6\u6D88\u9489\u9009", "Click to open runner \xB7 unpin anytime in Flows")}"
       >
         ${ICONS.spark}
-        <span class="cf-rail-label">${esc3(shortLabel)}</span>
-        <span class="cf-rail-badge">${esc3(w2.badge)}</span>
+        <span class="cf-rail-label">${esc2(shortLabel)}</span>
+        <span class="cf-rail-badge">${esc2(w2.badge)}</span>
       </button>
     `;
     };
@@ -37266,17 +37267,17 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
     const output2 = flowFirst ? state.flowOutput : "image";
     const stagedUrl = state.stagedImagePath ? state.imageCache.get(state.stagedImagePath) : null;
     const dirChips = state.quickDirs.map(
-      (d2) => `<button class="cf-chip" data-scan-dir="${esc3(d2.path)}">${esc3(d2.label)}</button>`
+      (d2) => `<button class="cf-chip" data-scan-dir="${esc2(d2.path)}">${esc2(d2.label)}</button>`
     ).join("");
     const thumbCards = state.quickImages.slice(0, 12).map((img) => {
       const cached2 = state.imageCache.get(img.path);
       const picked = state.stagedImagePath === img.path;
       return `
-        <div class="cf-thumb-card ${picked ? "is-picked" : ""}" data-pick-img="${esc3(img.path)}" data-pick-name="${esc3(img.name)}">
+        <div class="cf-thumb-card ${picked ? "is-picked" : ""}" data-pick-img="${esc2(img.path)}" data-pick-name="${esc2(img.name)}">
           <div class="cf-thumb-box">
-            ${cached2 ? `<img src="${cached2}" alt="${esc3(img.name)}" />` : `<span class="mono">${esc3(img.ext.toUpperCase())}</span>`}
+            ${cached2 ? `<img src="${cached2}" alt="${esc2(img.name)}" />` : `<span class="mono">${esc2(img.ext.toUpperCase())}</span>`}
           </div>
-          <div class="cf-thumb-name" title="${esc3(img.name)}">${esc3(img.name)}</div>
+          <div class="cf-thumb-name" title="${esc2(img.name)}">${esc2(img.name)}</div>
         </div>
       `;
     }).join("");
@@ -37308,8 +37309,8 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
           <div class="cf-staged-preview">
             ${stagedUrl ? `<img src="${stagedUrl}" alt="staged" />` : `<div class="cf-layer-thumb">IMG</div>`}
             <div style="flex:1;min-width:0;">
-              <div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc3(state.stagedImageName || basename(state.stagedImagePath))}</div>
-              <div class="mono" style="font-size:10.5px;color:var(--cf-text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc3(state.stagedImagePath)}</div>
+              <div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc2(state.stagedImageName || basename(state.stagedImagePath))}</div>
+              <div class="mono" style="font-size:10.5px;color:var(--cf-text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc2(state.stagedImagePath)}</div>
             </div>
             <button class="cf-btn cf-btn-ghost" id="btn-clear-staged">${t("\u6E05\u9664", "Clear")}</button>
           </div>
@@ -37332,7 +37333,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       "\u4F8B\u5982\uFF1A\u7C73\u767D\u7EB8\u7EB9\u6781\u7B80\u6742\u5FD7\u5C01\u9762\uFF0C\u6731\u7EA2\u5706\u6708\u4E0E\u58A8\u9ED1\u51E0\u4F55\u5C71\u5F71\uFF0C\u6807\u9898 CRAFT FLOW\uFF0C\u526F\u6807\u9898 LAYER STUDIO\u2026",
       "e.g. Minimal editorial magazine cover on dark slate with vermilion accent bar, headline CRAFT FLOW, subtitle LAYER STUDIO\u2026"
     ) : state.stagedImagePath ? t("\u53EF\u9009\u62C6\u89E3\u63D0\u793A\uFF1A\u4F8B\u5982\u300C\u628A\u843D\u5730\u706F\u3001\u84DD\u8272\u6C99\u53D1\u3001\u5706\u684C\u548C\u80CC\u666F\u5899\u5206\u522B\u62C6\u51FA\u72EC\u7ACB\u56FE\u5C42\u300D\u2026", "Optional split hint: e.g. 'separate camera, amber prism, coffee cup, and walnut desk into distinct layers'\u2026") : t("\u6216\u76F4\u63A5\u8F93\u5165\u753B\u9762\u63CF\u8FF0\uFF0C\u7531 Nano Banana 3 \u8FB9\u751F\u6210\u8FB9\u62C6\u6210\u591A\u5C42 RGBA\u2026", "Or describe a scene directly \u2014 Nano Banana 3 generates and splits it into RGBA layers\u2026")}"
-          >${esc3(flowFirst ? state.flowDrafts[output2] : state.intakePrompt)}</textarea>
+          >${esc2(flowFirst ? state.flowDrafts[output2] : state.intakePrompt)}</textarea>
 
           ${flowAction(output2, state.apiStatus.configured)}
           <div class="cf-prompt-controls" ${state.apiStatus.configured ? "" : 'style="display:none"'}>
@@ -37380,7 +37381,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
               id="cf-scan-input"
               class="cf-input mono"
               type="text"
-              value="${esc3(state.scanDirInput)}"
+              value="${esc2(state.scanDirInput)}"
               placeholder="${t("\u8F93\u5165\u4EFB\u610F\u672C\u673A\u6587\u4EF6\u5939\u6216\u56FE\u7247/SVG \u8DEF\u5F84\u540E\u56DE\u8F66\u2026", "Paste any local folder, image, or SVG path and press Enter\u2026")}"
             />
             <button class="cf-btn" id="btn-scan-path">${t("\u626B\u63CF", "Scan")}</button>
@@ -37404,21 +37405,21 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
         return `
           <div
             class="cf-layer-row ${selected ? "is-selected" : ""} ${!l2.visible ? "is-hidden" : ""} ${l2.locked ? "is-locked" : ""}"
-            data-sel-layer="${esc3(l2.id)}"
+            data-sel-layer="${esc2(l2.id)}"
           >
             <div class="cf-layer-thumb">
-              ${thumb ? `<img src="${thumb}" alt="${esc3(l2.name)}" />` : ""}
+              ${thumb ? `<img src="${thumb}" alt="${esc2(l2.name)}" />` : ""}
             </div>
             <div class="cf-layer-meta">
               <div class="cf-layer-name-row">
-                ${renaming ? `<input class="cf-layer-rename-input" data-rename-input="${esc3(l2.id)}" value="${esc3(l2.name)}" />` : `<span class="cf-layer-name" data-rename-trigger="${esc3(l2.id)}" title="${t("\u53CC\u51FB\u91CD\u547D\u540D", "Double-click to rename")}">${esc3(l2.name)}</span>`}
+                ${renaming ? `<input class="cf-layer-rename-input" data-rename-input="${esc2(l2.id)}" value="${esc2(l2.name)}" />` : `<span class="cf-layer-name" data-rename-trigger="${esc2(l2.id)}" title="${t("\u53CC\u51FB\u91CD\u547D\u540D", "Double-click to rename")}">${esc2(l2.name)}</span>`}
                 ${l2.version > 1 ? `<span class="cf-layer-badge mono">v${l2.version}</span>` : ""}
               </div>
               <div class="cf-layer-dims mono">${l2.contentBox?.w ?? proj.canvasWidth}\xD7${l2.contentBox?.h ?? proj.canvasHeight}${l2.isBackground ? " \xB7 BG" : ""}</div>
             </div>
             <div class="cf-layer-actions">
-              <button class="cf-icon-btn" data-toggle-vis="${esc3(l2.id)}" title="${l2.visible ? t("\u9690\u85CF", "Hide") : t("\u663E\u793A", "Show")}">${l2.visible ? ICONS.eye : ICONS.eyeOff}</button>
-              <button class="cf-icon-btn" data-toggle-lock="${esc3(l2.id)}" title="${l2.locked ? t("\u89E3\u9501", "Unlock") : t("\u9501\u5B9A", "Lock")}">${l2.locked ? ICONS.lock : ICONS.unlock}</button>
+              <button class="cf-icon-btn" data-toggle-vis="${esc2(l2.id)}" title="${l2.visible ? t("\u9690\u85CF", "Hide") : t("\u663E\u793A", "Show")}">${l2.visible ? ICONS.eye : ICONS.eyeOff}</button>
+              <button class="cf-icon-btn" data-toggle-lock="${esc2(l2.id)}" title="${l2.locked ? t("\u89E3\u9501", "Unlock") : t("\u9501\u5B9A", "Lock")}">${l2.locked ? ICONS.lock : ICONS.unlock}</button>
             </div>
           </div>
         `;
@@ -37445,24 +37446,24 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       const childrenHtml = n.children.length > 0 && !state.svgCollapsed.has(n.cfId) ? renderNodes(n.children, depth + 1) : "";
       if (depth === 0) {
         return `
-            <div class="cf-layer-row ${sel ? "is-selected" : ""} ${!n.visible ? "is-hidden" : ""}" data-sel-svg="${esc3(n.cfId)}">
-              <span class="cf-node-tag mono ${tagCls}">${esc3(n.tag)}</span>
+            <div class="cf-layer-row ${sel ? "is-selected" : ""} ${!n.visible ? "is-hidden" : ""}" data-sel-svg="${esc2(n.cfId)}">
+              <span class="cf-node-tag mono ${tagCls}">${esc2(n.tag)}</span>
               <div class="cf-layer-meta">
-                <div class="cf-layer-name">${esc3(n.label)}</div>
+                <div class="cf-layer-name">${esc2(n.label)}</div>
                 ${n.children.length ? `<div class="cf-layer-dims mono">${n.children.length} sub-elements</div>` : ""}
               </div>
               <div class="cf-layer-actions">
-                <button class="cf-icon-btn" data-svg-vis="${esc3(n.cfId)}" title="${n.visible ? t("\u9690\u85CF", "Hide") : t("\u663E\u793A", "Show")}">${n.visible ? ICONS.eye : ICONS.eyeOff}</button>
+                <button class="cf-icon-btn" data-svg-vis="${esc2(n.cfId)}" title="${n.visible ? t("\u9690\u85CF", "Hide") : t("\u663E\u793A", "Show")}">${n.visible ? ICONS.eye : ICONS.eyeOff}</button>
               </div>
             </div>
             ${childrenHtml}
           `;
       }
       return `
-          <div class="cf-svg-tree-child ${sel ? "is-selected" : ""} ${!n.visible ? "is-hidden" : ""}" style="padding-left:${14 + depth * 12}px" data-sel-svg="${esc3(n.cfId)}">
-            <span class="cf-node-tag mono ${tagCls}">${esc3(n.tag)}</span>
-            <span class="cf-layer-name" style="flex:1;">${esc3(n.label)}</span>
-            <button class="cf-icon-btn" data-svg-vis="${esc3(n.cfId)}" title="${n.visible ? t("\u9690\u85CF", "Hide") : t("\u663E\u793A", "Show")}">${n.visible ? ICONS.eye : ICONS.eyeOff}</button>
+          <div class="cf-svg-tree-child ${sel ? "is-selected" : ""} ${!n.visible ? "is-hidden" : ""}" style="padding-left:${14 + depth * 12}px" data-sel-svg="${esc2(n.cfId)}">
+            <span class="cf-node-tag mono ${tagCls}">${esc2(n.tag)}</span>
+            <span class="cf-layer-name" style="flex:1;">${esc2(n.label)}</span>
+            <button class="cf-icon-btn" data-svg-vis="${esc2(n.cfId)}" title="${n.visible ? t("\u9690\u85CF", "Hide") : t("\u663E\u793A", "Show")}">${n.visible ? ICONS.eye : ICONS.eyeOff}</button>
           </div>
           ${childrenHtml}
         `;
@@ -37513,7 +37514,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       <span style="font-size:11.5px;font-weight:600;color:var(--cf-accent-hover);">${t("\u8499\u7248\u6D82\u62B9\u6A21\u5F0F", "Mask Inpaint Mode")}</span>
       <span class="mono" style="font-size:11px;color:var(--cf-text-2);">${t(`\u7B14\u5237 ${state.maskBrushSize}px`, `Brush ${state.maskBrushSize}px`)}</span>
       <input type="range" id="rng-mask-brush" min="8" max="110" value="${state.maskBrushSize}" style="width:82px;" />
-      <input type="text" id="inp-mask-prompt" class="cf-input" style="width:170px;height:24px;" value="${esc3(state.maskPrompt)}" placeholder="${t("\u91CD\u7ED8\u6307\u4EE4\uFF08\u5982\uFF1A\u6362\u6210\u6696\u8272\u91D1\u5C5E\u706F\u7F69\uFF09", "Inpaint instruction (e.g. warm brass lamp)\u2026")}" />
+      <input type="text" id="inp-mask-prompt" class="cf-input" style="width:170px;height:24px;" value="${esc2(state.maskPrompt)}" placeholder="${t("\u91CD\u7ED8\u6307\u4EE4\uFF08\u5982\uFF1A\u6362\u6210\u6696\u8272\u91D1\u5C5E\u706F\u7F69\uFF09", "Inpaint instruction (e.g. warm brass lamp)\u2026")}" />
       <button class="cf-btn" id="btn-mask-clear" style="height:24px;">${t("\u6E05\u7A7A", "Clear")}</button>
       <button class="cf-btn cf-btn-primary" id="btn-mask-apply" style="height:24px;">${t("\u6267\u884C\u5C40\u90E8\u91CD\u7ED8", "Apply Inpaint")}</button>
       <button class="cf-icon-btn" id="btn-mask-exit" title="${t("\u9000\u51FA\u8499\u7248\u6A21\u5F0F", "Exit mask mode")}">${ICONS.close}</button>
@@ -37530,11 +37531,11 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
         return `
           <div
             class="cf-explode-slab ${isSel ? "is-selected" : ""}"
-            data-sel-layer="${esc3(l2.id)}"
+            data-sel-layer="${esc2(l2.id)}"
             style="transform: translateZ(${z3}px); opacity: ${l2.opacity};"
           >
-            ${url2 ? `<img src="${url2}" alt="${esc3(l2.name)}" style="transform:${layerTransformCss(l2)};transform-origin:${layerOriginCss(l2, proj.canvasWidth, proj.canvasHeight)};filter:${layerFilterCss(l2)};" />` : ""}
-            <span class="cf-explode-tag">${esc3(l2.name)}</span>
+            ${url2 ? `<img src="${url2}" alt="${esc2(l2.name)}" style="transform:${layerTransformCss(l2)};transform-origin:${layerOriginCss(l2, proj.canvasWidth, proj.canvasHeight)};filter:${layerFilterCss(l2)};" />` : ""}
+            <span class="cf-explode-tag">${esc2(l2.name)}</span>
           </div>
         `;
       }).join("");
@@ -37562,7 +37563,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       const pct = Math.round(state.splitRatio * 100);
       stageBody = `
       <div class="cf-split-wrap" id="cf-split-wrap" style="width:${artW}px;height:${artH}px;">
-        <div class="cf-artboard ${proj.canvasBg === "transparent" ? "is-checker" : ""}" style="width:${artW}px;height:${artH}px;background-color:${proj.canvasBg === "transparent" ? "transparent" : esc3(safeCssColor(proj.canvasBg))};">
+        <div class="cf-artboard ${proj.canvasBg === "transparent" ? "is-checker" : ""}" style="width:${artW}px;height:${artH}px;background-color:${proj.canvasBg === "transparent" ? "transparent" : esc2(safeCssColor(proj.canvasBg))};">
           ${layersHtml}
         </div>
         <div class="cf-split-after" id="cf-split-after" style="clip-path:inset(0 0 0 ${pct}%);">
@@ -37610,7 +37611,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
         <div
           id="cf-artboard"
           class="cf-artboard ${proj.canvasBg === "transparent" ? "is-checker" : ""}"
-          style="width:${artW}px;height:${artH}px;background-color:${proj.canvasBg === "transparent" ? "transparent" : esc3(safeCssColor(proj.canvasBg))};"
+          style="width:${artW}px;height:${artH}px;background-color:${proj.canvasBg === "transparent" ? "transparent" : esc2(safeCssColor(proj.canvasBg))};"
         >
           ${layersHtml}
           ${state.maskMode ? `<canvas id="cf-mask-canvas" class="cf-mask-canvas" width="${artW}" height="${artH}"></canvas>` : ""}
@@ -37654,7 +37655,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       return `
         <div
           class="cf-layer-node"
-          data-canvas-layer="${esc3(l2.id)}"
+          data-canvas-layer="${esc2(l2.id)}"
           style="
             opacity:${l2.opacity};
             transform:translate(${tx}px, ${ty}px) rotate(${l2.rotation}deg) scale(${sx}, ${sy});
@@ -37662,7 +37663,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
             filter:${layerFilterCss(l2)};
           "
         >
-          ${url2 ? `<img src="${url2}" alt="${esc3(l2.name)}" />` : ""}
+          ${url2 ? `<img src="${url2}" alt="${esc2(l2.name)}" />` : ""}
         </div>
       `;
     }).join("");
@@ -37702,12 +37703,12 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
         return `
           <div
             class="cf-explode-slab ${state.svgSelectedId === cfId ? "is-selected" : ""}"
-            data-sel-svg="${esc3(cfId)}"
+            data-sel-svg="${esc2(cfId)}"
             data-explode-slab-idx="${idx}"
             style="transform:translateZ(${z3}px);"
           >
             <div class="cf-explode-slab-host" style="width:100%;height:100%;"></div>
-            <span class="cf-explode-tag">${esc3(label)}</span>
+            <span class="cf-explode-tag">${esc2(label)}</span>
           </div>
         `;
       }).join("");
@@ -37746,7 +37747,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
           class="cf-prompt-textarea"
           rows="1"
           placeholder="${t("\u8F93\u5165\u65B0\u63D0\u793A\u8BCD\u751F\u6210\u53EF\u7F16\u8F91\u5206\u5C42 SVG\uFF08\u652F\u6301\u76F4\u63A5\u53CC\u51FB\u753B\u5E03\u6587\u5B57\u5B9E\u65F6\u6539\u5B57\uFF09\u2026", "Prompt a new editable layered SVG (double-click canvas text to edit live)\u2026")}"
-        >${esc3(state.svgPromptInput)}</textarea>
+        >${esc2(state.svgPromptInput)}</textarea>
         <button class="cf-btn cf-btn-primary" id="btn-svg-create" style="height:36px;padding:0 14px;">
           ${ICONS.spark} Create
         </button>
@@ -37832,7 +37833,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
     overlay.style.boxShadow = "0 0 0 1px rgba(0,0,0,0.5)";
     overlay.style.pointerEvents = "none";
     overlay.style.zIndex = "21";
-    overlay.innerHTML = `<span class="cf-dim-pill">${esc3(svgLocalName(selEl))}${selEl.getAttribute("id") ? ` \xB7 ${esc3(selEl.getAttribute("id"))}` : ""}</span>`;
+    overlay.innerHTML = `<span class="cf-dim-pill">${esc2(svgLocalName(selEl))}${selEl.getAttribute("id") ? ` \xB7 ${esc2(selEl.getAttribute("id"))}` : ""}</span>`;
   }
   function renderRightInspector() {
     const openCls = state.rightDrawerOpen ? "is-open" : "";
@@ -37842,11 +37843,11 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       const body = layer ? `
       <div class="cf-insp-section">
         <div class="cf-insp-label">
-          <span>${t("\u5355\u5C42 AI \u7CBE\u4FEE", "AI Layer Edit")} \xB7 ${esc3(layer.name)}</span>
+          <span>${t("\u5355\u5C42 AI \u7CBE\u4FEE", "AI Layer Edit")} \xB7 ${esc2(layer.name)}</span>
           ${layer.history?.length ? `<button class="cf-chip" id="btn-layer-revert" style="height:20px;font-size:10px;">${t(`\u64A4\u9500 v${layer.version - 1}`, `Revert v${layer.version - 1}`)}</button>` : ""}
         </div>
         <div class="cf-ai-prompt-box">
-          <textarea id="inp-layer-prompt" class="cf-ai-textarea" placeholder="${esc3(t(`\u4EC5\u4FEE\u6539\u300C${layer.name}\u300D\uFF1A\u4F8B\u5982\u300C\u6539\u6210\u78E8\u7802\u9676\u74F7\u8D28\u611F / \u6696\u91D1\u8272\u5149\u7EBF\u300D\u2026`, `Edit only '${layer.name}': e.g. matte ceramic texture or warm golden rim light\u2026`))}">${esc3(state.layerEditPrompt)}</textarea>
+          <textarea id="inp-layer-prompt" class="cf-ai-textarea" placeholder="${esc2(t(`\u4EC5\u4FEE\u6539\u300C${layer.name}\u300D\uFF1A\u4F8B\u5982\u300C\u6539\u6210\u78E8\u7802\u9676\u74F7\u8D28\u611F / \u6696\u91D1\u8272\u5149\u7EBF\u300D\u2026`, `Edit only '${layer.name}': e.g. matte ceramic texture or warm golden rim light\u2026`))}">${esc2(state.layerEditPrompt)}</textarea>
           <button class="cf-btn cf-btn-primary" id="btn-layer-prompt-edit" style="width:100%;">
             ${ICONS.spark} ${t("Prompt \u7CBE\u4FEE\u5F53\u524D\u5C42", "AI Edit Selected Layer")}
           </button>
@@ -37940,8 +37941,8 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       <div class="cf-insp-section">
         <div class="cf-insp-label"><span>${t("\u753B\u5E03\u80CC\u666F", "Canvas Backdrop")}</span></div>
         <div class="cf-color-row">
-          <input type="color" id="inp-canvas-bg" class="cf-color-swatch" value="${proj.canvasBg === "transparent" ? "#0d0e12" : esc3(proj.canvasBg)}" />
-          <input type="text" id="inp-canvas-hex" class="cf-input mono" value="${esc3(proj.canvasBg)}" />
+          <input type="color" id="inp-canvas-bg" class="cf-color-swatch" value="${proj.canvasBg === "transparent" ? "#0d0e12" : esc2(proj.canvasBg)}" />
+          <input type="text" id="inp-canvas-hex" class="cf-input mono" value="${esc2(proj.canvasBg)}" />
           <button class="cf-chip ${proj.canvasBg === "transparent" ? "is-active" : ""}" id="btn-canvas-trans">${t("\u900F\u660E", "Alpha")}</button>
         </div>
       </div>
@@ -37984,7 +37985,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
         <div class="cf-insp-section">
           <div class="cf-insp-label"><span>${t("\u5185\u5D4C\u56FE\u7247\u5C42 AI \u7CBE\u4FEE (NB3)", "Embedded Image AI Edit (NB3)")}</span></div>
           <div class="cf-ai-prompt-box">
-            <textarea id="inp-svg-img-prompt" class="cf-ai-textarea" placeholder="${t("\u4EC5\u91CD\u7ED8/\u8C03\u5149\u6B64 SVG \u5185\u5D4C\u5E95\u56FE\uFF0C\u6587\u5B57\u4E0E\u77E2\u91CF\u8282\u70B9\u4FDD\u6301\u4E0D\u52A8\u2026", "Restyle or relight only this embedded image while keeping all vector text intact\u2026")}">${esc3(state.svgImgPrompt)}</textarea>
+            <textarea id="inp-svg-img-prompt" class="cf-ai-textarea" placeholder="${t("\u4EC5\u91CD\u7ED8/\u8C03\u5149\u6B64 SVG \u5185\u5D4C\u5E95\u56FE\uFF0C\u6587\u5B57\u4E0E\u77E2\u91CF\u8282\u70B9\u4FDD\u6301\u4E0D\u52A8\u2026", "Restyle or relight only this embedded image while keeping all vector text intact\u2026")}">${esc2(state.svgImgPrompt)}</textarea>
             <div class="cf-chip-row">
               <button class="cf-btn cf-btn-primary" id="btn-svg-img-edit" style="flex:1;height:26px;">${ICONS.spark} ${t("Prompt \u7CBE\u4FEE", "AI Edit")}</button>
               <button class="cf-chip" id="btn-svg-img-cutout">${t("\u62A0\u56FE Cutout", "Cutout")}</button>
@@ -37996,7 +37997,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       ${isText ? `
         <div class="cf-insp-section">
           <div class="cf-insp-label"><span>${t("\u5B9E\u65F6\u6587\u5B57\u5185\u5BB9 (&lt;text&gt;)", "Live Text Content (&lt;text&gt;)")}</span></div>
-          <textarea id="inp-svg-text" class="cf-ai-textarea" style="min-height:58px;">${esc3(selEl.textContent || "")}</textarea>
+          <textarea id="inp-svg-text" class="cf-ai-textarea" style="min-height:58px;">${esc2(selEl.textContent || "")}</textarea>
           <div class="cf-grid-2">
             <label class="cf-field">
               <span class="cf-field-label">${t("\u5B57\u53F7 (px)", "Font Size (px)")}</span>
@@ -38017,23 +38018,23 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
             <label class="cf-field">
               <span class="cf-field-label">${t("\u6587\u5B57\u989C\u8272", "Fill Color")}</span>
               <div class="cf-color-row">
-                <input type="color" id="inp-svg-fill" class="cf-color-swatch" value="${esc3(fillHex)}" />
-                <input type="text" id="inp-svg-fill-hex" class="cf-input mono" value="${esc3(fillAttr)}" />
+                <input type="color" id="inp-svg-fill" class="cf-color-swatch" value="${esc2(fillHex)}" />
+                <input type="text" id="inp-svg-fill-hex" class="cf-input mono" value="${esc2(fillAttr)}" />
               </div>
             </label>
           </div>
           <label class="cf-field">
             <span class="cf-field-label">${t("\u5B57\u4F53 Font Family", "Font Family")}</span>
-            <input type="text" class="cf-input" id="inp-svg-ffam" value="${esc3(fontFamily)}" />
+            <input type="text" class="cf-input" id="inp-svg-ffam" value="${esc2(fontFamily)}" />
           </label>
         </div>
       ` : `
         <div class="cf-insp-section">
-          <div class="cf-insp-label"><span>${t("\u5916\u89C2\u6837\u5F0F", "Appearance")} (&lt;${esc3(tag)}&gt;)</span></div>
+          <div class="cf-insp-label"><span>${t("\u5916\u89C2\u6837\u5F0F", "Appearance")} (&lt;${esc2(tag)}&gt;)</span></div>
           ${tag !== "image" && tag !== "g" ? `
             <div class="cf-color-row">
-              <input type="color" id="inp-svg-fill" class="cf-color-swatch" value="${esc3(fillHex)}" />
-              <input type="text" id="inp-svg-fill-hex" class="cf-input mono" value="${esc3(fillAttr)}" />
+              <input type="color" id="inp-svg-fill" class="cf-color-swatch" value="${esc2(fillHex)}" />
+              <input type="text" id="inp-svg-fill-hex" class="cf-input mono" value="${esc2(fillAttr)}" />
             </div>
           ` : ""}
           <label class="cf-field">
@@ -38117,11 +38118,11 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
     <div class="cf-progress-hud">
       <div class="cf-progress-card">
         <div class="cf-progress-top">
-          <span class="cf-model-pill">${esc3(state.busy.label || audioModel || (/\bFlow\b/.test(state.busy.title) ? "Google Flow" : state.apiStatus.model))}</span>
+          <span class="cf-model-pill">${esc2(state.busy.label || audioModel || (/\bFlow\b/.test(state.busy.title) ? "Google Flow" : state.apiStatus.model))}</span>
           <span class="mono" id="cf-hud-elapsed" style="font-size:12px;color:var(--cf-amber);">${formatTimer(Date.now() - state.busy.startedAt)}</span>
         </div>
-        <div class="cf-progress-title">${esc3(state.busy.title)}</div>
-        <div class="cf-progress-sub" id="cf-hud-sub">${esc3(state.busy.subtitle)}</div>
+        <div class="cf-progress-title">${esc2(state.busy.title)}</div>
+        <div class="cf-progress-sub" id="cf-hud-sub">${esc2(state.busy.subtitle)}</div>
         <div class="cf-progress-bar"></div>
         <div style="display:flex;justify-content:flex-end;margin-top:4px;">
           <button class="cf-btn cf-btn-ghost" id="btn-hud-cancel" style="height:26px;font-size:11px;">${t("\u53D6\u6D88\u7B49\u5F85", "Cancel")}</button>
@@ -38142,7 +38143,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
     if (state.modal.kind === "flowStudio") {
       content = studio.modal(ICONS.close);
     } else if (state.modal.kind === "flowTasks") {
-      content = taskModal(state.modal.data, !!state.modal.failed, esc3, ICONS.close);
+      content = taskModal(state.modal.data, !!state.modal.failed, esc2, ICONS.close);
     } else if (state.modal.kind === "account") {
       content = google.modal(ICONS.close);
     } else if (state.modal.kind === "settings") {
@@ -38154,8 +38155,8 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
             <button class="cf-chip" id="btn-refresh-runtime" style="height:22px;padding:0 8px;font-size:10.5px;">${t("\u91CD\u65B0\u68C0\u6D4B", "Re-check")}</button>
           </div>
           <div class="mono" style="font-size:10.5px;color:var(--cf-text-2);line-height:1.65;">
-            Node.js: <strong>v${esc3(rh.nodeVersion)}</strong>${rh.nodeSupported ? "" : t(" (\u9700 \u226520)", " (need \u226520)")} \xB7
-            Python/Pillow: <strong>${rh.pillowSupported ? `v${esc3(rh.pillowVersion)}` : rh.hasPillow ? `v${esc3(rh.pillowVersion)}${t(" (\u9700 \u22659.1)", " (need \u22659.1)")}` : t("\u7F3A\u5931", "Missing")}</strong><br/>
+            Node.js: <strong>v${esc2(rh.nodeVersion)}</strong>${rh.nodeSupported ? "" : t(" (\u9700 \u226520)", " (need \u226520)")} \xB7
+            Python/Pillow: <strong>${rh.pillowSupported ? `v${esc2(rh.pillowVersion)}` : rh.hasPillow ? `v${esc2(rh.pillowVersion)}${t(" (\u9700 \u22659.1)", " (need \u22659.1)")}` : t("\u7F3A\u5931", "Missing")}</strong><br/>
             FFmpeg: <strong>${rh.ffmpegPath ? t("\u5DF2\u5C31\u7EEA", "Ready") : t("\u672A\u68C0\u6D4B\u5230", "Not found")}</strong> \xB7
             ${t("Chrome (SVG \u6805\u683C)", "Chrome (SVG Raster)")}: <strong>${rh.chromePath ? t("\u5DF2\u5C31\u7EEA", "Ready") : t("\u672A\u68C0\u6D4B\u5230", "Not found")}</strong>
           </div>
@@ -38187,9 +38188,9 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
         </section>
         <strong>${t("AI \u751F\u6210\u670D\u52A1", "AI generation settings")}</strong>
         <div style="font-size:12px;color:var(--cf-text-2);">
-          ${t("\u5F53\u524D\u751F\u6548\u901A\u9053", "Active Channel")}: <strong>${state.apiStatus.effectiveAuthMode === "vertex_adc" ? "Vertex AI (ADC)" : "Gemini API Key"}</strong> (${state.apiStatus.configured ? t("\u5DF2\u5C31\u7EEA", "Ready") : state.apiStatus.baseUrlInvalid ? t("\u5DF2\u6682\u505C\uFF08Base URL \u65E0\u6548\uFF09", "Paused (Invalid Base URL)") : t("\u672A\u914D\u7F6E", "Unconfigured")} \xB7 ${t("\u6765\u6E90", "Source")}: <span class="mono">${esc3(state.apiStatus.source)}</span>)<br/>
-          ${t("\u539F\u751F\u89C6\u9891", "Native Video")}: <strong>${esc3(state.apiStatus.omniVideoModel || "gemini-omni-1.2-flash")}</strong> \xB7
-          Veo: <strong>${state.apiStatus.veoConfigured ? esc3(state.apiStatus.veoModel) : t("\u672A\u914D\u7F6E", "Unconfigured")}</strong><br/>
+          ${t("\u5F53\u524D\u751F\u6548\u901A\u9053", "Active Channel")}: <strong>${state.apiStatus.effectiveAuthMode === "vertex_adc" ? "Vertex AI (ADC)" : "Gemini API Key"}</strong> (${state.apiStatus.configured ? t("\u5DF2\u5C31\u7EEA", "Ready") : state.apiStatus.baseUrlInvalid ? t("\u5DF2\u6682\u505C\uFF08Base URL \u65E0\u6548\uFF09", "Paused (Invalid Base URL)") : t("\u672A\u914D\u7F6E", "Unconfigured")} \xB7 ${t("\u6765\u6E90", "Source")}: <span class="mono">${esc2(state.apiStatus.source)}</span>)<br/>
+          ${t("\u539F\u751F\u89C6\u9891", "Native Video")}: <strong>${esc2(state.apiStatus.omniVideoModel || "gemini-omni-1.2-flash")}</strong> \xB7
+          Veo: <strong>${state.apiStatus.veoConfigured ? esc2(state.apiStatus.veoModel) : t("\u672A\u914D\u7F6E", "Unconfigured")}</strong><br/>
           ${t("\u4F7F\u7528\u4F1A\u5458\u79EF\u5206\u65F6\uFF0C\u70B9\u9876\u680F\u7684 Google Flow \u5373\u53EF\u3002\u8FD9\u91CC\u7684 API \u670D\u52A1\u5355\u72EC\u8BA1\u8D39\u3002", "Use Google Flow in the header for membership credits. The APIs here are billed separately.")}
         </div>
         <label class="cf-field">
@@ -38204,21 +38205,21 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <div style="font-size:11.5px;font-weight:600;color:var(--cf-text-1);">
               Vertex AI (ADC) \xB7
-              <span style="color:${vtx.ready ? "var(--cf-amber)" : "var(--cf-text-3)"};">${vtx.ready ? `${t("\u5DF2\u5C31\u7EEA", "Ready")}${vtx.accountHint ? ` (${esc3(vtx.accountHint)})` : ""}` : vtx.hasUsableCredential ? t("\u5DF2\u68C0\u6D4B\u5230 ADC\uFF0C\u5F85\u586B Project ID", "ADC found \u2014 enter Project ID") : t("\u672A\u68C0\u6D4B\u5230\u672C\u673A ADC", "No local ADC found")}</span>
+              <span style="color:${vtx.ready ? "var(--cf-amber)" : "var(--cf-text-3)"};">${vtx.ready ? `${t("\u5DF2\u5C31\u7EEA", "Ready")}${vtx.accountHint ? ` (${esc2(vtx.accountHint)})` : ""}` : vtx.hasUsableCredential ? t("\u5DF2\u68C0\u6D4B\u5230 ADC\uFF0C\u5F85\u586B Project ID", "ADC found \u2014 enter Project ID") : t("\u672A\u68C0\u6D4B\u5230\u672C\u673A ADC", "No local ADC found")}</span>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <button class="cf-chip" id="btn-cfg-vertex-login" ${!vtx.gcloudAvailable ? `title="${t("\u672A\u68C0\u6D4B\u5230 gcloud CLI", "gcloud CLI not detected")}"` : ""}>${t("\u8FDE\u63A5 Vertex AI (ADC)", "Connect Vertex AI (ADC)")}</button>
               <button class="cf-chip" id="btn-cfg-vertex-refresh">${t("\u5237\u65B0\u72B6\u6001", "Refresh")}</button>
             </div>
           </div>
-          ${vtx.warning ? `<div style="font-size:11px;color:var(--cf-text-2);">${esc3(vtx.warning)}</div>` : `<div style="font-size:11px;color:var(--cf-text-3);">${t(
+          ${vtx.warning ? `<div style="font-size:11px;color:var(--cf-text-2);">${esc2(vtx.warning)}</div>` : `<div style="font-size:11px;color:var(--cf-text-3);">${t(
         `\u8D70\u5B98\u65B9 Google Cloud OAuth2\uFF08<span class="mono">gcloud auth application-default login</span>\uFF09\uFF0C\u514D\u8D34 API Key\uFF0C\u53EF\u76F4\u63A5\u6D88\u8D39 GCP \u8D26\u5355/\u8D60\u91D1\u5E76\u539F\u751F\u89E3\u9501 Vertex <strong>Veo 3.1 GA</strong>\uFF08<span class="mono">veo-3.1-generate-001</span>\uFF09\u3002`,
         `Uses official Google Cloud OAuth2 (<span class="mono">gcloud auth application-default login</span>) with zero API key needed, billing directly to GCP and unlocking Vertex <strong>Veo 3.1 GA</strong> (<span class="mono">veo-3.1-generate-001</span>).`
       )}</div>`}
           <div class="cf-grid-2">
             <label class="cf-field">
               <span class="cf-field-label">${t("Vertex Project ID\uFF08\u7559\u7A7A\u81EA\u52A8\u8BFB\u53D6\u672C\u673A ADC/gcloud \u9ED8\u8BA4\u9879\u76EE\uFF09", "Vertex Project ID (blank = auto from ADC/gcloud)")}</span>
-              <input type="text" id="inp-cfg-vertex-project" class="cf-input mono" value="${esc3(vtx.projectId || "")}" placeholder="my-gcp-project-id" />
+              <input type="text" id="inp-cfg-vertex-project" class="cf-input mono" value="${esc2(vtx.projectId || "")}" placeholder="my-gcp-project-id" />
             </label>
             <label class="cf-field">
               <span class="cf-field-label">${t("Vertex Location\uFF08NB3/Omni \u63A8\u8350 global\uFF1BVeo \u81EA\u52A8\u8D70\u533A\u57DF\uFF09", "Vertex Location (global for NB3/Omni; regional for Veo)")}</span>
@@ -38233,7 +38234,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
         </div>
         ${state.apiStatus.baseUrlWarning ? `<div class="cf-trust-gate" style="border-color:rgba(232,84,50,0.75);font-size:11.5px;color:var(--cf-text-1);">
                  <strong style="color:var(--cf-accent-hover);">${t("\u26A0\uFE0F \u65E7\u7248 Base URL \u914D\u7F6E\u5DF2\u88AB\u5B89\u5168\u62E6\u622A", "\u26A0\uFE0F Legacy Base URL blocked for safety")}</strong>
-                 <div style="margin-top:3px;color:var(--cf-text-2);">${esc3(state.apiStatus.baseUrlWarning)}</div>
+                 <div style="margin-top:3px;color:var(--cf-text-2);">${esc2(state.apiStatus.baseUrlWarning)}</div>
                  <label style="display:flex;align-items:center;gap:6px;margin-top:6px;cursor:pointer;font-size:11px;color:var(--cf-text-1);">
                    <input type="checkbox" id="chk-cfg-reset-google" />
                    <span>${t("\u6211\u660E\u786E\u786E\u8BA4\u653E\u5F03\u65E7\u7F51\u5173\u5E76\u5207\u56DE Google \u5B98\u65B9\u5730\u5740\uFF08\u8BF7\u786E\u8BA4\u5F53\u524D\u5BC6\u94A5\u53EF\u7528\u4E8E Google\uFF09", "Confirm discarding the legacy gateway and switching back to Google's official endpoint")}</span>
@@ -38246,11 +38247,11 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
         <div class="cf-grid-2">
           <label class="cf-field">
             <span class="cf-field-label">${t("Base URL\uFF08\u975E\u672C\u673A\u9700 HTTPS\uFF09", "Base URL (HTTPS required for remote)")}</span>
-            <input type="text" id="inp-cfg-base" class="cf-input mono" value="${esc3(state.apiStatus.baseUrl)}" placeholder="${state.apiStatus.baseUrlInvalid ? t("\u8F93\u5165\u65B0\u7684 HTTPS \u7F51\u5173\uFF08\u7559\u7A7A\u5C06\u7EE7\u7EED\u4FDD\u6301\u5B89\u5168\u963B\u65AD\uFF09", "Enter valid HTTPS URL (blank keeps block)") : t("\u9ED8\u8BA4\u5B98\u65B9 Google \u7AEF\u70B9", "Official Google endpoint (default)")}" />
+            <input type="text" id="inp-cfg-base" class="cf-input mono" value="${esc2(state.apiStatus.baseUrl)}" placeholder="${state.apiStatus.baseUrlInvalid ? t("\u8F93\u5165\u65B0\u7684 HTTPS \u7F51\u5173\uFF08\u7559\u7A7A\u5C06\u7EE7\u7EED\u4FDD\u6301\u5B89\u5168\u963B\u65AD\uFF09", "Enter valid HTTPS URL (blank keeps block)") : t("\u9ED8\u8BA4\u5B98\u65B9 Google \u7AEF\u70B9", "Official Google endpoint (default)")}" />
           </label>
           <label class="cf-field">
             <span class="cf-field-label">NB3 Model ID</span>
-            <input type="text" id="inp-cfg-model" class="cf-input mono" value="${esc3(state.apiStatus.model)}" />
+            <input type="text" id="inp-cfg-model" class="cf-input mono" value="${esc2(state.apiStatus.model)}" />
           </label>
         </div>
         <div style="border-top:1px solid var(--cf-line);padding-top:10px;display:flex;flex-direction:column;gap:8px;">
@@ -38262,7 +38263,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
             </label>
             <label class="cf-field">
               <span class="cf-field-label">Veo Model ID</span>
-              <input type="text" id="inp-cfg-veo-model" class="cf-input mono" value="${esc3(state.apiStatus.veoModel || "")}" placeholder="${state.apiStatus.effectiveAuthMode === "vertex_adc" ? "veo-3.1-generate-001" : t("\u7559\u7A7A\u9ED8\u8BA4\u8D70 Gemini Omni 1.2 Flash", "Blank defaults to Gemini Omni 1.2 Flash")}" />
+              <input type="text" id="inp-cfg-veo-model" class="cf-input mono" value="${esc2(state.apiStatus.veoModel || "")}" placeholder="${state.apiStatus.effectiveAuthMode === "vertex_adc" ? "veo-3.1-generate-001" : t("\u7559\u7A7A\u9ED8\u8BA4\u8D70 Gemini Omni 1.2 Flash", "Blank defaults to Gemini Omni 1.2 Flash")}" />
             </label>
           </div>
         </div>
@@ -38290,11 +38291,11 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
         </div>
         <label class="cf-field">
           <span class="cf-field-label">${t("\u5BFC\u51FA\u76EE\u6807\u76EE\u5F55", "Output Directory")}</span>
-          <input type="text" id="inp-exp-dir" class="cf-input mono" value="${esc3(state.exportDirInput || state.exportsDir)}" />
+          <input type="text" id="inp-exp-dir" class="cf-input mono" value="${esc2(state.exportDirInput || state.exportsDir)}" />
         </label>
         <label class="cf-field">
           <span class="cf-field-label">${t("\u6587\u4EF6\u540D\u524D\u7F00", "Filename Prefix")}</span>
-          <input type="text" id="inp-exp-name" class="cf-input mono" value="${esc3(state.exportFilenameInput || slugify2(p2?.title || "craft-flow"))}" />
+          <input type="text" id="inp-exp-name" class="cf-input mono" value="${esc2(state.exportFilenameInput || slugify2(p2?.title || "craft-flow"))}" />
         </label>
         <div style="display:flex;flex-direction:column;gap:8px;">
           ${hasLayers ? `<button class="cf-btn cf-btn-primary" id="btn-exp-comp" style="height:34px;">${ICONS.download} ${t("\u5BFC\u51FA\u5F53\u524D\u5408\u6210\u56FE (.png)", "Export Composite Image (.png)")}</button>` : ""}
@@ -38313,7 +38314,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       content = `
       <div class="cf-modal">
         <div class="cf-modal-head">
-          <h3 class="cf-modal-title">${esc3(mod ? pickModTitle(mod) : t("\u6269\u5C55\u6A21\u5757\u8DEF\u7EBF\u56FE", "Studio Roadmap"))} \xB7 ${esc3(mod?.phase || "Roadmap")}</h3>
+          <h3 class="cf-modal-title">${esc2(mod ? pickModTitle(mod) : t("\u6269\u5C55\u6A21\u5757\u8DEF\u7EBF\u56FE", "Studio Roadmap"))} \xB7 ${esc2(mod?.phase || "Roadmap")}</h3>
           <button class="cf-icon-btn" id="btn-close-modal">${ICONS.close}</button>
         </div>
         <div style="font-size:12px;color:var(--cf-text-2);">
@@ -38326,11 +38327,11 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
         (m2) => `
           <div class="cf-roadmap-card" style="${m2.id === mod?.id ? "border-color:rgba(232,84,50,0.45);" : ""}">
             <div style="display:flex;align-items:center;justify-content:space-between;">
-              <strong>${esc3(pickModLabel(m2))} \xB7 ${esc3(pickModTitle(m2))}</strong>
-              <span class="cf-layer-badge mono">${esc3(m2.phase || "Soon")}</span>
+              <strong>${esc2(pickModLabel(m2))} \xB7 ${esc2(pickModTitle(m2))}</strong>
+              <span class="cf-layer-badge mono">${esc2(m2.phase || "Soon")}</span>
             </div>
-            <div class="mono" style="font-size:10.5px;color:var(--cf-amber);">${esc3(pickModEngine(m2))}</div>
-            <div style="font-size:11.5px;color:var(--cf-text-2);">${esc3(pickModSummary(m2))}</div>
+            <div class="mono" style="font-size:10.5px;color:var(--cf-amber);">${esc2(pickModEngine(m2))}</div>
+            <div style="font-size:11.5px;color:var(--cf-text-2);">${esc2(pickModSummary(m2))}</div>
           </div>
         `
       ).join("")}
@@ -38363,10 +38364,10 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       <div class="cf-modal" style="width:min(720px,100%);max-height:86vh;overflow-y:auto;">
         <div class="cf-modal-head">
           <div style="min-width:0;">
-            <h3 class="cf-modal-title">${t("\u6E90\u7801\u5BA1\u8BA1\u4E0E\u4FE1\u4EFB\u786E\u8BA4", "Source Audit & Trust Gate")} \xB7 ${esc3(pickPackTitle(src))}</h3>
+            <h3 class="cf-modal-title">${t("\u6E90\u7801\u5BA1\u8BA1\u4E0E\u4FE1\u4EFB\u786E\u8BA4", "Source Audit & Trust Gate")} \xB7 ${esc2(pickPackTitle(src))}</h3>
             <div class="mono" style="font-size:11.5px;color:var(--cf-text-2);margin-top:4px;word-break:break-all;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span>${t("\u6765\u6E90", "Source")}: ${esc3(src.source || "local")} \xB7 v${esc3(src.version || "1.0.0")} \xB7 ${t(`\u5171 ${files.length} \u4E2A\u6587\u4EF6`, `${files.length} files`)} \xB7 ${t("\u6574\u5305 SHA-256", "Tree SHA-256")}: <strong style="color:var(--cf-text-1);">${esc3(src.packSha256 || "\u2014")}</strong></span>
-              ${src.packSha256 ? `<button class="cf-chip" id="btn-copy-audit-sha" data-sha="${esc3(src.packSha256)}" style="height:22px;font-size:10.5px;">${t("\u590D\u5236\u6458\u8981", "Copy SHA")}</button>` : ""}
+              <span>${t("\u6765\u6E90", "Source")}: ${esc2(src.source || "local")} \xB7 v${esc2(src.version || "1.0.0")} \xB7 ${t(`\u5171 ${files.length} \u4E2A\u6587\u4EF6`, `${files.length} files`)} \xB7 ${t("\u6574\u5305 SHA-256", "Tree SHA-256")}: <strong style="color:var(--cf-text-1);">${esc2(src.packSha256 || "\u2014")}</strong></span>
+              ${src.packSha256 ? `<button class="cf-chip" id="btn-copy-audit-sha" data-sha="${esc2(src.packSha256)}" style="height:22px;font-size:10.5px;">${t("\u590D\u5236\u6458\u8981", "Copy SHA")}</button>` : ""}
             </div>
           </div>
           <button class="cf-icon-btn" id="btn-close-modal">${ICONS.close}</button>
@@ -38374,8 +38375,8 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
         ${src.shaChangedDuringAudit ? `<div class="cf-trust-gate" style="border-color:rgba(232,84,50,0.75);">
                  <strong style="color:var(--cf-accent-hover);font-size:12px;">${t("\u26A0\uFE0F \u5BA1\u9605\u671F\u95F4\u6587\u4EF6\u53D1\u751F\u53D8\u52A8\uFF08\u6458\u8981\u5DF2\u66F4\u65B0\uFF09", "\u26A0\uFE0F Pack files changed during review (SHA updated)")}</strong>
                  <div style="font-size:11px;color:var(--cf-text-2);">${t(
-        `\u52A0\u8F7D\u5B8C\u6574\u6E90\u7801\u671F\u95F4\uFF0C\u672C\u5730\u76EE\u5F55\u6458\u8981\u4ECE <span class="mono">${esc3(String(src.prevSha || "").slice(0, 16))}\u2026</span> \u53D8\u4E3A <span class="mono">${esc3(String(src.packSha256 || "").slice(0, 16))}\u2026</span>\u3002\u4EE5\u4E0B\u5C55\u793A\u7684\u662F\u6700\u65B0\u5B8C\u6574\u5185\u5BB9\uFF0C\u8BF7\u91CD\u65B0\u9010\u884C\u6838\u5BF9\u540E\u518D\u51B3\u5B9A\u662F\u5426\u6388\u4FE1\u3002`,
-        `The directory digest changed from <span class="mono">${esc3(String(src.prevSha || "").slice(0, 16))}\u2026</span> to <span class="mono">${esc3(String(src.packSha256 || "").slice(0, 16))}\u2026</span> while loading full text. Re-audit the updated source below before trusting.`
+        `\u52A0\u8F7D\u5B8C\u6574\u6E90\u7801\u671F\u95F4\uFF0C\u672C\u5730\u76EE\u5F55\u6458\u8981\u4ECE <span class="mono">${esc2(String(src.prevSha || "").slice(0, 16))}\u2026</span> \u53D8\u4E3A <span class="mono">${esc2(String(src.packSha256 || "").slice(0, 16))}\u2026</span>\u3002\u4EE5\u4E0B\u5C55\u793A\u7684\u662F\u6700\u65B0\u5B8C\u6574\u5185\u5BB9\uFF0C\u8BF7\u91CD\u65B0\u9010\u884C\u6838\u5BF9\u540E\u518D\u51B3\u5B9A\u662F\u5426\u6388\u4FE1\u3002`,
+        `The directory digest changed from <span class="mono">${esc2(String(src.prevSha || "").slice(0, 16))}\u2026</span> to <span class="mono">${esc2(String(src.packSha256 || "").slice(0, 16))}\u2026</span> while loading full text. Re-audit the updated source below before trusting.`
       )}</div>
                </div>` : ""}
         ${hasBinary ? `<div class="cf-trust-gate" style="border-color:rgba(232,84,50,0.65);">
@@ -38387,7 +38388,7 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
                </div>` : ""}
         ${hasTruncated ? `<div class="cf-trust-gate" style="border-color:rgba(227,160,72,0.65);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
                  <div style="font-size:11.5px;color:var(--cf-text-1);">${t("\u26A0\uFE0F \u90E8\u5206\u6587\u672C\u6587\u4EF6\u8D85\u8FC7 48 KB \u5DF2\u622A\u65AD\u9884\u89C8\u2014\u2014\u8BF7\u5148\u52A0\u8F7D\u5168\u90E8\u5B8C\u6574\u6E90\u7801\u540E\u518D\u786E\u8BA4\u4FE1\u4EFB\u3002", "\u26A0\uFE0F Text files over 48 KB are truncated \u2014 load full source before approving trust.")}</div>
-                 <button class="cf-btn cf-btn-amber" id="btn-audit-load-full" data-wf-id="${esc3(src.id)}" data-prev-sha="${esc3(src.packSha256 || "")}" style="height:28px;font-size:11px;">${t("\u52A0\u8F7D\u5168\u90E8\u5B8C\u6574\u6E90\u7801", "Load Full Source")}</button>
+                 <button class="cf-btn cf-btn-amber" id="btn-audit-load-full" data-wf-id="${esc2(src.id)}" data-prev-sha="${esc2(src.packSha256 || "")}" style="height:28px;font-size:11px;">${t("\u52A0\u8F7D\u5168\u90E8\u5B8C\u6574\u6E90\u7801", "Load Full Source")}</button>
                </div>` : ""}
         ${src.runtime === "script" && src.source !== "builtin" ? `<div style="font-size:11px;color:var(--cf-text-2);background:var(--cf-raised);border:1px solid var(--cf-line);border-radius:var(--cf-r-sm);padding:8px 10px;line-height:1.5;">
                  ${t(
@@ -38399,16 +38400,16 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
         (f2) => `
           <div style="display:flex;align-items:center;justify-content:space-between;margin-top:6px;">
             <div class="mono" style="font-size:11.5px;font-weight:600;color:${f2.relPath === "flow.json" ? "var(--cf-text-2)" : "var(--cf-amber)"};">
-              ${esc3(f2.relPath)}${f2.truncated ? ` <span style="color:var(--cf-accent-hover);">${t("[\u5DF2\u622A\u65AD]", "[truncated]")}</span>` : ""}
+              ${esc2(f2.relPath)}${f2.truncated ? ` <span style="color:var(--cf-accent-hover);">${t("[\u5DF2\u622A\u65AD]", "[truncated]")}</span>` : ""}
             </div>
-            <span class="mono" style="font-size:10px;color:var(--cf-text-3);">${f2.sizeBytes || 0} B${f2.sha256 ? ` \xB7 ${esc3(f2.sha256.slice(0, 10))}` : ""}</span>
+            <span class="mono" style="font-size:10px;color:var(--cf-text-3);">${f2.sizeBytes || 0} B${f2.sha256 ? ` \xB7 ${esc2(f2.sha256.slice(0, 10))}` : ""}</span>
           </div>
-          <pre class="cf-code-preview">${esc3(f2.isBinary ? t("[\u4E8C\u8FDB\u5236\u6587\u4EF6 \u2014 \u65E0\u6CD5\u76F4\u63A5\u663E\u793A\u6587\u672C\u5185\u5BB9]", "[Binary file \u2014 cannot display as plain text]") : f2.content || "")}</pre>
+          <pre class="cf-code-preview">${esc2(f2.isBinary ? t("[\u4E8C\u8FDB\u5236\u6587\u4EF6 \u2014 \u65E0\u6CD5\u76F4\u63A5\u663E\u793A\u6587\u672C\u5185\u5BB9]", "[Binary file \u2014 cannot display as plain text]") : f2.content || "")}</pre>
         `
       ).join("")}
         <div class="cf-modal-foot">
           <button class="cf-btn cf-btn-ghost" id="btn-close-modal-ok">${t("\u5173\u95ED", "Close")}</button>
-          ${wantsTrust ? canApproveTrust ? `<button class="cf-btn cf-btn-primary" id="btn-audit-trust" data-trust-id="${esc3(src.id)}" data-trust-sha="${esc3(src.packSha256)}" data-full-loaded="${src.fullTextLoaded ? "1" : "0"}">${t("\u5DF2\u5BA1\u9605\u5168\u90E8\u5B8C\u6574\u6587\u4EF6 \xB7 \u786E\u8BA4\u4FE1\u4EFB\u6B64\u7248\u672C", "Audited All Files \xB7 Trust This Digest")}</button>` : `<button class="cf-btn" disabled title="${t("\u9700\u5B8C\u6574\u52A0\u8F7D\u4E14\u65E0\u4E8C\u8FDB\u5236\u6587\u4EF6\u624D\u53EF\u6388\u4FE1", "Load full text with zero binary files to approve")}">${hasBinary ? t("\u542B\u4E0D\u53EF\u5BA1\u9605\u4E8C\u8FDB\u5236 \xB7 \u7981\u6B62\u6388\u4FE1", "Binary Blocked \xB7 Cannot Trust") : t("\u8BF7\u5148\u52A0\u8F7D\u5168\u90E8\u5B8C\u6574\u6E90\u7801", "Load Full Source First")}</button>` : ""}
+          ${wantsTrust ? canApproveTrust ? `<button class="cf-btn cf-btn-primary" id="btn-audit-trust" data-trust-id="${esc2(src.id)}" data-trust-sha="${esc2(src.packSha256)}" data-full-loaded="${src.fullTextLoaded ? "1" : "0"}">${t("\u5DF2\u5BA1\u9605\u5168\u90E8\u5B8C\u6574\u6587\u4EF6 \xB7 \u786E\u8BA4\u4FE1\u4EFB\u6B64\u7248\u672C", "Audited All Files \xB7 Trust This Digest")}</button>` : `<button class="cf-btn" disabled title="${t("\u9700\u5B8C\u6574\u52A0\u8F7D\u4E14\u65E0\u4E8C\u8FDB\u5236\u6587\u4EF6\u624D\u53EF\u6388\u4FE1", "Load full text with zero binary files to approve")}">${hasBinary ? t("\u542B\u4E0D\u53EF\u5BA1\u9605\u4E8C\u8FDB\u5236 \xB7 \u7981\u6B62\u6388\u4FE1", "Binary Blocked \xB7 Cannot Trust") : t("\u8BF7\u5148\u52A0\u8F7D\u5168\u90E8\u5B8C\u6574\u6E90\u7801", "Load Full Source First")}</button>` : ""}
         </div>
       </div>
     `;
@@ -38417,15 +38418,15 @@ ${t("\u8BF7\u57FA\u4E8E\u6211\u5728 Craft Flow \u91CC\u9009\u4E2D\u7684\u5F53\u5
       content = `
       <div class="cf-modal" style="width:min(420px,100%);">
         <div class="cf-modal-head">
-          <h3 class="cf-modal-title">${esc3(cm.title)}</h3>
+          <h3 class="cf-modal-title">${esc2(cm.title)}</h3>
           <button class="cf-icon-btn" id="btn-close-modal">${ICONS.close}</button>
         </div>
         <div style="font-size:12.5px;color:var(--cf-text-1);line-height:1.6;">
-          ${esc3(cm.message)}
+          ${esc2(cm.message)}
         </div>
         <div class="cf-modal-foot">
           <button class="cf-btn cf-btn-ghost" id="btn-close-modal-ok">${t("\u53D6\u6D88", "Cancel")}</button>
-          <button class="cf-btn cf-btn-primary" id="btn-confirm-modal-go">${esc3(cm.confirmLabel || t("\u786E\u8BA4", "Confirm"))}</button>
+          <button class="cf-btn cf-btn-primary" id="btn-confirm-modal-go">${esc2(cm.confirmLabel || t("\u786E\u8BA4", "Confirm"))}</button>
         </div>
       </div>
     `;

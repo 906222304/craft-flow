@@ -895,6 +895,7 @@ export function flowStudioPanel(host: FlowHost) {
   }
   function browserSwitcher(disabled: string) {
     if (windows || (!connection.backends && pending !== "status")) return "";
+    const { escape: esc } = host;
     const cur = connection.backend || "chrome";
     const items: Array<{ id: BrowserBackend; label: string }> = [
       { id: "chrome", label: "Chrome" },
