@@ -48,7 +48,7 @@ export function macProjectBookmark(directory, writeJson) {
 }
 
 const expired = () => new Error("这次连接已停止。若已打开项目，请点「连接当前项目」，无需再次新建。");
-const changed = () => new Error("无法确认原来的 Flow 项目。请在 Chrome 打开对应项目后再连接。");
+const changed = () => new Error("无法确认原来的 Flow 项目。请在浏览器中打开对应项目后再连接。");
 const pollWindow = 5*60_000;
 const keepWindow = 30*60_000;
 

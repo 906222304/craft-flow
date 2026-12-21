@@ -93,6 +93,7 @@ def verify(browser, uri, fixture, screenshots):
     def windows_panel(page):
         expect(page.locator("[data-flow-windows-preview]")).to_be_visible()
         expect(page.locator("[data-mac-open=macPermission]")).to_have_count(0)
+        expect(page.locator("[data-flow-backend]")).to_have_count(0)
         panel_text = page.locator(PANEL).text_content()
         assert all(word not in panel_text for word in ("Mac", "macOS", "辅助功能", "Accessibility settings")), panel_text
         fits(page)
@@ -386,9 +387,17 @@ def verify(browser, uri, fixture, screenshots):
     expect(page.locator(SWITCH + ":enabled")).to_have_count(0)
     finish(page, "status", "macTrack")
 
+    page = load(active=-1, desktop="mac", backend="chrome",
+                backends={"chrome":"ready", "edge":"ready", "ego-lite":"ready"})
+    edge = page.locator("[data-flow-backend=edge]")
+    edge.click()
+    expect(edge).to_be_disabled()
+    expect(page.locator(PANEL)).to_contain_text("agent-browser")
+    finish(page, "status", "macSetBackend", "status")
+
     # Windows preview uses the same actions but never requests Mac-only
     # permissions. All support states have a working, read-only recheck.
-    for state, notice in (("chrome", "未找到 Google Chrome"), ("permission", "普通用户"),
+    for state, notice in (("chrome", "未找到 Google Chrome 或 Microsoft Edge"), ("permission", "普通用户"),
                           ("unavailable", "Windows 版")):
         page = load(active=-1, desktop="windows", support=state)
         windows_panel(page)

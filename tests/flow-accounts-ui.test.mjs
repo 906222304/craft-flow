@@ -62,6 +62,10 @@ function fixture(modules) {
       if (name!=="studio_google_flow") return unexpected(name);
       const {action,linkId,projectId,accountId,taskId}=args;
       q.calls.push(action);
+      if (action==="macSetBackend" && q.backends?.[args.backend]) {
+        q.backend=args.backend;
+        return {backend:q.backend,backends:q.backends,mac:q.backends[q.backend]};
+      }
       if (action==="macStart" && q.desktop==="windows" && q.active===-1 && !q.taskId) {
         q.taskId="900df9cc-68be-465b-8766-dde4c5b774b4";
         return {taskId:q.taskId,stage:"opening"};
@@ -101,7 +105,7 @@ function fixture(modules) {
           connected:false,mac:"ready",linkId:"mac-0",canTrack:true,expires:q.expires,
           reviewUntil:Date.now()+7*86_400_000,recovery:{mode:"image",uncertain:false,otherProject:false}
         } : connected();
-        return {...result,desktop:q.desktop};
+        return {...result,desktop:q.desktop,backend:q.backend,backends:q.backends};
       }
       if (linkId!==connected().linkId) return unexpected("Stale project in "+action);
       if (action==="macTrack" && q.recovery) return {

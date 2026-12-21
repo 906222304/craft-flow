@@ -98,6 +98,9 @@ import { createMacFlow } from "./engines/flow-mac.mjs";
 import { checkDownloadFolder, macDownloads, windowsDownloads } from "./engines/flow-windows-downloads.mjs";
 import { OriginalDownloadError } from "./engines/flow-download.mjs";
 import { createWindowsFlowDriver } from "./engines/flow-windows.mjs";
+import { createBrowserBackendStore, createBrowserMultiplexer } from "./engines/flow-browser-backend.mjs";
+import { createEdgeFlowDriver } from "./engines/flow-edge-driver.mjs";
+import { createEgoFlowDriver } from "./engines/flow-ego-driver.mjs";
 import { accountBook } from "./engines/flow-account-book.mjs";
 import { macProjectBookmark } from "./engines/flow-mac-start.mjs";
 import { flowTasks, flowSetup } from "./engines/flow-tasks.mjs";
@@ -188,7 +191,7 @@ function musicProject(projectId) {
 }
 const mediaMonitor=resultMonitor();
 const musicMonitor=resultMonitor();
-const pluginInfo = { name: "craft-flow", version: "0.5.7" };
+const pluginInfo = { name: "craft-flow", version: "0.5.8" };
 let activeCalls = 0;
 const updatePlugin = createUpdater({
   root: path.resolve(typeof __dirname === "string" ? __dirname : path.dirname(process.argv[1]), ".."),
@@ -235,14 +238,40 @@ const windowsFlow=windowsFolders ? createWindowsFlowDriver({folders:windowsFolde
 const desktopFolders=windowsFolders || (process.platform==="darwin" ? macDownloads(DATA_DIR,atomicWriteJson) : null);
 const folderActions=windowsFolders ? ["windowsPickDownloads","windowsResetDownloads"] :
   desktopFolders ? ["macPickDownloads","macResetDownloads"] : [];
-const desktopDriver = createMacFlow({
-  folders:windowsFlow ? undefined : desktopFolders,
-  preflight:checkDesktopDownloads,
+const desktopCommon = {
+  book: accountBook(DATA_DIR, atomicWriteJson),
+  bookmark: macProjectBookmark(DATA_DIR, atomicWriteJson),
+  receipt: desktopReceipt,
+};
+const chromeDriver = createMacFlow({
+  folders: windowsFlow ? undefined : desktopFolders,
+  preflight: checkDesktopDownloads,
   ...windowsFlow,
-  book:accountBook(DATA_DIR,atomicWriteJson),
-  bookmark:macProjectBookmark(DATA_DIR,atomicWriteJson),
-  receipt:desktopReceipt,
+  ...desktopCommon,
 });
+const browserBackendStore = process.platform === "darwin" ? createBrowserBackendStore(DATA_DIR, atomicWriteJson) : null;
+const edgeTransport = browserBackendStore ? createEdgeFlowDriver({ dataDir: DATA_DIR }) : null;
+const egoTransport = browserBackendStore ? createEgoFlowDriver() : null;
+const desktopDriver = browserBackendStore ? createBrowserMultiplexer({
+  store: browserBackendStore,
+  drivers: {
+    chrome: chromeDriver,
+    edge: createMacFlow({
+      folders: desktopFolders,
+      preflight: checkDesktopDownloads,
+      run: edgeTransport.run,
+      open: edgeTransport.open,
+      ...desktopCommon,
+    }),
+    "ego-lite": createMacFlow({
+      folders: desktopFolders,
+      run: egoTransport.run,
+      open: egoTransport.open,
+      directDownload: true,
+      ...desktopCommon,
+    }),
+  },
+}) : chromeDriver;
 const desktopFlow={...desktopDriver,async request(args,options){
   try{
     const result=await desktopDriver.request(args,options);
@@ -3752,7 +3781,8 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
             ...folderActions,
             "macAccounts", "macProjects", "macSwitch", "macAddAccount", "macForgetAccount",
             "macConnect", "macModels", "macBackground", "macTrack", "macImport", "macRecover", "macReview", "macOpenOriginal", "macCollect", "macEndRecovery", "macOpen", "macPermission", "macStart", "macPoll",
-            "macCreate", "macShow", "macSelect", "macUseWindow", "macStop", "macResume", "macContinue", "macForget"] },
+            "macCreate", "macShow", "macSelect", "macUseWindow", "macStop", "macResume", "macContinue", "macForget", "macSetBackend"] },
+          backend: { type: "string", enum: ["chrome", "edge", "ego-lite"] },
           accountId: { type:"string", maxLength:36 },
           mediaTitle: { type: "string", maxLength: 160 },
           mediaIndex: { type: "integer", minimum: 0, maximum: 1800 },
@@ -6874,7 +6904,17 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
         }
         else {
           result = await flowStudio.request(args, options);
-          if (args.action === "status" || args.action === "disconnect") result.mac = await desktopFlow.support(signal);
+          if (args.action === "status" || args.action === "disconnect") {
+            if (browserBackendStore) {
+              const backends = await desktopDriver.statuses(signal);
+              const backend = desktopDriver.getBackend();
+              result.backend = backend;
+              result.backends = backends;
+              result.mac = backends[backend] || "unavailable";
+            } else {
+              result.mac = await desktopFlow.support(signal);
+            }
+          }
         }
         if(desktopFolders && result && !String(args.action).startsWith("browser")){
           result={...result,desktop:windowsFlow?"windows":"mac"};

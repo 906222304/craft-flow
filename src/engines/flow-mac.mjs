@@ -16,9 +16,9 @@ import {flowDownloadName, flowDownloadStem, watchFlowOriginal, OriginalDownloadE
 const errors = {
   PERMISSION:"请在 Mac 系统设置的「隐私与安全性 → 辅助功能」中检查 Antigravity 的权限，然后重新检查。",
   PRECHECK:"未完成官网复核。请先核对账号和项目，再查看所需积分。",
-  CONNECT:"请在普通 Chrome 窗口打开项目的「所有媒体」，把这个窗口放在其他 Chrome 窗口前面，再点「连接当前项目」。",
-  BACKGROUND:"请取消原项目窗口的最小化，将它放在其他 Chrome 窗口前面，再回插件检查连接。",
-  HOME:"请将想使用的 Flow 首页放在 Chrome 最前面，再点「使用当前 Flow 窗口」。",
+  CONNECT:"请在普通 浏览器 窗口打开项目的「所有媒体」，把这个窗口放在其他 浏览器 窗口前面，再点「连接当前项目」。",
+  BACKGROUND:"请取消原项目窗口的最小化，将它放在其他 浏览器 窗口前面，再回插件检查连接。",
+  HOME:"请将想使用的 Flow 首页放在 浏览器 最前面，再点「使用当前 Flow 窗口」。",
   CHANGED:"项目、标签页、设置或报价已变化。请返回原项目并重新查价。",
   PAGE:"未能识别当前项目，请检查登录状态并打开 Flow 的素材库。",
   MENU:"请先收起官网打开的菜单，再试一次。",
@@ -35,15 +35,15 @@ const errors = {
   ORIGINAL:"未识别到原始尺寸，未选择放大。请手动下载原件后拖入。",
   BUSY:"当前已在处理 Google Flow 请求，请稍候。",
   UNCERTAIN:"无法确认官网是否已接收本次生成。请先查看原项目，不要重复提交。",
-  RESUME:"请在 Chrome 打开刚才的 Flow 项目。连接后只核对新作品，不会重复生成。",
+  RESUME:"请在 浏览器 打开刚才的 Flow 项目。连接后只核对新作品，不会重复生成。",
   PENDING:"还没有找到唯一的新作品。请等官网生成完成，再检查原项目。无需重新生成。",
-  WINDOW:"无法确认本次打开的 Chrome 窗口。请在 Chrome 中打开项目，再点「连接当前项目」。",
+  WINDOW:"无法确认本次打开的 浏览器 窗口。请在 浏览器 中打开项目，再点「连接当前项目」。",
   CLOSED:"原项目窗口已关闭，请重新连接并检查结果。",
-  MULTIPLE:"有多个窗口打开了同一项目。请将要使用的项目置于 Chrome 最前方，再点「连接当前项目」。",
+  MULTIPLE:"有多个窗口打开了同一项目。请将要使用的项目置于 浏览器 最前方，再点「连接当前项目」。",
   RECEIPT:"无法保存本次生成记录。请确认本机工程目录可写后再查价，尚未提交。",
   REVIEW:"上次生成还没有核对，请先检查原项目中的作品。",
   STALE:"作品列表已变化或选择已过期。请刷新作品，再核对要取回的那一份。",
-  ACCOUNT:"无法确认当前 Flow 账号。请在 Chrome 核对项目和账号，关闭账号面板后再检查连接。",
+  ACCOUNT:"无法确认当前 Flow 账号。请在 浏览器 核对项目和账号，关闭账号面板后再检查连接。",
 };
 function fail(code) {
   throw Object.assign(new Error(errors[code]||errors.PAGE),{macCode:code},
@@ -212,7 +212,7 @@ async function nextItem(before,mode,inspect,sleep,signal,progress,now,expires) {
 
 // Only the in-memory quote can authorize a submission. A pending receipt
 // survives a restart solely to recognize an original in the same project.
-export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,folders,preflight,now=Date.now,sleep=wait,bookmark,receipt,book}={}) {
+export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,folders,preflight,now=Date.now,sleep=wait,bookmark,receipt,book,directDownload=false}={}) {
   let link,quote,busy=false,loginStep,verifyingLogin,tracker,selection,switching;
   const accounts=flowAccounts({book,now,run});
   const readPending=()=>receipt?.readForReview ? receipt.readForReview(now()) : receipt?.read(now());
@@ -564,6 +564,17 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,f
       temp=fs.mkdtempSync(path.join(os.tmpdir(),"cf-original-"));
       const file=path.join(temp,mode==="video"?"clip.mp4":"image");
       progress(72,100,"Google Flow · 正在取回原件");
+      if(directDownload){
+        const result=await run({op:"download",ref,title,mode,outputPath:file,...(expectedItems?{expectedItems}:{})},signal);
+        if(!result.downloaded || !flowDownloadName(title,mode,true)(result.filename))fail("ORIGINAL");
+        const stat=fs.lstatSync(file);
+        if(!stat.isFile() || stat.nlink!==1 || stat.size<=0 || stat.size>512*1024*1024)fail("ORIGINAL");
+        signal?.throwIfAborted();
+        progress(94,100,"Google Flow · 正在导入作品");
+        const saved=await save(file,mode);
+        if(submittedHere || action==="macCollect")forgetJob();
+        return saved;
+      }
       try {
         const directory=folders?.resolve();
         download=await watch(title,file,{signal,mode,tile:true,...(directory?{directory}:{})});
@@ -898,5 +909,5 @@ export function createMacFlow({run=runMac,open=openMac,watch=watchFlowOriginal,f
       busy=false;
     }
   }
-  return {support,active,request};
+  return {support,active,request, switchBlocked:()=>busy || !!link || !!loginStep || !!onboarding.pending() || !!readPending()};
 }

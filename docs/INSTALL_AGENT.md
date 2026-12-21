@@ -2,12 +2,12 @@
 
 **Most users should install the prebuilt ZIP.** The panel needs [Antigravity App 2.34.0 or later](https://antigravity.google/docs/mcp-apps/). The desktop app can use its bundled Node runtime for these packages. The IDE and CLI alone do not display the interactive panel.
 
-**普通用户请优先选择预编译 ZIP。** 使用 Antigravity App 2.34.0 或更新版本，在面板里连接普通版 Chrome。用 Google Flow 积分生图和生视频无需另装 Chrome 扩展、申请 OAuth 客户端或配置 API Key。Windows x64 仍处于真机测试阶段。
+**普通用户请优先选择预编译 ZIP。** 使用 Antigravity App 2.34.0 或更新版本，在面板里连接普通版 Chrome。Windows 也可直接使用 Microsoft Edge，Mac 的实验性浏览器选项见下方安装说明。用 Google Flow 积分生图和生视频无需另装 Chrome 扩展、申请 OAuth 客户端或配置 API Key。Windows x64 仍处于真机测试阶段。
 
 | Platform | Setup |
 | --- | --- |
-| [macOS 0.5.7](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.5.7) | [Mac 安装与使用 · Mac quick start](FLOW_QUICKSTART.md). The user must grant Antigravity Accessibility access to control Chrome. Manual import remains available without it. |
-| [Windows x64 preview 0.5.7](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.5.7-windows-preview) | [Windows 安装与使用 · Windows quick start](WINDOWS_QUICKSTART.md) and [device checks](WINDOWS_VERIFY.md). Use the Windows ZIP under a standard user account. Its native helpers are unsigned. On Windows 11, the 0.5.1 plugin service submitted one image quoted at zero credits in a signed-in Chats project. It imported the image as a layer in about 52 seconds and reopened it after a service restart. First sign-in, paid generation and automatic return of newly generated videos and music still need device testing. |
+| [macOS 0.5.8](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.5.8) | [Mac 安装与使用 · Mac quick start](FLOW_QUICKSTART.md). The user must grant Antigravity Accessibility access to control Chrome. Manual import remains available without it. |
+| [Windows x64 preview 0.5.8](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.5.8-windows-preview) | [Windows 安装与使用 · Windows quick start](WINDOWS_QUICKSTART.md) and [device checks](WINDOWS_VERIFY.md). Use the Windows ZIP under a standard user account. Its native helpers are unsigned. On Windows 11, the 0.5.1 plugin service submitted one image quoted at zero credits in a signed-in Chats project. It imported the image as a layer in about 52 seconds and reopened it after a service restart. First sign-in, paid generation and automatic return of newly generated videos and music still need device testing. |
 
 Use the [release assets](https://github.com/ZSeven-W/craft-flow/releases) for the intended version and platform. Check the asset name and published checksum, when available. Skip the automatically generated source archives for a normal install. If the matching package is missing, report that and keep the current installation intact.
 
@@ -19,7 +19,7 @@ Use the [release assets](https://github.com/ZSeven-W/craft-flow/releases) for th
 
 ## Install and verify the ZIP
 
-For Mac stable (0.5.0–0.5.6) and Windows previews (0.4.6–0.4.8 or 0.5.1–0.5.6), use **Settings → Check for updates**. Older Mac previews and 0.3.6 need a manual ZIP install to switch to stable. Earlier Windows versions also require a manual install.
+For Mac stable (0.5.0–0.5.7) and Windows previews (0.4.6–0.4.8 or 0.5.1–0.5.7), use **Settings → Check for updates**. Older Mac previews and 0.3.6 need a manual ZIP install to switch to stable. Earlier Windows versions also require a manual install.
 
 1. Confirm the target platform. For upgrades, wait for active downloads to finish and back up the previous plugin outside the discovery directory. Keep project data and pending recovery records intact. For a title that previously failed to import, use **Find completed work** in the original project within 7 days of submission.
 2. Extract the package. Copy the complete `craft-flow` folder, with `plugin.json` directly inside, to the [global plugins directory](https://antigravity.google/docs/plugins/). Use `~/.gemini/config/plugins/` on Mac or `%USERPROFILE%\.gemini\config\plugins\` on Windows. Do not merge old and new copies.
@@ -37,10 +37,10 @@ As an alternative to copying the extracted folder manually, run `agy plugin inst
 
 ## Google Flow on Mac
 
-- The panel uses visible controls in regular Google Chrome. Start with an [eligible Google Flow account](https://support.google.com/flow/answer/16353333?hl=en). Explain that Accessibility lets Antigravity control other apps. Sign-in, any verification and welcome prompts happen in Chrome.
-- For an existing project, the user brings the desired Flow library to the front of Chrome and selects **Connect current project**. Otherwise choose **Sign in to Flow with Google**. Check the account before **Confirm account and create project**. If the outcome is uncertain, check the website and reconnect to the existing project. Do not create another project as a retry.
+- The panel uses visible controls in regular Google Chrome or, on Windows, Microsoft Edge. Start with an [eligible Google Flow account](https://support.google.com/flow/answer/16353333?hl=en). Explain that Accessibility lets Antigravity control other apps. Sign-in, any verification and welcome prompts happen in the browser.
+- For an existing project, the user brings the desired Flow library to the front of their browser and selects **Connect current project**. Otherwise choose **Sign in to Flow with Google**. Check the account before **Confirm account and create project**. If the outcome is uncertain, check the website and reconnect to the existing project. Do not create another project as a retry.
 - Keep the project tab selected and its window open and unminimized. Confirm the email and balance in Flow. Missing credits mean the balance is unknown. With the user's agreement, **Check credits** selects a model and one output and reads the price. Stop here for a connection test. The user must confirm a generation separately.
-- To switch accounts, keep one selected project per Chrome window and choose **Switch account → Refresh list**. Resolve any pending import first. Switching invalidates the previous quote. The optional profile and API settings stay separate.
+- To switch accounts, keep one selected project per browser window and choose **Switch account → Refresh list**. Resolve any pending import first. Switching invalidates the previous quote. The optional profile and API settings stay separate.
 - Keep the panel open to track a submitted job. After a pause, **Resume and import** may be available for up to 30 minutes from submission. For up to 7 days, **Find completed work** checks the original project and account without resubmitting. Only one import can be pending. Review the title and media type before importing an original. If necessary, manually download the original and drag it into the panel. Clearing a local recovery record does not cancel the job on Flow.
 
 The [Mac guide](FLOW_QUICKSTART.md) covers interrupted sign-in, downloads, stored records, account removal and uninstall.

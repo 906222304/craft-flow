@@ -23,21 +23,19 @@ function isMacCltInstalled() {
   return macCltInstalledCache;
 }
 
-// Keep interactive sign-in in regular Chrome. The browser override used
-// for rendering can point to a different application or a test executable.
+// Rendering candidates only. Interactive sessions use the native allowlist.
 const windowsChrome = windows ? [process.env.ProgramFiles,process.env["ProgramFiles(x86)"],process.env.LOCALAPPDATA]
   .filter(dir => dir && path.isAbsolute(dir))
   .map(dir => path.join(dir,"Google","Chrome","Application","chrome.exe")) : [];
 
-export function installedWindowsChrome() {
-  return windowsChrome.find(p => {
-    try { return fs.lstatSync(p).isFile(); } catch { return false; }
-  });
-}
+const windowsEdge = windows ? [process.env.ProgramFiles,process.env["ProgramFiles(x86)"],process.env.LOCALAPPDATA]
+  .filter(dir => dir && path.isAbsolute(dir))
+  .map(dir => path.join(dir,"Microsoft","Edge","Application","msedge.exe")) : [];
 
 const CHROME_CANDIDATES = [
   process.env.CRAFT_FLOW_CHROME_PATH,
   ...windowsChrome,
+  ...windowsEdge,
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   "/Applications/Chromium.app/Contents/MacOS/Chromium",
   "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
@@ -182,6 +180,31 @@ function resolveChrome() {
   return null;
 }
 
+function resolveEdge() {
+  const candidates = [
+    process.env.CRAFT_FLOW_EDGE_PATH,
+    ...windowsEdge,
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    "/usr/bin/microsoft-edge",
+  ].filter(Boolean);
+  for (const c of candidates) {
+    if (isExecutableFile(c)) return c;
+  }
+  return null;
+}
+
+function resolveCliBinary(envOverride, name, extra = []) {
+  const candidates = [
+    envOverride,
+    ...collectCandidatePaths(null, name),
+    ...extra,
+  ].filter(Boolean);
+  for (const c of candidates) {
+    if (isExecutableFile(c)) return c;
+  }
+  return null;
+}
+
 export function refreshRuntimeHealth() {
   macCltInstalledCache = null;
   return getRuntimeHealth(true);
@@ -193,6 +216,9 @@ export function getRuntimeHealth(forceRefresh = false) {
   const ffmpegPath = resolveFfmpeg();
   const ffprobePath = resolveFfprobe(ffmpegPath);
   const chromePath = resolveChrome();
+  const edgePath = resolveEdge();
+  const agentBrowserPath = resolveCliBinary(process.env.CRAFT_FLOW_AGENT_BROWSER, "agent-browser", ["/opt/homebrew/bin/agent-browser", "/usr/local/bin/agent-browser"]);
+  const egoBrowserPath = resolveCliBinary(process.env.CRAFT_FLOW_EGO_BROWSER, "ego-browser", [path.join(os.homedir(), ".local", "bin", "ego-browser")]);
   const nodeMajor = Number(String(process.versions.node || "0").split(".")[0]) || 0;
 
   cachedHealth = {
@@ -209,6 +235,9 @@ export function getRuntimeHealth(forceRefresh = false) {
     ffmpegPath,
     ffprobePath,
     chromePath,
+    edgePath,
+    agentBrowserPath,
+    egoBrowserPath,
   };
   return cachedHealth;
 }

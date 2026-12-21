@@ -536,9 +536,9 @@ function run() {
 `;
 
 const messages = {
-  PLATFORM:"请在 Mac 或 Windows 使用常用的 Google Chrome。其他平台可导入本地音乐。",
+  PLATFORM:"请在 Mac 使用 Chrome，或在 Windows 使用 Chrome 或 Edge。其他平台可导入本地音乐。",
   PERMISSION:"请在 Mac 系统设置的「隐私与安全性 → 辅助功能」中确认 Antigravity 已获授权。",
-  CONNECT:"未找到音乐对话。请在常用 Chrome 选中 Flow Music 对话，保持窗口未最小化。若停在首页，请点「打开 Flow Music」进入工作室。",
+  CONNECT:"未找到音乐对话。请在浏览器中选中 Flow Music 对话，保持窗口未最小化。若停在首页，请点「打开 Flow Music」进入工作室。",
   CHANGED:"音乐账号、对话或窗口已变化。请重新检查连接，未发送消息。",
   PROFILE:"无法确认 Flow Music 个人资料。请核对账号后重新连接。",
   MODEL:"未能确认相同的音乐模型。请在制作人设置中核对后重新连接。",
@@ -547,7 +547,7 @@ const messages = {
   DUPLICATE:"原对话已有相同的音乐描述。请先核对已有歌曲，或更换描述后再试。",
   HISTORY:"无法核对原对话中的已有歌曲，请在 Flow Music 检查消息后再试。",
   RESULT:"未能确认同一首歌曲。请检查原账号和对话，避免重复生成。",
-  DOWNLOAD:"无法确认 MP3 下载状态。请先查看 Chrome 下载情况，避免重复下载。",
+  DOWNLOAD:"无法确认 MP3 下载状态。请先查看浏览器下载情况，避免重复下载。",
   PROMPT:"请填写 1–4000 个字符的音乐描述。",
   INPUT:"未能核实音乐草稿。请在原对话检查输入框，未发送消息。",
   ACTION:"不支持这项音乐对话操作。",

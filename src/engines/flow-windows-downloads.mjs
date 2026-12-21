@@ -4,7 +4,7 @@ import {promisify} from "node:util";
 import {join,win32,posix} from "node:path";
 import {pickWindowsDownloads} from "./flow-windows-client.mjs";
 
-const folderError=()=>Object.assign(new Error("无法使用该下载文件夹。请重新选择 Chrome 下载到的本地文件夹，或恢复默认位置。"),{downloadFolderUnavailable:true});
+const folderError=()=>Object.assign(new Error("无法使用该下载文件夹。请重新选择浏览器下载到的本地文件夹，或恢复默认位置。"),{downloadFolderUnavailable:true});
 // Probe metadata only. The filename watcher is armed separately for a single download.
 export function checkDownloadFolder(dir) {
   try {
@@ -18,7 +18,7 @@ const validWindows=value=>typeof value==="string" && /^[A-Z]:\\[^\\]/i.test(valu
   !value.endsWith("\\") && value.length<=32767;
 async function pickMacDownloads(signal) {
   const {stdout}=await promisify(execFile)("/usr/bin/osascript",["-e",`try
-    set chosenFolder to choose folder with prompt "Craft Flow · 选择 Chrome 下载文件夹 / Choose Chrome downloads folder"
+    set chosenFolder to choose folder with prompt "Craft Flow · 选择浏览器下载文件夹 / Choose browser downloads folder"
     return POSIX path of chosenFolder
   on error number -128
     return ""

@@ -780,3 +780,18 @@ test("Windows zh-CN Chats accepts live 描述您的目标，输入 @ 添加媒�
   }
   assert.ok(!actions.includes("submit") && !actions.includes("input"));
 });
+
+test("Windows recognizes 请描述图片内容 and 请描述视频内容 as distinct direct modes",async t=>{
+  const {s,run,connect,actions}=fixture(t);
+  s.chats=true;
+  const names={"Describe the video":"请描述视频内容","Describe the image":"请描述图片内容"};
+  s.mutate=nodes=>nodes.map(n=>({...n,name:names[n.name]??n.name}));
+  const ref=await connect();
+  for(const mode of ["video","image"]){
+    s.price=mode==="image"?0:8;
+    const quote=await run({op:"quote",mode,ref,expectedEmail:email});
+    assert.equal(quote.direct,mode);
+    assert.equal(quote.credits,s.price);
+  }
+  assert.ok(!actions.includes("submit") && !actions.includes("input"));
+});

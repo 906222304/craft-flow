@@ -946,7 +946,7 @@ test("A missing folder and a timed-out download give distinct recovery steps wit
   const next=restart().request;
   const inspect={...track,action:"macReview"};
   const selection=choose(inspect,(await next(inspect)).review);
-  await assert.rejects(next(selection),{code:"FLOW_RECOVER",message:/60 秒.*Chrome.*无需重新生成/});
+  await assert.rejects(next(selection),{code:"FLOW_RECOVER",message:/60 秒.*浏览器下载位置.*无需重新生成/});
   assert.equal(read().mediaHash,pinned);
   await assert.rejects(next(selection),{macCode:"STALE"});
   assert.deepEqual(events.filter(x=>["submit","download","save"].includes(x)),["submit","download"]);

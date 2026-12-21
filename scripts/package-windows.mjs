@@ -77,14 +77,14 @@ function releaseBytes(name,source) {
     assert.equal(manifest.name,"craft-flow");
     assert.equal(manifest.version,version);
     manifest.displayName="Craft Flow (Windows Preview)";
-    manifest.description="Windows x64 preview for Antigravity. Use Google Flow credits in regular Chrome with Windows UI Automation. No extra extension or API key for this workflow. Native helpers are unsigned. First sign-in, paid generation and unattended return of new work still need testing. Independent plugin.";
+    manifest.description="Windows x64 preview for Antigravity. Use Google Flow credits in regular Chrome or Microsoft Edge with Windows UI Automation. No extra extension or API key for this workflow. Native helpers are unsigned. First sign-in, paid generation and unattended return of new work still need testing. Independent plugin.";
     return Buffer.from(JSON.stringify(manifest,null,2)+"\n");
   }
   if (name==="skills/craft-flow/SKILL.md") {
     // Retain the common studio instructions and adapt only the platform notes.
     const skill=text.replace(/## Google Flow membership[\s\S]*?(?=\*\*Sign in to Flow with Google\*\*)/,
       "## Google Flow membership\n\nWindows x64 preview. First sign-in, paid generation and unattended return of new work still need testing. Open the Google Flow panel in Craft Flow. "+
-      "The Windows helper uses UI Automation with the visible controls in regular Chrome. Keep Chrome and Antigravity at standard privileges. "+
+      "The Windows helper uses UI Automation with the visible controls in regular Chrome or Microsoft Edge. Keep your browser and Antigravity at standard privileges. "+
       "Leave sign-in, verification, welcome prompts, permissions, new project creation and spending to the user. "+
       "Never assume a balance or that a request succeeded. If verification fails, stop and offer manual import.\n\n")
       .replaceAll("This Mac","This PC")
@@ -92,7 +92,7 @@ function releaseBytes(name,source) {
       .replace("new filenames in Downloads","new filenames in the chosen download folder")
       .replace(/^- \*\*Flow Music\*\* [\s\S]*?(?=^- \*\*Lyria API\*\* )/m,
         "- **Flow Music** uses separate music credits without an API key. On Windows,\n"+
-        "  keep the user's music chat selected in regular Chrome. If the chat is\n"+
+        "  keep the user's music chat selected in regular Chrome or Microsoft Edge. If the chat is\n"+
         "  missing, choose **Open Flow Music** to open the studio. Let the user\n"+
         "  sign in only if prompted and handle any Google One prompts or spending.\n"+
         "  Choose **Find existing track** to review the last song in the selected\n"+

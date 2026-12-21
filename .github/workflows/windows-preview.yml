@@ -29,12 +29,20 @@ jobs:
           if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:EXPECTED) { throw 'Archive digest mismatch' }
           Expand-Archive -Path $zip -DestinationPath .
           if ((Get-Content .\craft-flow\plugin.json -Raw | ConvertFrom-Json).version -ne $env:VERSION) { throw 'Version mismatch' }
-      - name: Run native self-tests and check synthetic project controls without opening Chrome
+      - name: Run native self-tests and check synthetic project controls without opening a browser
         shell: powershell
         env:
           CRAFT_FLOW_VERSION: ${{ inputs.version }}
         run: |
           . .\craft-flow\verify-windows.ps1
+          if ([version]$env:CRAFT_FLOW_VERSION -ge [version]'0.5.8') {
+            $support = 'support' | & $ui --stdio | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0 -or $null -eq $support.edge) { throw 'Missing browser detection result' }
+            $paths = @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA)
+            $installed = @($paths | Where-Object { $_ -and (Test-Path (Join-Path $_ 'Microsoft\Edge\Application\msedge.exe')) })
+            if ($installed.Count -gt 0 -and -not $support.edge) { throw 'Installed Edge was not detected' }
+            "Installed Microsoft Edge recognized by packaged helper = $($support.edge)"
+          }
           $base = @(
             @{role='Edit'; name='What do you want to create?'; value=''}
             @{role='Button'; name='Settings trigger'}
@@ -111,6 +119,14 @@ jobs:
                 @{role='Button'; name='Settings trigger'}
               )
               Test-CraftFlowProjectControls -Controls ($library + $direct) -DocumentTitle $caption
+              if ([version]$env:CRAFT_FLOW_VERSION -ge [version]'0.5.8') {
+                $noun = if ($kind -eq 'image') { '\u56fe\u7247' } else { '\u89c6\u9891' }
+                $cnName = [regex]::Unescape('\u8bf7\u63cf\u8ff0' + $noun + '\u5185\u5bb9')
+                $cnEdit = @{role='Edit'; name=$cnName; value=''}
+                $report = @(Test-CraftFlowProjectControls -Controls ($library + @($cnEdit, $direct[1], $direct[2])) -DocumentTitle $caption)
+                if ($report -notcontains 'DirectBox 1') { throw "Missing Chinese $kind prompt" }
+                "Chinese direct $kind prompt recognized"
+              }
               if ([version]$env:CRAFT_FLOW_VERSION -ge [version]'0.5.3') {
                 $trigger = @{role='Button'; name=[regex]::Unescape('\u8a2d\u5b9a\u89f8\u767c\u689d\u4ef6')}
                 $sidebar = @{role='Button'; name=[regex]::Unescape('\u8a2d\u5b9a')}

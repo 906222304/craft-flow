@@ -15,10 +15,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.7/Craft-Flow-0.5.7-Mac.zip"><strong>下载 Mac 正式版 0.5.7</strong></a> &middot;
-  <a href="https://github.com/ZSeven-W/craft-flow/releases/tag/v0.5.7-windows-preview"><strong>Windows x64 0.5.7 预览版</strong></a><br />
+  <a href="https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.8/Craft-Flow-0.5.8-Mac.zip"><strong>下载 Mac 正式版 0.5.8</strong></a> &middot;
+  <a href="https://github.com/ZSeven-W/craft-flow/releases/tag/v0.5.8-windows-preview"><strong>Windows x64 0.5.8 预览版</strong></a><br />
   <sub>在「任务」查看待取回作品。提交后即使 Flow 短暂报错，插件也会继续查收，避免重复生成。</sub><br />
-  <a href="https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.7/Craft-Flow-Mac.html">Mac 离线演示页</a> &middot;
+  <a href="https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.8/Craft-Flow-Mac.html">Mac 离线演示页</a> &middot;
   <a href="CREATIVE_TOOLS.zh-CN.md">创作工具与画廊</a> &middot;
   <a href="FLOW_QUICKSTART.md">Mac 安装说明</a> &middot;
   <a href="WINDOWS_QUICKSTART.md">Windows 安装说明</a> &middot;
@@ -40,7 +40,7 @@
 
 打开侧栏的 **剪成片**，你可以手动调整镜头顺序和转场时长，也可以接着说「把视频开头那一秒剪掉」。用已有素材做这些剪辑，不消耗 Flow 积分。
 
-需要新素材时，先在常用的 Chrome 窗口登录 Google，再回到 **Google Flow** 面板查看所需积分、确认生成。取回的图片进入图层，视频进入时间线。
+需要新素材时，先在常用浏览器窗口登录 Google，再回到 **Google Flow** 面板查看所需积分、确认生成。取回的图片进入图层，视频进入时间线。
 
 | 功能 | 你可以怎么用 |
 | --- | --- |
@@ -100,26 +100,28 @@
 
 ## 选择适合你的安装包
 
-**[下载 Mac 正式版 0.5.7](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.7/Craft-Flow-0.5.7-Mac.zip)** · [Mac 安装说明](FLOW_QUICKSTART.md) · [Windows x64 预览说明](WINDOWS_QUICKSTART.md) · [Mac 发布说明与校验值](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.5.7)
+**[下载 Mac 正式版 0.5.8](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.8/Craft-Flow-0.5.8-Mac.zip)** · [Mac 安装说明](FLOW_QUICKSTART.md) · [Windows x64 预览说明](WINDOWS_QUICKSTART.md) · [Mac 发布说明与校验值](https://github.com/ZSeven-W/craft-flow/releases/tag/v0.5.8)
 
-需要 [Antigravity App 2.34.0 或更新版](https://antigravity.google/docs/mcp-apps/)、普通版 Google Chrome 和[可使用 Google Flow 的账号](https://support.google.com/flow/answer/16353333?hl=zh-Hans)。Google 要求年满 18 岁、通过年龄验证且所在地区受支持。部分功能需要订阅。单独使用 IDE 或命令行看不到创作面板。
+需要 [Antigravity App 2.34.0 或更新版](https://antigravity.google/docs/mcp-apps/)、支持的浏览器和[可使用 Google Flow 的账号](https://support.google.com/flow/answer/16353333?hl=zh-Hans)。Google 要求年满 18 岁、通过年龄验证且所在地区受支持。部分功能需要订阅。单独使用 IDE 或命令行看不到创作面板。
+
+**浏览器支持**　Windows 上的 Flow 和 Flow Music 均支持 Chrome 或 Microsoft Edge。只装 Edge 就能用，请将普通窗口置前。Mac 默认使用 Chrome，[实验性的 Edge 和 Ego-lite 支持](FLOW_QUICKSTART.md)需另装工具，仅用于图片和视频。
 
 | 平台 | 选择安装包 | 使用前请留意 |
 | --- | --- | --- |
-| Mac | [下载 0.5.7 正式版 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.7/Craft-Flow-0.5.7-Mac.zip) · [安装与卸载](FLOW_QUICKSTART.md) | 连接 Chrome 需要为 Antigravity 开启辅助功能权限。可使用 App 自带的 Node.js。支持英文和简体中文界面，新增繁体中文常用控件识别。 |
-| Windows x64 | [下载 0.5.7 预览版 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.7-windows-preview/Craft-Flow-0.5.7-Windows-x64-preview.zip) · [安装](WINDOWS_QUICKSTART.md) · [测试清单](WINDOWS_VERIFY.md) | 两个组件均未签名。Windows 11 已用 0.5.1 插件服务在已登录的 Chats 项目提交一张报价 0 积分的图片，约 52 秒后自动导入图层，重启服务后仍可读取。首次登录、付费生成及新视频和新音乐的自动回传仍待实测。系统拦截时请停止，保留安全设置。 |
+| Mac | [下载 0.5.8 正式版 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.8/Craft-Flow-0.5.8-Mac.zip) · [安装与卸载](FLOW_QUICKSTART.md) | 连接 Chrome 需要为 Antigravity 开启辅助功能权限。可使用 App 自带的 Node.js。支持英文和简体中文界面，新增繁体中文常用控件识别。 |
+| Windows x64 | [下载 0.5.8 预览版 ZIP](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.8-windows-preview/Craft-Flow-0.5.8-Windows-x64-preview.zip) · [安装](WINDOWS_QUICKSTART.md) · [测试清单](WINDOWS_VERIFY.md) | 两个组件均未签名。Windows 11 已用 0.5.1 插件服务在已登录的 Chats 项目提交一张报价 0 积分的图片，约 52 秒后自动导入图层，重启服务后仍可读取。首次登录、付费生成及新视频和新音乐的自动回传仍待实测。系统拦截时请停止，保留安全设置。 |
 
 **上手图解**　[登录、下载目录、排队恢复和配乐取回](./PREVIEW_WALKTHROUGH.md)。图中使用 Windows 预览版和示例数据。
 
-**取回提示**　如果下载目录不可用，点「选择文件夹」选中 Chrome 实际下载位置，再点「查找已生成的作品」。若 60 秒后仍未匹配到原件，先检查工程和下载目录。已有原件可直接拖入，无需重新生成。
+**取回提示**　如果下载目录不可用，点「选择文件夹」选中浏览器实际下载位置，再点「查找已生成的作品」。若 60 秒后仍未匹配到原件，先检查工程和下载目录。已有原件可直接拖入，无需重新生成。
 
-**Mac 升级到 0.5.7**　0.5.0 至 0.5.6 正式版请在「设置 → 检查更新」升级。从 0.3.6 或 0.4.x 预览版升级，请手动安装一次正式版 ZIP。旧预览版只检查预览渠道。保存工程，等生成和取回完成，将旧的 `craft-flow` 文件夹移到插件目录外备份，再放入新版。保留插件数据目录，勿合并文件夹。只重启 Craft Flow 的 **studio** 服务，重新打开面板。以后可在「设置 → 检查更新」获取 Mac 正式版。
+**Mac 升级到 0.5.8**　0.5.0 至 0.5.7 正式版请在「设置 → 检查更新」升级。从 0.3.6 或 0.4.x 预览版升级，请手动安装一次正式版 ZIP。旧预览版只检查预览渠道。保存工程，等生成和取回完成，将旧的 `craft-flow` 文件夹移到插件目录外备份，再放入新版。保留插件数据目录，勿合并文件夹。只重启 Craft Flow 的 **studio** 服务，重新打开面板。以后可在「设置 → 检查更新」获取 Mac 正式版。
 
-**Windows 更新**　0.4.6 至 0.4.8 和 0.5.1 至 0.5.6 预览版可在「设置 → 检查更新」升级到 0.5.7。更早版本请手动安装 Windows ZIP。
+**Windows 更新**　0.4.6 至 0.4.8 和 0.5.1 至 0.5.7 预览版可在「设置 → 检查更新」升级到 0.5.8。更早版本请手动安装 Windows ZIP。
 
-**多个 Chrome 窗口**　如果「连接当前项目」没找到窗口，点「选择已打开的项目」，按邮箱和项目名选择。插件只核对各窗口当前选中的 Flow 项目页。同一账号有多个同名项目时，请把目标窗口放在其他 Chrome 窗口前面，再点「连接当前项目」。
+**多个浏览器窗口**　如果「连接当前项目」没找到窗口，点「选择已打开的项目」，按邮箱和项目名选择。插件只核对各窗口当前选中的 Flow 项目页。同一账号有多个同名项目时，请把目标窗口放在其他浏览器窗口前面，再点「连接当前项目」。
 
-**0.5.7 项目连接**　修复了简体中文界面显示「直接撰写提示词」时无法连接的问题。如果当前停在「对话」，请在 Flow 左侧切换到「所有媒体」，再回到插件点「连接当前项目」。若标题不一致或同时出现多个项目主标题，插件会停止连接。
+**0.5.8 项目连接**　修复了简体中文界面显示「直接撰写提示词」时无法连接的问题。如果当前停在「对话」，请在 Flow 左侧切换到「所有媒体」，再回到插件点「连接当前项目」。若标题不一致或同时出现多个项目主标题，插件会停止连接。
 
 **Mac 和 Windows 经典界面**　开启 Flow Agent 时也能连接项目、核对账号。查价前请在官网关闭 Flow Agent。若同时看见普通设置和智能体设置，请等界面切换完成后重新查价。插件会暂停操作，不会自动提交。
 
@@ -127,23 +129,23 @@
 2. 在 Mac 访达按 **⇧⌘G**，粘贴 `~/.gemini/config/plugins/`。在 Windows 资源管理器地址栏粘贴 `%USERPROFILE%\.gemini\config\plugins\`。缺少的目录可以逐级创建。
 3. 把整个 `craft-flow` 文件夹放进去，确认只有一层同名目录。打开 Antigravity 的 **Plugins → Craft Flow**。点顶部的 **登录 Google Flow**。识别到已连接或已保存的项目后，按钮显示 **Google Flow**。升级后等任务结束再重启 Craft Flow 的 **studio** 服务，重新打开面板。
 
-想先看看效果？[下载 Mac 离线演示页](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.7/Craft-Flow-Mac.html)，用浏览器打开，可切换查看实测原图和 8 秒有声视频，并复制安装路径。两份作品分别生成。
+想先看看效果？[下载 Mac 离线演示页](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.8/Craft-Flow-Mac.html)，用浏览器打开，可切换查看实测原图和 8 秒有声视频，并复制安装路径。两份作品分别生成。
 
 ### 用两张图做破框动画
 
-**[下载机甲示例素材](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.7/Craft-Flow-Mecha-Sample.zip)**　解压后打开 **工作流 → 破框裸眼 3D → 本地两张图**，把 `01-sky.jpg` 放进背景，`02-mecha.png` 放进透明前景。保持自动优化边缘和高清选项开启，点击运行即可在本机导出海报和 4 秒视频。需 Python 3、Pillow 9.1+ 和带 libx264 的 FFmpeg。此模式不调用生成 API。只有选择「单图拆层 · API」才会请求单独计费的 Nano Banana 3。
+**[下载机甲示例素材](https://github.com/ZSeven-W/craft-flow/releases/download/v0.5.8/Craft-Flow-Mecha-Sample.zip)**　解压后打开 **工作流 → 破框裸眼 3D → 本地两张图**，把 `01-sky.jpg` 放进背景，`02-mecha.png` 放进透明前景。保持自动优化边缘和高清选项开启，点击运行即可在本机导出海报和 4 秒视频。需 Python 3、Pillow 9.1+ 和带 libx264 的 FFmpeg。此模式不调用生成 API。只有选择「单图拆层 · API」才会请求单独计费的 Nano Banana 3。
 
 ## 第一次先查价，不花积分
 
-1. **连接项目。** 已有项目时，把它的素材库放在 Chrome 最前面，回插件点 **连接当前项目**。首次使用点 **用 Google 账号登录 Flow**，在 Chrome 亲自选 Gmail、完成验证和首次提示。核对官网头像后按需点 **确认账号并新建项目**。
+1. **连接项目。** 已有项目时，把它的素材库放在浏览器最前面，回插件点 **连接当前项目**。首次使用点 **用 Google 账号登录 Flow**，在浏览器里亲自选 Gmail、完成验证和首次提示。核对官网头像后按需点 **确认账号并新建项目**。
 2. **看报价。** 核对面板里的邮箱和项目，选 **生图**，输入「一只蓝色折纸船停在海边，晨光照亮了浅水中的贝壳」，点 **查看所需积分**。这会选择模型和单份输出。只想试用连接，到这里就可以停下。
-3. **决定是否生成。** 核对参数和[积分消耗](https://support.google.com/flow/answer/16526234?hl=zh-Hans)，两分钟内点一次 **确认生成**。保持面板开启、Chrome 项目标签页选中、窗口未最小化。插件默认从系统「下载」文件夹取回原件。可先点 **查看可用模型**，更换模型后重新查价。Chrome 另存到其他目录时，点 **选择文件夹** 指定实际下载位置。官网改版、登录验证或下载设置都可能影响取回。
+3. **决定是否生成。** 核对参数和[积分消耗](https://support.google.com/flow/answer/16526234?hl=zh-Hans)，两分钟内点一次 **确认生成**。保持面板开启、浏览器中的项目标签页选中、窗口未最小化。插件默认从系统「下载」文件夹取回原件。可先点 **查看可用模型**，更换模型后重新查价。Chrome 另存到其他目录时，点 **选择文件夹** 指定实际下载位置。官网改版、登录验证或下载设置都可能影响取回。
 
 [查价面板](./screenshots/zh-flow-price.png) · [切换账号](./screenshots/zh-flow-accounts.png)　截图使用示例账号和报价。
 
-**换 Gmail**　点 **切换账号 → 刷新列表**。每个账号可在不同 Chrome 窗口中选中一个项目。缺少账号时点 **添加账号**，亲自登录后重新连接。切换后重新查价。余额未显示时请在官网头像下核对。
+**换 Gmail**　点 **切换账号 → 刷新列表**。每个账号可在不同浏览器窗口中选中一个项目。缺少账号时点 **添加账号**，亲自登录后重新连接。切换后重新查价。余额未显示时请在官网头像下核对。
 
-**排队或误关面板**　面板提示可以关闭后，插件服务可在后台查收。保持 Chrome 项目选中。提交后 30 分钟内可在原工程继续检查。7 天内可点 **查找已生成的作品**，在原账号和原项目中核对。找回不会重复生成。若标题重名或下载失败，请从官网下载原件拖入插件。每次只能保留一笔待取回记录，先处理完再换号或发起下一次生成。清除本机记录不会取消官网任务。
+**排队或误关面板**　面板提示可以关闭后，插件服务可在后台查收。保持 浏览器中的项目选中。提交后 30 分钟内可在原工程继续检查。7 天内可点 **查找已生成的作品**，在原账号和原项目中核对。找回不会重复生成。若标题重名或下载失败，请从官网下载原件拖入插件。每次只能保留一笔待取回记录，先处理完再换号或发起下一次生成。清除本机记录不会取消官网任务。
 
 ## 哪些功能用会员积分？
 
@@ -153,13 +155,13 @@
 | 自动拆层、生成 SVG、Omni API、Lyria 3.5 配乐等 | 可在 **设置** 选择 Gemini API Key 或 Vertex AI，按对应服务单独计费。聊天工具 `generate_video` 不使用会员积分。 |
 | 摆放图层、修改 SVG 文字、剪辑已有素材 | 在本机处理。渲染和导出可能需要 FFmpeg 或 Python。 |
 
-**Lyria 4 · Flow Music 实验功能**　在 **配音乐 → 音轨工坊 → Flow Music** 连接 Chrome 中已登录的 [Flow Music 对话](https://www.flowmusic.app/session)，核对草稿后确认发送一次。音乐积分独立结算，单次扣点未知，余额可能延迟更新。插件会尝试取回唯一匹配的 MP3，时间线未配乐时自动加入。Mac 已实测一次生成、取回和自动入轨。Windows 11 已验证取回已有歌曲，新歌发送后自动入轨仍待实测。也可手动导入 MP3 或 WAV。详见[配乐指南](CREATIVE_TOOLS.zh-CN.md#lyria-4)。
+**Lyria 4 · Flow Music 实验功能**　在 **配音乐 → 音轨工坊 → Flow Music** 连接 Chrome（Windows 也可用 Edge）中已登录的 [Flow Music 对话](https://www.flowmusic.app/session)，核对草稿后确认发送一次。音乐积分独立结算，单次扣点未知，余额可能延迟更新。插件会尝试取回唯一匹配的 MP3，时间线未配乐时自动加入。Mac 已实测一次生成、取回和自动入轨。Windows 11 已验证取回已有歌曲，新歌发送后自动入轨仍待实测。也可手动导入 MP3 或 WAV。详见[配乐指南](CREATIVE_TOOLS.zh-CN.md#lyria-4)。
 
 完整的 [12 个创作模块、8 套工作流与示例](CREATIVE_TOOLS.zh-CN.md) 与 [工作流开发指南](FLOW_PACK_AUTHORING.md) 包含依赖和费用说明。使用已有素材做本地运镜时，请为 Kinetic 提供首帧或可用图层，否则提示词可能触发图片 API。
 
 ## 权限与隐私
 
-- Craft Flow 通过 Chrome 中可见的 Flow 网页控件工作。Mac 辅助功能可让 Antigravity 控制其他应用。Windows 预览版使用系统界面自动化。也可在官网下载原件后拖入插件。
+- Craft Flow 通过浏览器中可见的 Flow 网页控件工作。Mac 辅助功能可让 Antigravity 控制其他应用。Windows 预览版使用系统界面自动化。也可在官网下载原件后拖入插件。
 - 登录和验证由你在 Google 页面完成。插件核对网页显示的邮箱和积分，不读取密码或 Cookie。提交时提示词发送至 Google Flow。取回时最多用 60 秒匹配所选下载目录中的新文件名。
 - 本机为最近最多 10 个账号记住打码邮箱、比对摘要和上次项目路径。可在面板中忘记项目。设置中保存的可选 API Key 会写入本机配置文件。请勿分享配置文件，仅运行你信任的外部脚本。
 
@@ -186,4 +188,4 @@ Craft Flow 是 **[ZSeven-W](https://github.com/ZSeven-W)** AI 原生设计、创
 
 [安装与开发说明](INSTALL_AGENT.md) · [反馈故障或建议功能](https://github.com/ZSeven-W/craft-flow/issues/new/choose) · [查看已有问题](https://github.com/ZSeven-W/craft-flow/issues) · [MIT 许可](../LICENSE)
 
-反馈请注明系统、Chrome、Antigravity 和 Craft Flow 版本、卡在哪一步及是否扣点。请遮住邮箱、项目链接和密钥。Craft Flow 是独立插件，与 Google 无隶属关系。
+反馈请注明系统、浏览器、Antigravity 和 Craft Flow 版本、卡在哪一步及是否扣点。请遮住邮箱、项目链接和密钥。Craft Flow 是独立插件，与 Google 无隶属关系。

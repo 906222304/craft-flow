@@ -33,7 +33,7 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
         signal?.throwIfAborted();
         if(value?.error==="PERMISSION"){
           if(q.op==="support")return {mac:"permission"};
-          throw Object.assign(new Error("无法访问 Chrome 窗口。请用普通用户权限打开 Antigravity 和 Chrome，再检查连接。"),{macCode:"PERMISSION"});
+          throw Object.assign(new Error("无法访问浏览器窗口。请用普通用户权限打开 Antigravity 和 Edge 或 Chrome，再检查连接。"),{macCode:"PERMISSION"});
         }
         if(value?.error)fail(value.error);
         if(!value)fail("CONTROL");

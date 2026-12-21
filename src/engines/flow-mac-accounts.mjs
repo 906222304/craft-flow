@@ -7,7 +7,7 @@ const samePage=(a,b)=>a && b && a.pid===b.pid && a.window===b.window && a.doc===
   canonicalProject(a.url) && canonicalProject(a.url)===canonicalProject(b.url) &&
   (a.title===undefined || a.title===b.title);
 const stale=()=>Object.assign(new Error("账号列表已变化，请刷新列表后重新选择。"),{macCode:"CHANGED"});
-const mismatch=()=>Object.assign(new Error("无法核实原账号。请在 Chrome 核对 Flow 账号和项目，再刷新列表。"),{macCode:"ACCOUNT"});
+const mismatch=()=>Object.assign(new Error("无法核实原账号。请在浏览器中核对 Flow 账号和项目，再刷新列表。"),{macCode:"ACCOUNT"});
 
 export function publicAccount(raw,expected) {
   const key=accountKey(raw?.email);

@@ -31,7 +31,7 @@ function Test-CraftFlowProjectControls([object[]]$Controls, [string]$DocumentTit
     }
     $edits = @($Controls | Where-Object { $_.role -eq 'Edit' -or $_.aria -eq 'textbox' })
     $chat = @($edits | Where-Object { $_.name -cmatch '^(?:Describe your goal, @ to add media, / for direct prompting|\u8acb\u8aaa\u660e\u76ee\u6a19[\uff0c,]\s*\u8f38\u5165\s*@\s*\u53ef\u65b0\u589e\u5a92\u9ad4[\uff0c,]\s*\u8f38\u5165\s*/\s*\u53ef\u76f4\u63a5\u8f38\u5165\u63d0\u793a\u8a5e|\u63cf\u8ff0(?:\u4f60|\u60a8)?\u7684?\u76ee\u6807[\uff0c,]\s*(?:\u8f93\u5165|\u4f7f\u7528)?\s*@\s*\u6dfb\u52a0(?:\u5a92\u4f53|\u7d20\u6750)[\uff0c,]\s*(?:\u8f93\u5165|\u4f7f\u7528)?\s*/\s*(?:\u4ee5)?\u76f4\u63a5(?:\u8f93\u5165\u63d0\u793a\u8bcd|\u64b0\u5199\u63d0\u793a\u8bcd|\u63d0\u793a|\u751f\u6210|\u8f93\u5165\u63d0\u793a))$' })
-    $direct = @($edits | Where-Object { $_.name -cmatch '^(?:Describe the (image|video)|(?:\u63cf\u8ff0|\u8acb\u8aaa\u660e)(?:\u4f60|\u60a8)?(?:\u60f3\u8981\u751f\u6210\u7684|\u60f3\u751f\u6210\u7684|\u8981\u751f\u6210\u7684)?(\u56fe\u7247|\u56fe\u50cf|\u89c6\u9891|\u5716\u7247|\u5716\u50cf|\u5f71\u7247))$' })
+    $direct = @($edits | Where-Object { $_.name -cmatch '^(?:Describe the (image|video)|\u8bf7\u63cf\u8ff0(?:\u56fe\u7247|\u89c6\u9891)\u5185\u5bb9|(?:\u63cf\u8ff0|\u8acb\u8aaa\u660e)(?:\u4f60|\u60a8)?(?:\u60f3\u8981\u751f\u6210\u7684|\u60f3\u751f\u6210\u7684|\u8981\u751f\u6210\u7684)?(\u56fe\u7247|\u56fe\u50cf|\u89c6\u9891|\u5716\u7247|\u5716\u50cf|\u5f71\u7247))$' })
     $links = @($Controls | Where-Object { $_.role -eq 'Hyperlink' -or $_.aria -eq 'link' })
     $chats = @($links | Where-Object { $_.name -cmatch '^(?:Chats|\u804a\u5929|\u5bf9\u8bdd|\u5c0d\u8a71)$' })
     $modern = $chats.Count + $chat.Count + $direct.Count -gt 0
@@ -117,7 +117,7 @@ else { Write-Output 'Both helpers have valid, matching timestamped signatures.' 
 Test-CraftFlowComponent $ui 'UI Automation'
 Test-CraftFlowComponent $media 'Media Foundation'
 if (-not $Flow -and -not $Music) { return }
-if ($Flow -and $Music) { throw 'Select either -Flow or -Music for the front Chrome tab.' }
+if ($Flow -and $Music) { throw 'Select either -Flow or -Music for the front Chrome or Edge tab.' }
 
 $process = New-Object System.Diagnostics.Process
 $process.StartInfo.FileName = $ui
@@ -140,11 +140,11 @@ function Read-CraftFlowControls([string]$Command, [string[]]$Fields) {
     if (-not $reply -or $reply.error) {
         if ($Music) {
             if ($Command -eq 'musicFront') {
-                throw 'No Flow Music conversation detected. Open https://www.flowmusic.app/session in regular Chrome. Sign in if prompted, then keep the chat selected in the front unminimized window.'
+                throw 'No Flow Music conversation detected. Open https://www.flowmusic.app/session in regular Chrome or Edge. Sign in if prompted, then keep the chat selected in the front unminimized window.'
             }
             throw 'Could not read the selected Flow Music chat. Keep that tab selected, wait for it to load, then run the check again.'
         }
-        throw 'Could not read the selected project. Check Chrome and retry.'
+        throw 'Could not read the selected project. Check Chrome or Edge and retry.'
     }
     return $reply
 }
@@ -152,6 +152,7 @@ if (-not $process.Start()) { throw 'Cannot start UI Automation.' }
 try {
     if ($Music) {
         $w = Read-CraftFlowControls 'musicFront' @()
+        if ($w.browser -in @('edge','chrome')) { Write-Output ("Browser " + $w.browser) }
         $page = Read-CraftFlowControls 'snapshot' @($w.pid, $w.window, $w.doc, $w.url)
         $checks = [ordered]@{
             Profile = @($page.nodes | Where-Object { $_.name -match '^(Profile|\u4e2a\u4eba\u8d44\u6599|\u500b\u4eba\u8cc7\u6599)$' -and $_.url }).Count
@@ -167,10 +168,11 @@ try {
     $result = Read-CraftFlowControls 'windows' @()
     $selected = @($result.windows | Where-Object { $_.front -and -not $_.minimized -and $_.url -match '^https://flow\.google\.com/(u/[0-9]+/)?project/[0-9a-f-]{36}/?$' })
     if ($selected.Count -ne 1) {
-        if ($result.incomplete) { throw 'Could not identify a unique Flow document. Keep one unminimized Flow project in front of Chrome and retry the check.' }
-        throw 'Select a Flow project in the front Chrome window and try again.'
+        if ($result.incomplete) { throw 'Could not identify a unique Flow document. Keep one unminimized Flow project in front of Chrome or Edge and retry the check.' }
+        throw 'Select a Flow project in the front Chrome or Edge window and try again.'
     }
     $w = $selected[0]
+    if ($w.browser -in @('edge','chrome')) { Write-Output ("Browser " + $w.browser) }
     $page = Read-CraftFlowControls 'snapshot' @($w.pid, $w.window, $w.doc, $w.url)
     Test-CraftFlowProjectControls -Controls @($page.nodes) -DocumentTitle $page.documentTitle
 } finally {

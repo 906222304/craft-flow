@@ -107,7 +107,7 @@ function renderMusicSession({ esc }: PanelHost, draft: AudioDraft) {
     <div class="cf-aud-actions">
       <button type="button" class="cf-btn ${page || flowPending ? "" : "cf-btn-primary"}" id="btn-music-connect">${t("连接当前音乐对话", "Connect current music chat")}</button>
       ${!flowPending && !flowApproval ? `<button type="button" class="cf-chip" id="btn-music-existing">${t("查找对话里的成曲","Find existing track")}</button>` : ""}
-      ${page || flowPending || draft.song ? "" : `<span class="cf-card-sub">${t("Chrome 已显示音乐对话时，直接连接即可。若停在首页，点「打开 Flow Music」进入工作室，按官网提示登录。", "If your chat is already open in Chrome, connect here. From the homepage, choose Open Flow Music to enter the studio. Sign in only if prompted.")}</span>`}
+      ${page || flowPending || draft.song ? "" : `<span class="cf-card-sub">${t("浏览器已显示音乐对话时，直接连接即可。若停在首页，点「打开 Flow Music」进入工作室，按官网提示登录。", "If your chat is already open in the browser, connect here. From the homepage, choose Open Flow Music to enter the studio. Sign in only if prompted.")}</span>`}
     </div>
     ${draft.song ? `<div class="cf-aud-actions">
       <strong>@${esc(draft.song.profile)} · ${esc(draft.song.title)} · ${draft.song.durationSec}s</strong>
@@ -123,9 +123,9 @@ function renderMusicSession({ esc }: PanelHost, draft: AudioDraft) {
     ${flowApproval || flowPending ? `<p class="cf-card-sub">${t("只下载唯一匹配的 MP3，最多 60 秒内只识别本次下载。时间线没有配乐时自动加入，已有配乐时仅保存到工程音轨。", "Only a unique MP3 match is downloaded. Craft Flow watches for that download alone for up to 60 seconds. If the timeline already has music, the new track stays in Project tracks. Otherwise it goes straight to the timeline.")}</p>` : ""}
     ${flowPending ? `
       <p class="cf-card-sub">${draft.backgroundUntil && Date.now()<draft.backgroundUntil
-        ? t("可切换面板。插件将在 30 分钟内尝试查收，保留 Chrome 原对话。手动检查将接管本次查收。","You can switch panels. Keep the original Chrome chat selected for checks over the next 30 minutes. A manual check takes over.")
+        ? t("可切换面板。插件将在 30 分钟内尝试查收，保留浏览器原对话。手动检查将接管本次查收。","You can switch panels. Keep the original browser chat selected for checks over the next 30 minutes. A manual check takes over.")
         : draft.flowCheck
-        ? t("正在等待自动取回。请保持本面板打开，并在 Chrome 选中原对话。手动检查会停止自动查收。", "Waiting to retrieve your music automatically. Keep this panel open and the original Chrome chat selected. Checking manually stops automatic checks.")
+        ? t("正在等待自动取回。请保持本面板打开，并在浏览器选中原对话。手动检查会停止自动查收。", "Waiting to retrieve your music automatically. Keep this panel open and the original browser chat selected. Checking manually stops automatic checks.")
         : t("请选中原对话，点击「检查作品」取回配乐，也可手动导入。", "Select the original chat and check for your track, or import it manually.")}</p>
       <div class="cf-aud-actions">
         <button type="button" class="cf-btn cf-btn-primary" id="btn-music-collect">${t("检查作品", "Check track")}</button>

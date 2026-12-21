@@ -15,16 +15,16 @@ export function setupStatus(info?:Setup, warningsOnly=false){
   if (!info) return "";
   const win=info.platform==="win32";
   const issues=[];
-  if(info.access==="chrome") issues.push(t("安装或打开 Google Chrome。","Install or open Google Chrome."));
+  if(info.access==="chrome") issues.push(win ? t("请打开 Microsoft Edge 或 Google Chrome。","Open Microsoft Edge or Google Chrome.") : t("检查 Google Flow 面板中的浏览器和所需组件。","Check your browser and its requirements in the Google Flow panel."));
   if(info.access==="permission") issues.push(win
-    ? t("请用普通权限打开 Chrome 和 Antigravity。","Open Chrome and Antigravity without administrator privileges.")
+    ? t("请用普通权限打开 Chrome 或 Edge 和 Antigravity。","Open Chrome or Edge and Antigravity without administrator privileges.")
     : t("请在系统设置的「隐私与安全性 → 辅助功能」中允许 Antigravity。","Allow Antigravity in System Settings → Privacy & Security → Accessibility."));
-  if(info.access==="unavailable") issues.push(t("未能检测 Chrome，请重新检查本机组件。","Could not check Chrome. Recheck the desktop components."));
-  if(!info.folder) issues.push(t("在 Google Flow 面板中重新选择 Chrome 下载目录。","Choose your Chrome download folder in the Google Flow panel."));
+  if(info.access==="unavailable") issues.push(t("未能检测浏览器，请重新检查本机组件。","Could not check the browser. Recheck the desktop components."));
+  if(!info.folder) issues.push(t("在 Google Flow 面板中重新选择浏览器下载目录。","Choose your browser download folder in the Google Flow panel."));
   if(!info.video) issues.push(t("视频导入不可用。请检查媒体组件或安装 FFmpeg 和 FFprobe。","Video import unavailable. Check media components or install FFmpeg and FFprobe."));
   if(!issues.length && warningsOnly) return "";
   const checks=[
-    [t("Chrome 与权限","Chrome & access"), info.access==="ready"],
+    [t("浏览器与权限","Browser & access"), info.access==="ready"],
     [t("下载目录","Downloads"),info.folder],
     [t("视频导入","Video import"),info.video]
   ];

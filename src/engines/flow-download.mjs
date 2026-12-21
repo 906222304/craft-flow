@@ -12,8 +12,8 @@ const musicUnavailable = "无法确认这次下载的配乐。请将下载的 MP
 export class OriginalDownloadError extends Error {
   constructor(reason) {
     super(reason === "folder"
-      ? "无法使用下载目录。请点「选择文件夹」，选中 Chrome 实际下载位置，再查找已生成的作品。本次未发起下载，无需重新生成。"
-      : "60 秒内未匹配到原件。请检查 Chrome 下载位置。若文件已下载，直接拖入工程，否则请核对文件夹后查找作品。无需重新生成。");
+      ? "无法使用下载目录。请点「选择文件夹」，选中浏览器实际下载位置，再查找已生成的作品。本次未发起下载，无需重新生成。"
+      : "60 秒内未匹配到原件。请检查浏览器下载位置。若文件已下载，直接拖入工程，否则请核对文件夹后查找作品。无需重新生成。");
     this.reason = reason;
   }
 }

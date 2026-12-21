@@ -122,7 +122,7 @@ string chooseDownloads() {
   check(dialog->GetOptions(&options));
   check(dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST |
                            FOS_NOCHANGEDIR | FOS_DONTADDTORECENT));
-  check(dialog->SetTitle(L"Craft Flow - Choose Chrome download folder / 选择 Chrome 下载文件夹"));
+  check(dialog->SetTitle(L"Craft Flow - Choose browser download folder / 选择浏览器下载文件夹"));
   const HRESULT shown = dialog->Show(nullptr);
   if (shown == HRESULT_FROM_WIN32(ERROR_CANCELLED)) return "{\"cancelled\":true}";
   check(shown);
@@ -137,16 +137,40 @@ string chooseDownloads() {
   require(drive == DRIVE_FIXED || drive == DRIVE_REMOVABLE);
   return "{\"directory\":" + quote(path) + "}";
 }
-vector<wstring> installations() {
-  vector<wstring> paths;
-  for (auto id : {&FOLDERID_ProgramFiles, &FOLDERID_ProgramFilesX86, &FOLDERID_LocalAppData}) {
-    auto path = folder(*id);
-    if (path.empty()) continue;
-    path += L"\\Google\\Chrome\\Application\\chrome.exe";
-    DWORD flags = GetFileAttributesW(path.c_str());
-    if (flags != INVALID_FILE_ATTRIBUTES && !(flags & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT))) paths.push_back(path);
+struct Browser {
+  wstring exe;
+  bool edge;
+  string name() const { return edge ? "edge" : "chrome"; }
+};
+vector<Browser> installations() {
+  vector<Browser> paths;
+  // Keep Chrome first if neither browser has a visible ordinary window.
+  for (bool edge : {false,true}) {
+    for (auto id : {&FOLDERID_ProgramFiles, &FOLDERID_ProgramFilesX86, &FOLDERID_LocalAppData}) {
+      auto path = folder(*id);
+      if (path.empty()) continue;
+      bool valid = true;
+      for (const auto part : {edge ? L"\\Microsoft" : L"\\Google", edge ? L"\\Edge" : L"\\Chrome", L"\\Application"}) {
+        path += part;
+        const DWORD flags = GetFileAttributesW(path.c_str());
+        if (flags == INVALID_FILE_ATTRIBUTES || !(flags & FILE_ATTRIBUTE_DIRECTORY) || (flags & FILE_ATTRIBUTE_REPARSE_POINT)) {
+          valid = false;
+          break;
+        }
+      }
+      if (!valid) continue;
+      path += edge ? L"\\msedge.exe" : L"\\chrome.exe";
+      const DWORD flags = GetFileAttributesW(path.c_str());
+      if (flags != INVALID_FILE_ATTRIBUTES && !(flags & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)))
+        paths.push_back({path,edge});
+    }
   }
   return paths;
+}
+const Browser *matchBrowser(const vector<Browser> &browsers, const wchar_t *executable) {
+  for (const auto &browser : browsers)
+    if (_wcsicmp(executable,browser.exe.c_str()) == 0) return &browser;
+  return nullptr;
 }
 
 enum class Route { Other, Home, Project, Music };
@@ -184,22 +208,23 @@ Route route(const wstring &url) {
 struct Window {
   HWND hwnd;
   DWORD pid;
+  const Browser *browser = nullptr;
   string id() const { return to_string(reinterpret_cast<uintptr_t>(hwnd)); }
-  string fields() const { return "\"pid\":" + to_string(pid) + ",\"window\":\"" + id() + "\""; }
+  string fields() const { return "\"browser\":\"" + browser->name() + "\",\"pid\":" + to_string(pid) + ",\"window\":\"" + id() + "\""; }
 };
 struct Desktop {
-  const vector<wstring> chrome = installations();
+  const vector<Browser> browsers = installations();
 
-  bool chromeWindow(HWND hwnd, DWORD *pid) const {
+  const Browser *browserWindow(HWND hwnd, DWORD *pid) const {
     wchar_t klass[64]{};
     if (!IsWindowVisible(hwnd) || GetWindow(hwnd, GW_OWNER) || !GetClassNameW(hwnd, klass, 64) ||
-        wcscmp(klass, L"Chrome_WidgetWin_1") != 0 || !GetWindowThreadProcessId(hwnd, pid)) return false;
+        wcscmp(klass, L"Chrome_WidgetWin_1") != 0 || !GetWindowThreadProcessId(hwnd, pid)) return nullptr;
     Handle process{OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, *pid)};
-    if (!process.h) return false;
+    if (!process.h) return nullptr;
     wchar_t executable[4096]{};
     DWORD len = 4096;
-    if (!QueryFullProcessImageNameW(process.h, 0, executable, &len)) return false;
-    return std::any_of(chrome.begin(), chrome.end(), [&](const auto &p){return _wcsicmp(executable, p.c_str()) == 0;});
+    if (!QueryFullProcessImageNameW(process.h, 0, executable, &len)) return nullptr;
+    return matchBrowser(browsers, executable);
   }
   vector<Window> list() const {
     struct State {
@@ -210,7 +235,7 @@ struct Desktop {
       auto &s = *reinterpret_cast<State *>(context);
       DWORD pid = 0;
       try {
-        if (s.desktop->chromeWindow(win, &pid)) s.found.push_back({win,pid});
+        if (const auto *browser = s.desktop->browserWindow(win, &pid)) s.found.push_back({win,pid,browser});
         return s.found.size() <= 128;
       } catch (...) { return FALSE; }
     }, reinterpret_cast<LPARAM>(&state));
@@ -229,17 +254,23 @@ struct Desktop {
     return len > 0 ? wstring(caption, size_t(len)) : L"";
   }
   static bool ordinary(const wstring &caption) {
-    return !caption.empty() && caption.find(L"Incognito") == wstring::npos &&
+    return !caption.empty() && caption.find(L"InPrivate") == wstring::npos && caption.find(L"Incognito") == wstring::npos &&
       caption.find(L"无痕") == wstring::npos && caption.find(L"無痕") == wstring::npos;
   }
   static bool possibleFlow(Window w) {
     const auto s = title(w);
     return ordinary(s) && (s.find(L"Flow") != wstring::npos || s.find(L"flow.google.com") != wstring::npos);
   }
-  string open(const wstring &url) const {
-    require(!chrome.empty() && (url == L"https://flow.google.com/" || route(url) == Route::Project), "WINDOW");
+  const Browser &preferred(const vector<Window> &before) const {
+    require(!browsers.empty(), "WINDOW");
+    if (!before.empty() && !IsIconic(before.front().hwnd) && ordinary(title(before.front()))) return *before.front().browser;
+    return browsers.front();
+  }
+  string open(const wstring &url, bool music=false) const {
+    require(music ? url == L"https://www.flowmusic.app/session" : (url == L"https://flow.google.com/" || route(url) == Route::Project), "WINDOW");
     auto before = list();
-    const auto &exe = chrome.front();
+    const auto &chosen = preferred(before);
+    const auto &exe = chosen.exe;
     wstring cmd = L"\"" + exe + L"\" --new-window \"" + url + L"\"";
     STARTUPINFOW startup{};
     startup.cb = sizeof(startup);
@@ -247,6 +278,7 @@ struct Desktop {
     require(CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &info), "WINDOW");
     CloseHandle(info.hThread);
     CloseHandle(info.hProcess);
+    if (music) return "{\"opened\":true}";
     HWND seen = nullptr;
     for (int i = 0; i < 60; ++i) {
       Sleep(120);
@@ -256,7 +288,7 @@ struct Desktop {
         if (std::none_of(before.begin(), before.end(), [w](Window old){return old.hwnd == w.hwnd && old.pid == w.pid;})) added.push_back(w);
       }
       require(added.size() <= 1, "WINDOW");
-      if (added.size() == 1 && after.front().hwnd == added.front().hwnd && ordinary(title(added.front()))) {
+      if (added.size() == 1 && added.front().browser->edge == chosen.edge && after.front().hwnd == added.front().hwnd && ordinary(title(added.front()))) {
         if (seen == added.front().hwnd) return "{\"target\":{" + added.front().fields() + ",\"opened\":true}}";
         seen = added.front().hwnd;
       } else seen = nullptr;
@@ -265,7 +297,7 @@ struct Desktop {
   }
 };
 
-// Chrome's top-level UIA Document exposes its URL through the Value pattern.
+// The browser's top-level UIA Document exposes its URL through the Value pattern.
 // Do not use page text, a URL bar, a hyperlink, or an embedded frame as origin.
 string runtimeId(SAFEARRAY *array) {
   require(array && SafeArrayGetDim(array) == 1 && SafeArrayGetElemsize(array) == sizeof(LONG));
@@ -301,6 +333,12 @@ int cachedNumber(Element *el, PROPERTYID id) {
   if (value.v.vt == VT_BOOL) return value.v.boolVal != VARIANT_FALSE;
   return -1;
 }
+bool internalBrowserUrl(const wstring &url) {
+  for (auto prefix : {L"chrome://", L"chrome-untrusted://", L"edge://", L"edge-untrusted://"}) {
+    if (_wcsnicmp(url.c_str(), prefix, wcslen(prefix)) == 0) return true;
+  }
+  return false;
+}
 bool chromeInternalDocument(Element *doc) {
   for (auto id : {UIA_ValueValuePropertyId, UIA_LegacyIAccessibleValuePropertyId}) {
     Variant prop;
@@ -310,8 +348,7 @@ bool chromeInternalDocument(Element *doc) {
     // Chrome exposes built-in browser chrome WebUI frames (e.g. chrome://newtab-footer/)
     // as live UIA Documents alongside the active web page. Skip only those internal
     // documents so real split-view or duplicate web documents still fail MULTIPLE.
-    return (url.size() >= 9 && _wcsnicmp(url.c_str(), L"chrome://", 9) == 0) ||
-           (url.size() >= 19 && _wcsnicmp(url.c_str(), L"chrome-untrusted://", 19) == 0);
+    return internalBrowserUrl(url);
   }
   return false;
 }
@@ -469,6 +506,7 @@ bool chatLabel(const wstring &label) {
 }
 bool directLabel(const wstring &label) {
   if (label == L"Describe the image" || label == L"Describe the video") return true;
+  if (equalAny(label,{L"请描述图片内容", L"请描述视频内容"})) return true;
   for (auto prefix : {L"描述", L"描述你", L"描述您", L"請說明", L"請說明你", L"請說明您"}) {
     for (auto suffix : {L"", L"想要生成的", L"想生成的", L"要生成的"}) {
       wstring start = wstring(prefix) + suffix;
@@ -989,9 +1027,12 @@ struct Provider {
   string request(const string &name, const vector<wstring> &args) {
     const auto n = args.size();
     if (name == "support" && n == 0) {
-      return string("{\"mac\":\"") + (desktop.chrome.empty() ? "chrome" : "ready") +
-        "\",\"downloads\":" + quote(folder(FOLDERID_Downloads)) + "}";
+      bool edge = false;
+      for (const auto &browser : desktop.browsers) edge |= browser.edge;
+      return string("{\"mac\":\"") + (desktop.browsers.empty() ? "chrome" : "ready") +
+        "\",\"edge\":" + boolean(edge) + ",\"downloads\":" + quote(folder(FOLDERID_Downloads)) + "}";
     }
+    if (name == "openMusic" && n == 0) return desktop.open(L"https://www.flowmusic.app/session",true);
     if (name == "musicFront" && n == 0) {
       const auto doc=musicFront();
       return "{" + doc.window.fields() + ",\"doc\":\"" + doc.id + "\",\"url\":" + quote(doc.url) + "}";
@@ -1081,6 +1122,18 @@ int main(int argc, char **argv) {
       control.type = UIA_ComboBoxControlTypeId;
       control.name = L"選取模型系列";
       require(permittedPress(control, Route::Project) && !permittedPress(control, Route::Home), "CONTROL");
+      const Browser chrome{L"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",false};
+      const Browser edge{L"C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",true};
+      const vector<Browser> both{chrome,edge}, edgeOnly{edge};
+      require(matchBrowser(both,chrome.exe.c_str()) == &both[0] &&
+              matchBrowser(both,edge.exe.c_str()) == &both[1] &&
+              matchBrowser(edgeOnly,edge.exe.c_str()) == &edgeOnly[0] &&
+              !matchBrowser(edgeOnly,chrome.exe.c_str()) && !matchBrowser(both,L"C:\\Temp\\msedge.exe") &&
+              !Desktop::ordinary(L"Flow - InPrivate - Microsoft Edge") && !Desktop::ordinary(L"Flow - Incognito") &&
+              Desktop::ordinary(L"Google Flow - Microsoft Edge") && internalBrowserUrl(L"edge://sidebar/") &&
+              internalBrowserUrl(L"EDGE-UNTRUSTED://copilot/") && internalBrowserUrl(L"chrome://newtab-footer/") &&
+              !internalBrowserUrl(L"https://example.org/edge://") && !internalBrowserUrl(L"https://flow.google.com/") &&
+              directLabel(L"请描述图片内容") && directLabel(L"请描述视频内容") && !directLabel(L"请描述图片内容示例"), "CONTROL");
       Automation automation;
       reply("{\"ok\":true}");
       return 0;

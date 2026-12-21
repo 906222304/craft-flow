@@ -2,9 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {createMusicWindows} from "../src/engines/flow-music-windows.mjs";
-import {openWindowsChrome} from "../src/engines/flow-windows-client.mjs";
+import {openWindowsMusic} from "../src/engines/flow-windows-client.mjs";
 import {openFlowMusic} from "../src/engines/music-file.mjs";
-import {EventEmitter} from "node:events";
 import {fixture,conversation,identity,draft,songId} from "./flow-music-fixture.mjs";
 
 const digest=text=>createHash("sha256").update(text).digest("hex");
@@ -61,33 +60,14 @@ function setup(st=fixture()){
   const request=createMusicWindows({withClient:fn=>fn({call}),sleep:async()=>{}});
   return {request,actions,st};
 }
-test("Windows opens the studio in regular Chrome without forwarding keys, switching profiles or assuming sign-in",async()=>{
-  const chrome=String.raw`C:\Program Files\Google\Chrome\Application\chrome.exe`;
+test("Windows Music uses the same native browser choice as Flow and only opens the fixed studio URL",async()=>{
   const studio="https://www.flowmusic.app/session";
-  let launched=0, detached=0;
-  const launch=(exe, args, options)=>{
-    ++launched;
-    assert.equal(exe,chrome);
-    assert.deepEqual(args,[studio]);
-    assert.equal(options.env.GEMINI_API_KEY,undefined);
-    assert.equal(options.env.NODE_OPTIONS,undefined);
-    assert.equal(options.detached,true);
-    assert.equal(options.stdio,"ignore");
-    assert.equal(options.shell,false);
-    const child=new EventEmitter();
-    child.unref=()=>{++detached;};
-    queueMicrotask(()=>child.emit("spawn"));
-    return child;
-  };
-  assert.deepEqual(await openFlowMusic(url=>openWindowsChrome(url,{chrome,start:launch})),{opened:true});
-  await assert.rejects(openWindowsChrome(studio,{chrome:null,start:launch}),/Chrome unavailable/);
-  assert.equal(launched,1);
-  assert.equal(detached,1);
-  await assert.rejects(openWindowsChrome(studio,{chrome,start:()=>{
-    const child=new EventEmitter();
-    queueMicrotask(()=>child.emit("error",new Error("launch failed")));
-    return child;
-  }}),/launch failed/);
+  const calls=[];
+  const launch=fn=>fn({call:async(...args)=>{calls.push(args);return {opened:true};}});
+  assert.deepEqual(await openFlowMusic(url=>openWindowsMusic(url,launch)),{opened:true});
+  await assert.rejects(openWindowsMusic(studio+"/unexpected",launch),/Unexpected music URL/);
+  assert.deepEqual(calls,[["openMusic"]]);
+  await assert.rejects(openWindowsMusic(studio,fn=>fn({call:async()=>({error:"WINDOW"})})),/unavailable/);
   const {request,st,actions}=setup();
   st.state.ref.url=studio;
   await assert.rejects(request({op:"inspect"}),{macCode:"CONNECT"});
