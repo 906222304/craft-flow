@@ -35394,7 +35394,7 @@ var controls = {
   chat: /^(?:Describe your goal, @ to add media, \/ for direct prompting|請說明目標[，,]\s*輸入\s*@\s*可新增媒體[，,]\s*輸入\s*\/\s*可直接輸入提示詞|描述(?:你|您)?的?目标[，,]\s*(?:输入|使用)?\s*@\s*添加(?:媒体|素材)[，,]\s*(?:输入|使用)?\s*\/\s*(?:以)?直接(?:输入提示词|撰写提示词|提示|生成|输入提示))$/,
   chatSettings: /^(?:Agent settings, (?:Standard|Deep thinking)|(?:智慧代理設定|智能體設定)(?:[，,：:]\s*(?:標準|深入思考|深度思考|深度思維))?|(?:智能体|Agent|代理)设置[，,：:]\s*(?:标准|標準|深入思考|深度思考|深度思维|深度思維))$/,
   agentSettings: /^(?:Agent settings|(?:智能体|Agent|代理)设置|智慧代理設定|智能體設定)(?:[，,：:]\s*(?:Standard|Deep thinking|标准|標準|深入思考|深度思考|深度思维|深度思維))?$/i,
-  direct: /^(?:Describe the (image|video)|(?:描述|請說明)(?:你|您)?(?:想要生成的|想生成的|要生成的)?(图片|图像|视频|圖片|圖像|影片))$/,
+  direct: /^(?:Describe the (image|video)|(?:请|請)?(?:描述|請說明)(?:你|您)?(?:想要生成的|想生成的|要生成的)?(图片|图像|视频|圖片|圖像|影片)(?:内容|內容)?)$/,
   remove: /^(?:Remove command|移除命令|移除指令|删除命令|删除指令|刪除命令|刪除指令)$/,
   clear: /^(?:Clear prompt|清空提示词|清除提示词|清除提示|清空提示詞|清除提示詞)$/,
   chats: /^(?:Chats|聊天|对话|對話)$/,
@@ -38463,27 +38463,56 @@ function buildFlowPageScript(payload) {
       return Number.isInteger(lv) && lv >= 1 ? lv : 0;
     }
 
+    function visibleText(el) {
+      if (!el) return "";
+      const parts = [];
+      const walk = (node, isRoot) => {
+        if (!node) return;
+        if (node.nodeType === Node.TEXT_NODE) {
+          parts.push(node.nodeValue || "");
+          return;
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE) return;
+        const tag = node.tagName.toLowerCase();
+        if (tag === "mat-icon" || tag === "svg" || tag === "script" || tag === "style") return;
+        if (!isRoot && (node.getAttribute("aria-hidden") === "true" || node.hasAttribute("hidden"))) return;
+        if (!isRoot) {
+          const cls = typeof node.className === "string" ? node.className : "";
+          if (/(?:google-symbols|material-symbols|material-icons|mdc-button__ripple|mat-mdc-button-touch-target|mat-focus-indicator)/.test(cls)) return;
+        }
+        const st = getComputedStyle(node);
+        if (st.display === "none" || st.visibility === "hidden") return;
+        for (const child of node.childNodes) walk(child, false);
+      };
+      walk(el, true);
+      return clean(parts.join(" "));
+    }
+
     function labelOf(el) {
       const ariaLabel = el.getAttribute("aria-label");
       if (ariaLabel && clean(ariaLabel)) return clean(ariaLabel);
       const labelledBy = el.getAttribute("aria-labelledby");
       if (labelledBy) {
         const joined = labelledBy.split(/\\s+/)
-          .map((id) => document.getElementById(id)?.innerText || "")
+          .map((id) => visibleText(document.getElementById(id)))
           .join(" ");
         if (clean(joined)) return clean(joined);
+      }
+      if (el.tagName === "IMG") {
+        const alt = el.getAttribute("alt");
+        if (alt && clean(alt)) return clean(alt);
       }
       if (el.tagName === "TEXTAREA" || el.tagName === "INPUT") {
         const ph = el.getAttribute("placeholder");
         if (ph && clean(ph)) return clean(ph);
       }
       const title = el.getAttribute("title");
-      if (title && clean(title) && (roleOf(el) === "img" || !clean(el.innerText))) return clean(title);
+      if (title && clean(title) && (roleOf(el) === "img" || !visibleText(el))) return clean(title);
       if (el.isContentEditable) {
         const ph = el.getAttribute("data-placeholder") || el.getAttribute("aria-placeholder");
         if (ph && clean(ph)) return clean(ph);
       }
-      return clean(el.innerText || el.textContent || "");
+      return visibleText(el);
     }
 
     function inputValueOf(el) {
@@ -38647,7 +38676,7 @@ function buildFlowPageScript(payload) {
         const role = roleOf(e);
         if (!role) continue;
         const name = labelOf(e);
-        if (role === "group" && C.account.test(name)) {
+        if ((role === "group" || role === "dialog") && C.account.test(name)) {
           panels.push(e);
           continue;
         }
@@ -38682,7 +38711,7 @@ function buildFlowPageScript(payload) {
         if (!matched || !primaryOk || chatsLinks.length !== 1 || mediaLinks.length !== 1 ||
             chatBox.length + directBox.length !== 1 || classicBox.length) stop("PAGE");
         title = matched;
-        kind = chatBox.length ? "chat" : (C.videoName.test(directBox[0].name) ? "video" : "image");
+        kind = chatBox.length ? "chat" : (/(?:video|\u89C6\u9891|\u5F71\u7247)/i.test(directBox[0].name) ? "video" : "image");
       } else {
         const heading = primary.length === 1 ? primary[0] : (headings.length === 1 ? headings[0] : null);
         if (!heading) stop("PAGE");
@@ -38824,7 +38853,8 @@ function buildFlowPageScript(payload) {
       if (aspect.length) settings.push(unique(aspect, "COST").name.split(/[\uFF1A:]\\s*/).slice(1).join(":"));
       if (settings.filter((v) => /^\\d+:\\d+$/.test(v)).length !== 1) stop("COST");
       if (Q.mode === "video") {
-        const len = unique(s.text.filter((t) => /^\\d+\\s*(?:Sec|\u79D2)$/i.test(t)), "COST");
+        const durations = Array.from(new Set(s.text.filter((t) => /^\\d+\\s*(?:Sec|\u79D2)$/i.test(t))));
+        const len = unique(durations, "COST");
         if (settings.filter((v) => /^\\d{3,4}p\\b/i.test(v)).length !== 1) stop("COST");
         settings.push(len);
       }
@@ -39045,6 +39075,13 @@ function buildFlowPageScript(payload) {
             !(Q.expires > Date.now())) stop("INPUT");
         // After this line a missing acknowledgement is never a safe retry.
         try {
+          if (Q.trustedClick === true) {
+            return {
+              needsTrustedClick: true,
+              ariaLabel: ready.submit.getAttribute("aria-label") || "",
+              items: media(after),
+            };
+          }
           clickEl(ready.submit);
           return { submitted: true, items: media(after) };
         } catch {
@@ -39337,8 +39374,20 @@ function createEdgeFlowDriver({
     }
     await selectTab(tab.id, signal);
     const timeoutMs = op === "submit" || op === "quote" ? 45e3 : 25e3;
-    const result = await evalScript(buildFlowPageScript(payload), signal, timeoutMs);
+    const result = await evalScript(
+      buildFlowPageScript(op === "submit" ? { ...payload, trustedClick: true } : payload),
+      signal,
+      timeoutMs
+    );
     if (result?.error) fail2(result.error);
+    if (result?.needsTrustedClick && result.ariaLabel) {
+      try {
+        await execCli([...baseArgs(), "click", `button[aria-label=${JSON.stringify(result.ariaLabel)}]`, "--json"], { timeoutMs: 15e3, signal });
+        return { submitted: true, items: result.items };
+      } catch {
+        fail2("UNCERTAIN");
+      }
+    }
     if (op === "follow") {
       if (result?.waiting || result?.homeDoc) return result;
       return {
@@ -39420,12 +39469,9 @@ function makeSpaceHelper() {
       const found = [];
       for (const s of spaces) {
         if (s.ownership === "agentDelegatedToUser") continue;
-        // Only inspect our dedicated space or user spaces whose recent tabs/name look like Flow,
-        // avoiding claiming unrelated user workspaces.
-        const isOurs = s.name === ${JSON.stringify(SPACE_NAME)};
-        const titles = Array.isArray(s.recentTabTitles) ? s.recentTabTitles : [];
-        const looksLikeFlow = /flow/i.test(String(s.name || "")) || titles.some((t) => /google flow|flow/i.test(String(t || "")));
-        if (!isOurs && !looksLikeFlow) continue;
+        // Strictly stay inside the dedicated Craft Flow space so existing user
+        // TaskSpaces are never claimed or touched.
+        if (s.name !== ${JSON.stringify(SPACE_NAME)}) continue;
         let task;
         try {
           task = s.ownership === "user"
@@ -39682,7 +39728,7 @@ function createEgoFlowDriver({
       if (res2.result?.error) fail2(res2.result.error);
       return res2.result;
     }
-    const pageScript = buildFlowPageScript(payload);
+    const pageScript = buildFlowPageScript(op === "submit" ? { ...payload, trustedClick: true } : payload);
     const timeoutMs = op === "submit" || op === "quote" ? 45e3 : 25e3;
     const res = await execScript(`
       ${makeSpaceHelper()}
@@ -39695,7 +39741,17 @@ function createEgoFlowDriver({
         else {
           const page = task.page(${JSON.stringify(label)});
           const result = await page.evaluate(${JSON.stringify(pageScript)});
-          console.log("__CF_JSON__:" + JSON.stringify({ tab: t, result }));
+          if (result?.needsTrustedClick && result.ariaLabel) {
+            try {
+              const sel = "loc=css:button[aria-label=" + JSON.stringify(result.ariaLabel) + "]";
+              await page.click(sel);
+              console.log("__CF_JSON__:" + JSON.stringify({ tab: { ...t, spaceId: ${JSON.stringify(spaceId)}, spaceName: task.name }, result: { submitted: true, items: result.items } }));
+            } catch {
+              console.log("__CF_JSON__:" + JSON.stringify({ error: "UNCERTAIN" }));
+            }
+          } else {
+            console.log("__CF_JSON__:" + JSON.stringify({ tab: { ...t, spaceId: ${JSON.stringify(spaceId)}, spaceName: task.name }, result }));
+          }
         }
       }
     `, signal, { timeoutMs });

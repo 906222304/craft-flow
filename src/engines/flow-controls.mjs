@@ -31,7 +31,7 @@ export const controls = {
   chat: /^(?:Describe your goal, @ to add media, \/ for direct prompting|請說明目標[，,]\s*輸入\s*@\s*可新增媒體[，,]\s*輸入\s*\/\s*可直接輸入提示詞|描述(?:你|您)?的?目标[，,]\s*(?:输入|使用)?\s*@\s*添加(?:媒体|素材)[，,]\s*(?:输入|使用)?\s*\/\s*(?:以)?直接(?:输入提示词|撰写提示词|提示|生成|输入提示))$/,
   chatSettings: /^(?:Agent settings, (?:Standard|Deep thinking)|(?:智慧代理設定|智能體設定)(?:[，,：:]\s*(?:標準|深入思考|深度思考|深度思維))?|(?:智能体|Agent|代理)设置[，,：:]\s*(?:标准|標準|深入思考|深度思考|深度思维|深度思維))$/,
   agentSettings: /^(?:Agent settings|(?:智能体|Agent|代理)设置|智慧代理設定|智能體設定)(?:[，,：:]\s*(?:Standard|Deep thinking|标准|標準|深入思考|深度思考|深度思维|深度思維))?$/i,
-  direct: /^(?:Describe the (image|video)|(?:描述|請說明)(?:你|您)?(?:想要生成的|想生成的|要生成的)?(图片|图像|视频|圖片|圖像|影片))$/,
+  direct: /^(?:Describe the (image|video)|(?:请|請)?(?:描述|請說明)(?:你|您)?(?:想要生成的|想生成的|要生成的)?(图片|图像|视频|圖片|圖像|影片)(?:内容|內容)?)$/,
   remove: /^(?:Remove command|移除命令|移除指令|删除命令|删除指令|刪除命令|刪除指令)$/,
   clear: /^(?:Clear prompt|清空提示词|清除提示词|清除提示|清空提示詞|清除提示詞)$/,
   chats: /^(?:Chats|聊天|对话|對話)$/,

@@ -96,27 +96,56 @@ export function buildFlowPageScript(payload) {
       return Number.isInteger(lv) && lv >= 1 ? lv : 0;
     }
 
+    function visibleText(el) {
+      if (!el) return "";
+      const parts = [];
+      const walk = (node, isRoot) => {
+        if (!node) return;
+        if (node.nodeType === Node.TEXT_NODE) {
+          parts.push(node.nodeValue || "");
+          return;
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE) return;
+        const tag = node.tagName.toLowerCase();
+        if (tag === "mat-icon" || tag === "svg" || tag === "script" || tag === "style") return;
+        if (!isRoot && (node.getAttribute("aria-hidden") === "true" || node.hasAttribute("hidden"))) return;
+        if (!isRoot) {
+          const cls = typeof node.className === "string" ? node.className : "";
+          if (/(?:google-symbols|material-symbols|material-icons|mdc-button__ripple|mat-mdc-button-touch-target|mat-focus-indicator)/.test(cls)) return;
+        }
+        const st = getComputedStyle(node);
+        if (st.display === "none" || st.visibility === "hidden") return;
+        for (const child of node.childNodes) walk(child, false);
+      };
+      walk(el, true);
+      return clean(parts.join(" "));
+    }
+
     function labelOf(el) {
       const ariaLabel = el.getAttribute("aria-label");
       if (ariaLabel && clean(ariaLabel)) return clean(ariaLabel);
       const labelledBy = el.getAttribute("aria-labelledby");
       if (labelledBy) {
         const joined = labelledBy.split(/\\s+/)
-          .map((id) => document.getElementById(id)?.innerText || "")
+          .map((id) => visibleText(document.getElementById(id)))
           .join(" ");
         if (clean(joined)) return clean(joined);
+      }
+      if (el.tagName === "IMG") {
+        const alt = el.getAttribute("alt");
+        if (alt && clean(alt)) return clean(alt);
       }
       if (el.tagName === "TEXTAREA" || el.tagName === "INPUT") {
         const ph = el.getAttribute("placeholder");
         if (ph && clean(ph)) return clean(ph);
       }
       const title = el.getAttribute("title");
-      if (title && clean(title) && (roleOf(el) === "img" || !clean(el.innerText))) return clean(title);
+      if (title && clean(title) && (roleOf(el) === "img" || !visibleText(el))) return clean(title);
       if (el.isContentEditable) {
         const ph = el.getAttribute("data-placeholder") || el.getAttribute("aria-placeholder");
         if (ph && clean(ph)) return clean(ph);
       }
-      return clean(el.innerText || el.textContent || "");
+      return visibleText(el);
     }
 
     function inputValueOf(el) {
@@ -280,7 +309,7 @@ export function buildFlowPageScript(payload) {
         const role = roleOf(e);
         if (!role) continue;
         const name = labelOf(e);
-        if (role === "group" && C.account.test(name)) {
+        if ((role === "group" || role === "dialog") && C.account.test(name)) {
           panels.push(e);
           continue;
         }
@@ -315,7 +344,7 @@ export function buildFlowPageScript(payload) {
         if (!matched || !primaryOk || chatsLinks.length !== 1 || mediaLinks.length !== 1 ||
             chatBox.length + directBox.length !== 1 || classicBox.length) stop("PAGE");
         title = matched;
-        kind = chatBox.length ? "chat" : (C.videoName.test(directBox[0].name) ? "video" : "image");
+        kind = chatBox.length ? "chat" : (/(?:video|视频|影片)/i.test(directBox[0].name) ? "video" : "image");
       } else {
         const heading = primary.length === 1 ? primary[0] : (headings.length === 1 ? headings[0] : null);
         if (!heading) stop("PAGE");
@@ -457,7 +486,8 @@ export function buildFlowPageScript(payload) {
       if (aspect.length) settings.push(unique(aspect, "COST").name.split(/[：:]\\s*/).slice(1).join(":"));
       if (settings.filter((v) => /^\\d+:\\d+$/.test(v)).length !== 1) stop("COST");
       if (Q.mode === "video") {
-        const len = unique(s.text.filter((t) => /^\\d+\\s*(?:Sec|秒)$/i.test(t)), "COST");
+        const durations = Array.from(new Set(s.text.filter((t) => /^\\d+\\s*(?:Sec|秒)$/i.test(t))));
+        const len = unique(durations, "COST");
         if (settings.filter((v) => /^\\d{3,4}p\\b/i.test(v)).length !== 1) stop("COST");
         settings.push(len);
       }
@@ -678,6 +708,13 @@ export function buildFlowPageScript(payload) {
             !(Q.expires > Date.now())) stop("INPUT");
         // After this line a missing acknowledgement is never a safe retry.
         try {
+          if (Q.trustedClick === true) {
+            return {
+              needsTrustedClick: true,
+              ariaLabel: ready.submit.getAttribute("aria-label") || "",
+              items: media(after),
+            };
+          }
           clickEl(ready.submit);
           return { submitted: true, items: media(after) };
         } catch {

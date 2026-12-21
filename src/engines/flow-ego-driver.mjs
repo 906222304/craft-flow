@@ -67,12 +67,9 @@ function makeSpaceHelper() {
       const found = [];
       for (const s of spaces) {
         if (s.ownership === "agentDelegatedToUser") continue;
-        // Only inspect our dedicated space or user spaces whose recent tabs/name look like Flow,
-        // avoiding claiming unrelated user workspaces.
-        const isOurs = s.name === ${JSON.stringify(SPACE_NAME)};
-        const titles = Array.isArray(s.recentTabTitles) ? s.recentTabTitles : [];
-        const looksLikeFlow = /flow/i.test(String(s.name || "")) || titles.some((t) => /google flow|flow/i.test(String(t || "")));
-        if (!isOurs && !looksLikeFlow) continue;
+        // Strictly stay inside the dedicated Craft Flow space so existing user
+        // TaskSpaces are never claimed or touched.
+        if (s.name !== ${JSON.stringify(SPACE_NAME)}) continue;
         let task;
         try {
           task = s.ownership === "user"
@@ -340,7 +337,7 @@ export function createEgoFlowDriver({
       return res.result;
     }
 
-    const pageScript = buildFlowPageScript(payload);
+    const pageScript = buildFlowPageScript(op === "submit" ? { ...payload, trustedClick: true } : payload);
     const timeoutMs = op === "submit" || op === "quote" ? 45_000 : 25_000;
     const res = await execScript(`
       ${makeSpaceHelper()}
@@ -353,7 +350,17 @@ export function createEgoFlowDriver({
         else {
           const page = task.page(${JSON.stringify(label)});
           const result = await page.evaluate(${JSON.stringify(pageScript)});
-          console.log("__CF_JSON__:" + JSON.stringify({ tab: t, result }));
+          if (result?.needsTrustedClick && result.ariaLabel) {
+            try {
+              const sel = "loc=css:button[aria-label=" + JSON.stringify(result.ariaLabel) + "]";
+              await page.click(sel);
+              console.log("__CF_JSON__:" + JSON.stringify({ tab: { ...t, spaceId: ${JSON.stringify(spaceId)}, spaceName: task.name }, result: { submitted: true, items: result.items } }));
+            } catch {
+              console.log("__CF_JSON__:" + JSON.stringify({ error: "UNCERTAIN" }));
+            }
+          } else {
+            console.log("__CF_JSON__:" + JSON.stringify({ tab: { ...t, spaceId: ${JSON.stringify(spaceId)}, spaceName: task.name }, result }));
+          }
         }
       }
     `, signal, { timeoutMs });

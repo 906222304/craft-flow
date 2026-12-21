@@ -316,8 +316,20 @@ export function createEdgeFlowDriver({
 
     await selectTab(tab.id, signal);
     const timeoutMs = op === "submit" || op === "quote" ? 45_000 : 25_000;
-    const result = await evalScript(buildFlowPageScript(payload), signal, timeoutMs);
+    const result = await evalScript(
+      buildFlowPageScript(op === "submit" ? { ...payload, trustedClick: true } : payload),
+      signal,
+      timeoutMs,
+    );
     if (result?.error) fail(result.error);
+    if (result?.needsTrustedClick && result.ariaLabel) {
+      try {
+        await execCli([...baseArgs(), "click", `button[aria-label=${JSON.stringify(result.ariaLabel)}]`, "--json"], { timeoutMs: 15_000, signal });
+        return { submitted: true, items: result.items };
+      } catch {
+        fail("UNCERTAIN");
+      }
+    }
 
     if (op === "follow") {
       if (result?.waiting || result?.homeDoc) return result;
