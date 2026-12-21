@@ -35,14 +35,6 @@ jobs:
           CRAFT_FLOW_VERSION: ${{ inputs.version }}
         run: |
           . .\craft-flow\verify-windows.ps1
-          if ([version]$env:CRAFT_FLOW_VERSION -ge [version]'0.5.8') {
-            $support = 'support' | & $ui --stdio | ConvertFrom-Json
-            if ($LASTEXITCODE -ne 0 -or $null -eq $support.edge) { throw 'Missing browser detection result' }
-            $paths = @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA)
-            $installed = @($paths | Where-Object { $_ -and (Test-Path (Join-Path $_ 'Microsoft\Edge\Application\msedge.exe')) })
-            if ($installed.Count -gt 0 -and -not $support.edge) { throw 'Installed Edge was not detected' }
-            "Installed Microsoft Edge recognized by packaged helper = $($support.edge)"
-          }
           $base = @(
             @{role='Edit'; name='What do you want to create?'; value=''}
             @{role='Button'; name='Settings trigger'}
@@ -173,6 +165,25 @@ jobs:
           const {execFileSync} = require("node:child_process");
           const path = require("node:path");
           const root = path.resolve("craft-flow");
+          // Use the plugin's exact UTF-8 stdio framing. A PowerShell pipeline
+          // can prepend a BOM to the first command on Windows PowerShell.
+          const [major,minor,patch] = require("./craft-flow/plugin.json").version.split(".").map(Number);
+          if (major > 0 || minor > 5 || (minor === 5 && patch >= 8)) {
+            const helper = path.join(root,"dist","windows","flow-ui.exe");
+            const raw = execFileSync(helper,["--stdio"],{
+              input:"support\n",encoding:"utf8",windowsHide:true,timeout:15000
+            });
+            const support = JSON.parse(raw);
+            assert.equal(support.error,undefined,"Browser detection returned " + support.error);
+            assert.equal(typeof support.edge,"boolean","Missing Edge detection result");
+            const installed = ["ProgramFiles","ProgramFiles(x86)","LOCALAPPDATA"].some(key=>
+              process.env[key] && require("node:fs").existsSync(path.join(process.env[key],"Microsoft","Edge","Application","msedge.exe")));
+            if (installed) {
+              assert.equal(support.edge,true,"Installed Edge was not detected");
+              assert.equal(support.mac,"ready","Installed Edge must be usable");
+            }
+            console.log("Installed Microsoft Edge recognized by packaged helper =", support.edge);
+          }
           const home = path.resolve("test-home");
           const data = path.join(home,"data");
           require("node:fs").mkdirSync(data,{recursive:true});
