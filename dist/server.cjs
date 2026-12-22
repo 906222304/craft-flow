@@ -1,4 +1,3 @@
-"use strict";
 var __create = Object.create;
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -25369,6 +25368,94 @@ var import_node_tls = __toESM(require("node:tls"), 1);
 var import_node_child_process = require("node:child_process");
 var DEFAULT_MAX_BYTES = 64 * 1024 * 1024;
 var cachedMacProxy = { checkedAt: 0, url: "" };
+var cachedWinProxy = { checkedAt: 0, url: "", override: "" };
+function parseWindowsProxyServer(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  const normalize = (value) => {
+    const v = String(value || "").trim();
+    if (!v) return "";
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(v)) {
+      if (!/^http:\/\//i.test(v)) return "";
+      try {
+        const u = new URL(v);
+        return u.hostname ? `http://${u.host}` : "";
+      } catch {
+        return "";
+      }
+    }
+    if (/^socks/i.test(v)) return "";
+    try {
+      const u = new URL(`http://${v}`);
+      return u.hostname ? `http://${u.host}` : "";
+    } catch {
+      return "";
+    }
+  };
+  if (s.includes("=")) {
+    const map = {};
+    for (const part of s.split(";")) {
+      const eq = part.indexOf("=");
+      if (eq <= 0) continue;
+      const key2 = part.slice(0, eq).trim().toLowerCase();
+      const val = part.slice(eq + 1).trim();
+      if (key2 && val) map[key2] = val;
+    }
+    return normalize(map.https) || normalize(map.http) || "";
+  }
+  return normalize(s);
+}
+function matchesWindowsProxyOverride(hostname, overrideRaw) {
+  const raw = String(overrideRaw || "").trim();
+  if (!raw) return false;
+  const host = String(hostname || "").toLowerCase();
+  if (!host) return false;
+  for (const part of raw.split(";")) {
+    let rule = part.trim().toLowerCase();
+    if (!rule) continue;
+    if (rule === "<local>") {
+      if (!host.includes(".")) return true;
+      continue;
+    }
+    if (rule === "*") return true;
+    rule = rule.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "").replace(/\/.*$/, "").replace(/:\d+$/, "");
+    if (!rule) continue;
+    const escaped = rule.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
+    try {
+      if (new RegExp(`^${escaped}$`, "i").test(host)) return true;
+    } catch {
+    }
+  }
+  return false;
+}
+function detectWindowsSystemProxy(hostname) {
+  if (process.platform !== "win32") return "";
+  const now = Date.now();
+  if (now - cachedWinProxy.checkedAt >= 6e4) {
+    let url = "";
+    let override = "";
+    try {
+      const out = (0, import_node_child_process.execFileSync)(
+        "reg.exe",
+        ["query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings"],
+        { encoding: "utf8", timeout: 1500, windowsHide: true }
+      );
+      if (/ProxyEnable\s+REG_DWORD\s+0x0*1\b/i.test(out)) {
+        const serverMatch = out.match(/ProxyServer\s+REG_SZ\s+([^\r\n]+)/i);
+        const overrideMatch = out.match(/ProxyOverride\s+REG_SZ\s+([^\r\n]+)/i);
+        url = parseWindowsProxyServer(serverMatch?.[1] || "");
+        override = (overrideMatch?.[1] || "").trim();
+      }
+    } catch {
+      url = "";
+      override = "";
+    }
+    cachedWinProxy = { checkedAt: now, url, override };
+  }
+  if (!cachedWinProxy.url) return "";
+  if (matchesWindowsProxyOverride(hostname, cachedWinProxy.override)) return "";
+  return cachedWinProxy.url;
+}
 function detectMacSystemProxy() {
   if (process.platform !== "darwin") return "";
   const now = Date.now();
@@ -25425,7 +25512,7 @@ function resolveProxyUrl(targetUrl) {
   if (envProxy && /^https?:\/\//i.test(envProxy.trim())) {
     return envProxy.trim();
   }
-  return detectMacSystemProxy();
+  return process.platform === "win32" ? detectWindowsSystemProxy(u.hostname) : detectMacSystemProxy();
 }
 function hasAuthHeaders(headers) {
   for (const k of Object.keys(headers || {})) {
@@ -26044,8 +26131,14 @@ function isExecutableFile2(p) {
 }
 function findGcloudBinary() {
   const home3 = import_node_os2.default.homedir();
+  const winSdkCandidates = process.platform === "win32" ? [
+    process.env.LOCALAPPDATA && import_node_path3.default.join(process.env.LOCALAPPDATA, "Google", "Cloud SDK", "google-cloud-sdk", "bin", "gcloud.cmd"),
+    process.env.ProgramFiles && import_node_path3.default.join(process.env.ProgramFiles, "Google", "Cloud SDK", "google-cloud-sdk", "bin", "gcloud.cmd"),
+    process.env["ProgramFiles(x86)"] && import_node_path3.default.join(process.env["ProgramFiles(x86)"], "Google", "Cloud SDK", "google-cloud-sdk", "bin", "gcloud.cmd")
+  ] : [];
   const candidates = [
     process.env.CRAFT_FLOW_GCLOUD,
+    ...winSdkCandidates,
     "/opt/homebrew/bin/gcloud",
     "/usr/local/bin/gcloud",
     "/opt/homebrew/share/google-cloud-sdk/bin/gcloud",
@@ -26058,6 +26151,32 @@ function findGcloudBinary() {
     if (isExecutableFile2(c)) return import_node_path3.default.resolve(c);
   }
   return null;
+}
+function buildGcloudCommand(gcloudBin, args, platform = process.platform) {
+  if (!Array.isArray(args) || !args.every((a) => typeof a === "string" && /^[a-z0-9-]+$/i.test(a))) {
+    throw new Error("Invalid gcloud CLI argument");
+  }
+  if (platform === "win32" && /\.(?:cmd|bat)$/i.test(String(gcloudBin || ""))) {
+    const bin = String(gcloudBin);
+    if (/[&|<>^%"!\r\n]/.test(bin)) {
+      throw new Error("Invalid gcloud executable path");
+    }
+    const comspec = process.env.ComSpec || "cmd.exe";
+    return {
+      cmd: comspec,
+      args: ["/d", "/s", "/c", `""${bin}" ${args.join(" ")}"`],
+      windowsVerbatimArguments: true
+    };
+  }
+  return { cmd: gcloudBin, args, windowsVerbatimArguments: false };
+}
+async function execGcloud(gcloudBin, args, options2 = {}, run = execFileAsync) {
+  const spec = buildGcloudCommand(gcloudBin, args);
+  return run(spec.cmd, spec.args, {
+    ...options2,
+    windowsHide: true,
+    ...spec.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}
+  });
 }
 function resolveUserOauthAdcPath() {
   if (process.platform === "win32" && process.env.APPDATA) {
@@ -26356,11 +26475,12 @@ async function getVertexAccessToken({ signal = null, tokenEndpointOverride = nul
   }
   const gcloudBin = findGcloudBinary();
   if (!gcloudBin) {
+    const hint = process.platform === "win32" ? "https://cloud.google.com/sdk/docs/install \u6216 winget install Google.CloudSDK" : "brew install --cask google-cloud-sdk";
     throw new Error(
-      `\u5F53\u524D ADC \u51ED\u8BC1\u7C7B\u578B\u4E3A ${parsed?.type || "\u672A\u77E5"}\uFF0C\u9700\u8981\u672C\u673A\u5B89\u88C5 gcloud CLI \u7B7E\u53D1\u8BBF\u95EE\u4EE4\u724C\uFF08brew install --cask google-cloud-sdk\uFF09\uFF0C\u6216\u91CD\u65B0\u4F7F\u7528\u6807\u51C6 OAuth \u6267\u884C gcloud auth application-default login\u3002`
+      `\u5F53\u524D ADC \u51ED\u8BC1\u7C7B\u578B\u4E3A ${parsed?.type || "\u672A\u77E5"}\uFF0C\u9700\u8981\u672C\u673A\u5B89\u88C5 gcloud CLI \u7B7E\u53D1\u8BBF\u95EE\u4EE4\u724C\uFF08${hint}\uFF09\uFF0C\u6216\u91CD\u65B0\u4F7F\u7528\u6807\u51C6 OAuth \u6267\u884C gcloud auth application-default login\u3002`
     );
   }
-  const { stdout } = await execFileAsync(gcloudBin, ["auth", "application-default", "print-access-token"], {
+  const { stdout } = await execGcloud(gcloudBin, ["auth", "application-default", "print-access-token"], {
     encoding: "utf8",
     timeout: 2e4,
     signal: signal || void 0,
@@ -26380,11 +26500,12 @@ async function getVertexAccessToken({ signal = null, tokenEndpointOverride = nul
 async function runInteractiveVertexAdcLogin({ signal = null } = {}) {
   const gcloudBin = findGcloudBinary();
   if (!gcloudBin) {
+    const hint = process.platform === "win32" ? "Windows: https://cloud.google.com/sdk/docs/install \u6216 winget install Google.CloudSDK" : "macOS: brew install --cask google-cloud-sdk";
     throw new Error(
-      "\u672A\u68C0\u6D4B\u5230 Google Cloud CLI\uFF08gcloud\uFF09\u3002\u8BF7\u5148\u5B89\u88C5\uFF08macOS: brew install --cask google-cloud-sdk\uFF09\uFF0C\u518D\u70B9\u51FB\u767B\u5F55\u6216\u5728\u7EC8\u7AEF\u6267\u884C\uFF1Agcloud auth application-default login"
+      `\u672A\u68C0\u6D4B\u5230 Google Cloud CLI\uFF08gcloud\uFF09\u3002\u8BF7\u5148\u5B89\u88C5\uFF08${hint}\uFF09\uFF0C\u518D\u70B9\u51FB\u767B\u5F55\u6216\u5728\u7EC8\u7AEF\u6267\u884C\uFF1Agcloud auth application-default login`
     );
   }
-  await execFileAsync(gcloudBin, ["auth", "application-default", "login"], {
+  await execGcloud(gcloudBin, ["auth", "application-default", "login"], {
     encoding: "utf8",
     timeout: 18e4,
     signal: signal || void 0,
@@ -28255,7 +28376,7 @@ function patchSvgDocument(svgXml, operations = []) {
       t.setAttribute("font-size", String(op.fontSize ?? 56));
       t.setAttribute("font-weight", String(op.fontWeight ?? "700"));
       if (op.letterSpacing !== void 0) t.setAttribute("letter-spacing", String(op.letterSpacing));
-      t.setAttribute("font-family", String(op.fontFamily || "'Space Grotesk', 'PingFang SC', sans-serif"));
+      t.setAttribute("font-family", String(op.fontFamily || "'Space Grotesk', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif"));
       t.setAttribute("fill", String(op.fill || "#1F1C1A"));
       t.setAttribute("text-rendering", "geometricPrecision");
       t.textContent = textVal;
@@ -28806,7 +28927,7 @@ function verifyOneVideoFrameDecode(filePath, ffmpegPath) {
         "rgb24",
         "-"
       ],
-      { timeout: 12e3, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] }
+      { timeout: 12e3, maxBuffer: 64 * 1024 * 1024, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }
     );
     if (!Buffer.isBuffer(frame) || frame.length < 3) {
       return { ok: false, reason: "FFmpeg \u672A\u80FD\u89E3\u7801\u51FA\u4EFB\u4F55\u89C6\u9891\u50CF\u7D20\u5E27" };
@@ -28834,7 +28955,7 @@ function probeVideoStreams(filePath, ffprobePath) {
         "json",
         filePath
       ],
-      { timeout: 1e4, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }
+      { timeout: 1e4, encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }
     );
     const parsed = JSON.parse(out || "{}");
     const formatName = String(parsed?.format?.format_name || "");
@@ -29019,12 +29140,11 @@ function readAudioPreviewChunk(file, index, expectedSha = "") {
   }
   const fd = import_node_fs6.default.openSync(file, "r");
   try {
-    let readAt2 = function(start) {
+    let readAt = function(start) {
       const length = Math.min(AUDIO_CHUNK_BYTES, sizeBytes - start);
       if (import_node_fs6.default.readSync(fd, chunk, 0, length, start) !== length) throw new Error("\u97F3\u9891\u5206\u6BB5\u8BFB\u53D6\u4E0D\u5B8C\u6574\u3002");
       return chunk.subarray(0, length);
     };
-    var readAt = readAt2;
     const stat = import_node_fs6.default.fstatSync(fd);
     const sizeBytes = stat.size;
     if (!stat.isFile() || sizeBytes > MAX_AUDIO_PREVIEW_BYTES) throw new Error("\u97F3\u9891\u8BD5\u542C\u4E0A\u9650\u4E3A 64 MiB\u3002");
@@ -29040,7 +29160,7 @@ function readAudioPreviewChunk(file, index, expectedSha = "") {
     let sha256;
     if (index === 0 || expected) {
       const hash3 = import_node_crypto2.default.createHash("sha256");
-      for (let start = 0; start < sizeBytes; start += AUDIO_CHUNK_BYTES) hash3.update(readAt2(start));
+      for (let start = 0; start < sizeBytes; start += AUDIO_CHUNK_BYTES) hash3.update(readAt(start));
       sha256 = hash3.digest("hex");
       if (expected && expected !== sha256) throw new Error("\u97F3\u9891\u7684 SHA-256 \u6458\u8981\u4E0E\u9884\u671F\u4E0D\u7B26\u3002");
     }
@@ -29049,7 +29169,7 @@ function readAudioPreviewChunk(file, index, expectedSha = "") {
       sizeBytes,
       sha256,
       mime: isWav ? "audio/wav" : "audio/mpeg",
-      base64: readAt2(offset).toString("base64")
+      base64: readAt(offset).toString("base64")
     };
   } finally {
     import_node_fs6.default.closeSync(fd);
@@ -29437,7 +29557,8 @@ async function runPythonJson(script, payload, timeout = 12e4, { signal = null, f
     maxBuffer: 12 * 1024 * 1024,
     timeout,
     signal: signal || void 0,
-    env: { ...process.env, PATH: getEnhancedPath() }
+    env: { ...process.env, PATH: getEnhancedPath() },
+    windowsHide: true
   });
   if (childPromise.child?.stdin) {
     childPromise.child.stdin.on("error", () => {
@@ -29618,7 +29739,7 @@ async function probeVideoDimensions(filePath) {
         "json",
         filePath
       ],
-      { timeout: 1e4, env: { ...process.env, PATH: getEnhancedPath() } }
+      { timeout: 1e4, windowsHide: true, env: { ...process.env, PATH: getEnhancedPath() } }
     );
     const parsed = JSON.parse(stdout);
     const st = parsed?.streams?.[0];
@@ -29730,7 +29851,7 @@ async function burnSubtitlesIntoVideo({
         "+faststart",
         stepOut
       );
-      await execFileAsync2(ffmpegBin, ffArgs, { timeout: 18e4, signal: signal || void 0 });
+      await execFileAsync2(ffmpegBin, ffArgs, { timeout: 18e4, windowsHide: true, signal: signal || void 0 });
       currentIn = stepOut;
     }
     const durationSec = await probeMediaDurationSec(outMp4Path);
@@ -29758,7 +29879,7 @@ async function probeMediaDurationSec(filePath) {
     const { stdout } = await execFileAsync2(
       ffprobe,
       ["-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", filePath],
-      { timeout: 1e4, env: { ...process.env, PATH: getEnhancedPath() } }
+      { timeout: 1e4, windowsHide: true, env: { ...process.env, PATH: getEnhancedPath() } }
     );
     const val = Number.parseFloat(stdout.trim());
     return Number.isFinite(val) && val > 0 ? val : null;
@@ -29890,7 +30011,7 @@ async function rasterizeSvgToPng(svgPath, outPngPath, width = 1280, height = 768
         `--screenshot=${tmpPng}`,
         (0, import_node_url.pathToFileURL)(tmpHtml).href
       ],
-      { timeout: 3e4, maxBuffer: 4 * 1024 * 1024, signal: signal || void 0 }
+      { timeout: 3e4, maxBuffer: 4 * 1024 * 1024, windowsHide: true, signal: signal || void 0 }
     );
     const closed = new Promise((resolve) => capture.child.once("close", resolve));
     try {
@@ -29964,7 +30085,7 @@ async function renderKineticClip({
       "+faststart",
       outMp4Path
     ],
-    { timeout: 12e4, maxBuffer: 8 * 1024 * 1024, signal: signal || void 0 }
+    { timeout: 12e4, maxBuffer: 8 * 1024 * 1024, windowsHide: true, signal: signal || void 0 }
   );
   return { ok: true, outPath: outMp4Path, width: w, height: h, durationSec, fps };
 }
@@ -29975,7 +30096,7 @@ async function probeHasAudioStream(filePath) {
     const { stdout } = await execFileAsync2(
       ffprobe,
       ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_type", "-of", "default=noprint_wrappers=1:nokey=1", filePath],
-      { timeout: 1e4, env: { ...process.env, PATH: getEnhancedPath() } }
+      { timeout: 1e4, windowsHide: true, env: { ...process.env, PATH: getEnhancedPath() } }
     );
     return stdout.trim().toLowerCase().includes("audio");
   } catch {
@@ -30089,7 +30210,7 @@ async function buildSceneTimelineVideo({
               "192k",
               segPath
             ],
-            { timeout: 12e4, signal: signal || void 0 }
+            { timeout: 12e4, windowsHide: true, signal: signal || void 0 }
           );
         }
       } else {
@@ -30168,7 +30289,7 @@ async function buildSceneTimelineVideo({
             segPath
           );
         }
-        await execFileAsync2(ffmpegBin, ffArgs, { timeout: 12e4, signal: signal || void 0 });
+        await execFileAsync2(ffmpegBin, ffArgs, { timeout: 12e4, windowsHide: true, signal: signal || void 0 });
       }
       const probedDur = await probeMediaDurationSec(segPath);
       normalized.push({ path: segPath, durationSec: probedDur || targetDur });
@@ -30210,7 +30331,7 @@ async function buildSceneTimelineVideo({
         import_node_fs7.default.writeFileSync(listFile, normalized.map((s) => `file '${s.path.replace(/'/g, "'\\''")}'`).join("\n"), "utf8");
         args.push("-f", "concat", "-safe", "0", "-i", listFile, "-c", "copy", stitchedPath);
       }
-      await execFileAsync2(ffmpegBin, args, { timeout: 18e4, signal: signal || void 0 });
+      await execFileAsync2(ffmpegBin, args, { timeout: 18e4, windowsHide: true, signal: signal || void 0 });
     }
     const hasBgm = Boolean(bgmPath && import_node_fs7.default.existsSync(bgmPath));
     const hasVoice = Boolean(voicePath && import_node_fs7.default.existsSync(voicePath));
@@ -30275,7 +30396,7 @@ async function buildSceneTimelineVideo({
         "+faststart",
         outMp4Path
       );
-      await execFileAsync2(ffmpegBin, mixArgs, { timeout: 12e4, signal: signal || void 0 });
+      await execFileAsync2(ffmpegBin, mixArgs, { timeout: 12e4, windowsHide: true, signal: signal || void 0 });
     }
     const measured = await probeMediaDurationSec(outMp4Path);
     const estDur = normalized.reduce((s, x) => s + x.durationSec, 0) - Math.max(0, normalized.length - 1) * Math.min(transitionSec, 0.8);
@@ -30772,7 +30893,7 @@ async function runMediaTranscribe(pluginConfigPath, { mediaPath, language = "", 
             "64k",
             extractedAudio
           ],
-          { timeout: 9e4, signal: signal || void 0, env: { ...process.env, PATH: getEnhancedPath() } }
+          { timeout: 9e4, windowsHide: true, signal: signal || void 0, env: { ...process.env, PATH: getEnhancedPath() } }
         );
       } catch (err) {
         const msg = err?.stderr || err?.message || String(err);
@@ -32700,6 +32821,7 @@ function runSubprocessScript(entryPath, contextPath, { timeoutMs = 24e4, signal 
         timeout: timeoutMs,
         maxBuffer: 16 * 1024 * 1024,
         env: buildMinimalScriptEnv(),
+        windowsHide: true,
         signal: signal || void 0
       },
       (err, stdout, stderr) => {
@@ -33458,7 +33580,7 @@ async function executeFlowPack({
                 "rgb24",
                 "-"
               ],
-              { timeout: 8e3, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] }
+              { timeout: 8e3, maxBuffer: 64 * 1024 * 1024, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }
             );
             if (!Buffer.isBuffer(decodedFrame) || decodedFrame.length < 3) {
               valid = false;
@@ -34948,7 +35070,7 @@ var import_node_path15 = __toESM(require("node:path"), 1);
 var import_node_crypto8 = require("node:crypto");
 var import_node_util6 = require("node:util");
 var import_yauzl = __toESM(require_yauzl(), 1);
-var repository = "ZSeven-W/craft-flow";
+var repository = "906222304/craft-flow";
 var api = "https://api.github.com/repos/" + repository + "/releases?per_page=50";
 var releasesPage = "https://github.com/" + repository + "/releases";
 var sha = (data) => (0, import_node_crypto8.createHash)("sha256").update(data).digest("hex");
@@ -44457,7 +44579,7 @@ async function performExport({ projectId, kind, targetDir, filename, dataUrl, sv
             "192k",
             tmpPath
           ],
-          { timeout: 12e4, stdio: ["ignore", "pipe", "pipe"] }
+          { timeout: 12e4, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }
         );
       } catch (ffErr) {
         const msg = String(ffErr?.stderr || ffErr?.message || ffErr).trim().slice(0, 240);

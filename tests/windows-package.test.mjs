@@ -4,11 +4,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {execFileSync,spawnSync} from "node:child_process";
+import {execFileSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
+import {buildDeterministicZip,readZipEntries} from "../scripts/package-windows.mjs";
 
 const root=fileURLToPath(new URL("../",import.meta.url));
-const supported=["bash","zip","unzip"].every(command=>!spawnSync(command,["--version"],{stdio:"ignore"}).error);
 
 // Markdown escapes the dot in `\.gemini` outside code. File Explorer needs
 // every separator, including the first one immediately after %USERPROFILE%.
@@ -47,7 +47,7 @@ function exeHeader(machine=0x8664) {
   return data;
 }
 
-test("Windows preview includes only the selected x64 helpers and Windows instructions, validates isolated startup and preserves the last good archive",{skip:!supported},t=>{
+test("Windows preview includes only the selected x64 helpers and Windows instructions, validates isolated startup and preserves the last good archive",async t=>{
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),"cf-win-package-"));
   t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
   const cwd=path.join(tmp,"checkout");
@@ -61,6 +61,7 @@ test("Windows preview includes only the selected x64 helpers and Windows instruc
     "scripts/package-membership.sh","scripts/package-windows.mjs"]) {
     fs.cpSync(path.join(root,name),path.join(cwd,name),{recursive:true,filter:src=>path.basename(src)!=="windows"});
   }
+  fs.symlinkSync(path.join(root,"node_modules"),path.join(cwd,"node_modules"),"junction");
   const helperDir=path.join(cwd,"dist/windows");
   const ui=path.join(helperDir,"flow-ui.exe");
   const media=path.join(helperDir,"flow-media.exe");
@@ -78,7 +79,7 @@ test("Windows preview includes only the selected x64 helpers and Windows instruc
   const sums=path.join(dest,"SHA256.txt");
   const expectedDigest=createHash("sha256").update(bytes).digest("hex")+"  "+path.basename(zip)+"\n";
   assert.equal(fs.readFileSync(sums,"utf8"),expectedDigest);
-  const entries=run("unzip","-Z1",zip).split("\n");
+  const {names:entries,map}=await readZipEntries(zip);
   assert.ok(entries.every(s=>s.startsWith("craft-flow/")));
   assert.deepEqual(entries.filter(s=>s.endsWith(".exe")).sort(),[
     "craft-flow/dist/windows/flow-media.exe","craft-flow/dist/windows/flow-ui.exe"
@@ -86,7 +87,7 @@ test("Windows preview includes only the selected x64 helpers and Windows instruc
   assert.ok(!entries.some(s=>/debug|\.env|node_modules|flow-link|FLOW_QUICKSTART/.test(s)));
   assert.ok(entries.includes("craft-flow/docs/WINDOWS_VERIFY.md"));
   assert.ok(entries.includes("craft-flow/verify-windows.ps1"));
-  const read=name=>run("unzip","-p",zip,"craft-flow/"+name);
+  const read=name=>map.get("craft-flow/"+name).toString("utf8");
   const guide=read("README.md");
   const plain=read("00-START-HERE.txt");
   const checks=read("docs/WINDOWS_VERIFY.md");
@@ -109,10 +110,10 @@ test("Windows preview includes only the selected x64 helpers and Windows instruc
   // Synthetic PE certificate-directory layout only, no executable code or trust.
   const compared=path.join(tmp,"layout.zip");
   const compare=()=>run(process.execPath,path.join(root,"scripts/compare-windows-package.mjs"),zip,compared);
-  run("unzip","-oq",zip,"-d",cwd);
+  const mutatedMap=new Map(map);
   const change=(name,data)=>{
-    fs.writeFileSync(path.join(cwd,"craft-flow",name),data);
-    run("zip","-X","-q",compared,"craft-flow/"+name);
+    mutatedMap.set("craft-flow/"+name,Buffer.isBuffer(data)?data:Buffer.from(data));
+    fs.writeFileSync(compared,buildDeterministicZip(Array.from(mutatedMap)));
   };
   fs.copyFileSync(zip,compared);
   assert.throws(compare);
@@ -125,11 +126,12 @@ test("Windows preview includes only the selected x64 helpers and Windows instruc
   layout.writeUInt32LE(91,0x98+64);
   for(const name of ["flow-ui","flow-media"])change("dist/windows/"+name+".exe",layout);
   assert.match(compare(),/Verify Windows trust separately/);
-  const intact=fs.readFileSync(compared);
+  const intact=new Map(mutatedMap);
   layout[425]=99;
   change("dist/windows/flow-ui.exe",layout);
   assert.throws(compare,/Unexpected executable change/);
-  fs.writeFileSync(compared,intact);
+  mutatedMap.clear();
+  for(const [k,v] of intact)mutatedMap.set(k,v);
   change("README.md",guide+"different");
   assert.throws(compare,/Unexpected change in README/);
   fs.writeFileSync(sums,"separate product");
@@ -150,12 +152,17 @@ test("Windows preview includes only the selected x64 helpers and Windows instruc
   fs.unlinkSync(ui);
   assert.throws(()=>pack(dest),/flow-ui\.exe/);
   unchanged();
-  fs.symlinkSync(media,ui);
-  assert.throws(()=>pack(dest),/symlink/);
-  unchanged();
-  fs.unlinkSync(ui);
+  try{
+    fs.symlinkSync(media,ui);
+    assert.throws(()=>pack(dest),/symlink/);
+    unchanged();
+    fs.unlinkSync(ui);
+  }catch(err){
+    if(err.code!=="EPERM")throw err;
+  }
   fs.writeFileSync(ui,exeHeader());
-  fs.writeFileSync(path.join(cwd,"debug-file"),"outside release");
-  run("zip","-q",zip,"debug-file");
+  const badMap=new Map(map);
+  badMap.set("debug-file",Buffer.from("outside release"));
+  fs.writeFileSync(zip,buildDeterministicZip(Array.from(badMap)));
   assert.throws(()=>pack("--verify",zip),/Unexpected ZIP contents/);
 });

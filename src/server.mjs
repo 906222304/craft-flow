@@ -2523,7 +2523,7 @@ async function performExport({ projectId, kind, targetDir, filename, dataUrl, sv
             "192k",
             tmpPath,
           ],
-          { timeout: 120_000, stdio: ["ignore", "pipe", "pipe"] }
+          { timeout: 120_000, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }
         );
       } catch (ffErr) {
         const msg = String(ffErr?.stderr || ffErr?.message || ffErr).trim().slice(0, 240);

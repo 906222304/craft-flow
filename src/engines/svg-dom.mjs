@@ -949,7 +949,7 @@ export function patchSvgDocument(svgXml, operations = []) {
       t.setAttribute("font-size", String(op.fontSize ?? 56));
       t.setAttribute("font-weight", String(op.fontWeight ?? "700"));
       if (op.letterSpacing !== undefined) t.setAttribute("letter-spacing", String(op.letterSpacing));
-      t.setAttribute("font-family", String(op.fontFamily || "'Space Grotesk', 'PingFang SC', sans-serif"));
+      t.setAttribute("font-family", String(op.fontFamily || "'Space Grotesk', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif"));
       t.setAttribute("fill", String(op.fill || "#1F1C1A"));
       t.setAttribute("text-rendering", "geometricPrecision");
       t.textContent = textVal;

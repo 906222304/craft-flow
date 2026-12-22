@@ -7,7 +7,7 @@ import yauzl from "yauzl";
 import {proxyFetch} from "./http.mjs";
 import {acquirePackLock} from "./workflows.mjs";
 
-const repository="ZSeven-W/craft-flow";
+const repository="906222304/craft-flow";
 const api="https://api.github.com/repos/"+repository+"/releases?per_page=50";
 const releasesPage="https://github.com/"+repository+"/releases";
 const sha=data=>createHash("sha256").update(data).digest("hex");

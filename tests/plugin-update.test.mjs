@@ -10,7 +10,7 @@ import {createUpdater,selectRelease,releaseBytes,unpackUpdate,verifiedDownload} 
 const hash=b=>createHash("sha256").update(b).digest("hex");
 const zipAvailable=!spawnSync("zip",["-v"],{stdio:"ignore"}).error;
 const config=fs.readFileSync(new URL("../mcp_config.json",import.meta.url));
-const api="https://api.github.com/repos/ZSeven-W/craft-flow/releases?per_page=50";
+const api="https://api.github.com/repos/906222304/craft-flow/releases?per_page=50";
 
 function release(channel="preview",version="0.10.0",zip=Buffer.from("package")) {
   const win=channel==="win",stable=channel==="stable";
@@ -19,7 +19,7 @@ function release(channel="preview",version="0.10.0",zip=Buffer.from("package")) 
   const sums=Buffer.from(hash(zip)+"  "+file+"\n");
   const data=new Map();
   const asset=(name,bytes)=>{
-    const browser_download_url="https://github.com/ZSeven-W/craft-flow/releases/download/"+tag_name+"/"+name;
+    const browser_download_url="https://github.com/906222304/craft-flow/releases/download/"+tag_name+"/"+name;
     data.set(browser_download_url,bytes);
     return {name,state:"uploaded",browser_download_url,size:bytes.length,digest:"sha256:"+hash(bytes)};
   };
@@ -225,13 +225,13 @@ test("Mac stable upgrades verify the two-file checksum manifest and refuse a pre
 });
 
 function webFixture({row,data},change=s=>s){
-  const base="https://github.com/ZSeven-W/craft-flow/releases",tag=row.tag_name;
+  const base="https://github.com/906222304/craft-flow/releases",tag=row.tag_name;
   const calls=[];
   const get=async url=>{
     calls.push(url);
     if(url===api)throw Object.assign(new Error(),{updateReason:"limit"});
     if(url===base)return Buffer.from('<section id="release-'+tag+'" data-release-anchor="release-'+tag+'">'+
-      '<a href="/ZSeven-W/craft-flow/releases/tag/'+tag+'"><span>'+(row.prerelease?"Pre-release":"Latest")+'</span></a>'+
+      '<a href="/906222304/craft-flow/releases/tag/'+tag+'"><span>'+(row.prerelease?"Pre-release":"Latest")+'</span></a>'+
       '<include-fragment src="'+base+'/expanded_assets/'+tag+'"></include-fragment></section>');
     if(url===base+"/expanded_assets/"+tag)return Buffer.from(change(row.assets.map(a=>
       '<li class="asset"><a href="'+new URL(a.browser_download_url).pathname+'"></a>'+

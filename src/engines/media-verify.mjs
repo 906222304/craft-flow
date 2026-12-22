@@ -304,7 +304,7 @@ export function verifyOneVideoFrameDecode(filePath, ffmpegPath) {
         "rgb24",
         "-",
       ],
-      { timeout: 12_000, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] }
+      { timeout: 12_000, maxBuffer: 64 * 1024 * 1024, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }
     );
     if (!Buffer.isBuffer(frame) || frame.length < 3) {
       return { ok: false, reason: "FFmpeg 未能解码出任何视频像素帧" };
@@ -336,7 +336,7 @@ export function probeVideoStreams(filePath, ffprobePath) {
         "json",
         filePath,
       ],
-      { timeout: 10_000, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }
+      { timeout: 10_000, encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }
     );
     const parsed = JSON.parse(out || "{}");
     const formatName = String(parsed?.format?.format_name || "");

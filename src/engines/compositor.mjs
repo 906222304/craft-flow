@@ -396,6 +396,7 @@ async function runPythonJson(script, payload, timeout = 120_000, { signal = null
     timeout,
     signal: signal || undefined,
     env: { ...process.env, PATH: getEnhancedPath() },
+    windowsHide: true,
   });
   // Guard stdin against EPIPE so a fast Python failure never crashes the MCP server!
   if (childPromise.child?.stdin) {
@@ -577,7 +578,7 @@ async function probeVideoDimensions(filePath) {
         "json",
         filePath,
       ],
-      { timeout: 10_000, env: { ...process.env, PATH: getEnhancedPath() } }
+      { timeout: 10_000, windowsHide: true, env: { ...process.env, PATH: getEnhancedPath() } }
     );
     const parsed = JSON.parse(stdout);
     const st = parsed?.streams?.[0];
@@ -704,7 +705,7 @@ export async function burnSubtitlesIntoVideo({
         "+faststart",
         stepOut
       );
-      await execFileAsync(ffmpegBin, ffArgs, { timeout: 180_000, signal: signal || undefined });
+      await execFileAsync(ffmpegBin, ffArgs, { timeout: 180_000, windowsHide: true, signal: signal || undefined });
       currentIn = stepOut;
     }
 
@@ -733,7 +734,7 @@ export async function probeMediaDurationSec(filePath) {
     const { stdout } = await execFileAsync(
       ffprobe,
       ["-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", filePath],
-      { timeout: 10_000, env: { ...process.env, PATH: getEnhancedPath() } }
+      { timeout: 10_000, windowsHide: true, env: { ...process.env, PATH: getEnhancedPath() } }
     );
     const val = Number.parseFloat(stdout.trim());
     return Number.isFinite(val) && val > 0 ? val : null;
@@ -883,7 +884,7 @@ export async function rasterizeSvgToPng(svgPath, outPngPath, width = 1280, heigh
         `--screenshot=${tmpPng}`,
         pathToFileURL(tmpHtml).href,
       ],
-      { timeout: 30_000, maxBuffer: 4 * 1024 * 1024, signal: signal || undefined }
+      { timeout: 30_000, maxBuffer: 4 * 1024 * 1024, windowsHide: true, signal: signal || undefined }
     );
     // An abort can reject execFile before Chrome has stopped writing its profile.
     const closed = new Promise((resolve) => capture.child.once("close", resolve));
@@ -970,7 +971,7 @@ export async function renderKineticClip({
       "+faststart",
       outMp4Path,
     ],
-    { timeout: 120_000, maxBuffer: 8 * 1024 * 1024, signal: signal || undefined }
+    { timeout: 120_000, maxBuffer: 8 * 1024 * 1024, windowsHide: true, signal: signal || undefined }
   );
 
   return { ok: true, outPath: outMp4Path, width: w, height: h, durationSec, fps };
@@ -983,7 +984,7 @@ async function probeHasAudioStream(filePath) {
     const { stdout } = await execFileAsync(
       ffprobe,
       ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_type", "-of", "default=noprint_wrappers=1:nokey=1", filePath],
-      { timeout: 10_000, env: { ...process.env, PATH: getEnhancedPath() } }
+      { timeout: 10_000, windowsHide: true, env: { ...process.env, PATH: getEnhancedPath() } }
     );
     return stdout.trim().toLowerCase().includes("audio");
   } catch {
@@ -1114,7 +1115,7 @@ export async function buildSceneTimelineVideo({
               "192k",
               segPath,
             ],
-            { timeout: 120_000, signal: signal || undefined }
+            { timeout: 120_000, windowsHide: true, signal: signal || undefined }
           );
         }
       } else {
@@ -1193,7 +1194,7 @@ export async function buildSceneTimelineVideo({
             segPath
           );
         }
-        await execFileAsync(ffmpegBin, ffArgs, { timeout: 120_000, signal: signal || undefined });
+        await execFileAsync(ffmpegBin, ffArgs, { timeout: 120_000, windowsHide: true, signal: signal || undefined });
       }
       const probedDur = await probeMediaDurationSec(segPath);
       normalized.push({ path: segPath, durationSec: probedDur || targetDur });
@@ -1236,7 +1237,7 @@ export async function buildSceneTimelineVideo({
         fs.writeFileSync(listFile, normalized.map((s) => `file '${s.path.replace(/'/g, "'\\''")}'`).join("\n"), "utf8");
         args.push("-f", "concat", "-safe", "0", "-i", listFile, "-c", "copy", stitchedPath);
       }
-      await execFileAsync(ffmpegBin, args, { timeout: 180_000, signal: signal || undefined });
+      await execFileAsync(ffmpegBin, args, { timeout: 180_000, windowsHide: true, signal: signal || undefined });
     }
 
     const hasBgm = Boolean(bgmPath && fs.existsSync(bgmPath));
@@ -1308,7 +1309,7 @@ export async function buildSceneTimelineVideo({
         "+faststart",
         outMp4Path
       );
-      await execFileAsync(ffmpegBin, mixArgs, { timeout: 120_000, signal: signal || undefined });
+      await execFileAsync(ffmpegBin, mixArgs, { timeout: 120_000, windowsHide: true, signal: signal || undefined });
     }
 
     const measured = await probeMediaDurationSec(outMp4Path);

@@ -1201,6 +1201,7 @@ function runSubprocessScript(entryPath, contextPath, { timeoutMs = 240_000, sign
         timeout: timeoutMs,
         maxBuffer: 16 * 1024 * 1024,
         env: buildMinimalScriptEnv(),
+        windowsHide: true,
         signal: signal || undefined,
       },
       (err, stdout, stderr) => {
@@ -2031,7 +2032,7 @@ export async function executeFlowPack({
               "rgb24",
               "-",
             ],
-            { timeout: 8000, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] }
+            { timeout: 8000, maxBuffer: 64 * 1024 * 1024, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }
           );
           if (!Buffer.isBuffer(decodedFrame) || decodedFrame.length < 3) {
             valid = false;

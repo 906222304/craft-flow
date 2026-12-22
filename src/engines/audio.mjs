@@ -317,7 +317,7 @@ export async function runMediaTranscribe(
             "64k",
             extractedAudio,
           ],
-          { timeout: 90_000, signal: signal || undefined, env: { ...process.env, PATH: getEnhancedPath() } }
+          { timeout: 90_000, windowsHide: true, signal: signal || undefined, env: { ...process.env, PATH: getEnhancedPath() } }
         );
       } catch (err) {
         const msg = err?.stderr || err?.message || String(err);

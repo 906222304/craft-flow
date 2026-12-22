@@ -5,6 +5,98 @@ import { execFileSync } from "node:child_process";
 
 const DEFAULT_MAX_BYTES = 64 * 1024 * 1024;
 let cachedMacProxy = { checkedAt: 0, url: "" };
+let cachedWinProxy = { checkedAt: 0, url: "", override: "" };
+
+export function parseWindowsProxyServer(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  const normalize = (value) => {
+    const v = String(value || "").trim();
+    if (!v) return "";
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(v)) {
+      // requestViaHttpProxy only supports standard HTTP CONNECT (`http://`).
+      if (!/^http:\/\//i.test(v)) return "";
+      try {
+        const u = new URL(v);
+        return u.hostname ? `http://${u.host}` : "";
+      } catch {
+        return "";
+      }
+    }
+    if (/^socks/i.test(v)) return "";
+    try {
+      const u = new URL(`http://${v}`);
+      return u.hostname ? `http://${u.host}` : "";
+    } catch {
+      return "";
+    }
+  };
+  if (s.includes("=")) {
+    const map = {};
+    for (const part of s.split(";")) {
+      const eq = part.indexOf("=");
+      if (eq <= 0) continue;
+      const key = part.slice(0, eq).trim().toLowerCase();
+      const val = part.slice(eq + 1).trim();
+      if (key && val) map[key] = val;
+    }
+    return normalize(map.https) || normalize(map.http) || "";
+  }
+  return normalize(s);
+}
+
+export function matchesWindowsProxyOverride(hostname, overrideRaw) {
+  const raw = String(overrideRaw || "").trim();
+  if (!raw) return false;
+  const host = String(hostname || "").toLowerCase();
+  if (!host) return false;
+  for (const part of raw.split(";")) {
+    let rule = part.trim().toLowerCase();
+    if (!rule) continue;
+    if (rule === "<local>") {
+      if (!host.includes(".")) return true;
+      continue;
+    }
+    if (rule === "*") return true;
+    // Strip optional scheme:// prefix and trailing :port / path from Windows ProxyOverride rules.
+    rule = rule.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "").replace(/\/.*$/, "").replace(/:\d+$/, "");
+    if (!rule) continue;
+    const escaped = rule.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
+    try {
+      if (new RegExp(`^${escaped}$`, "i").test(host)) return true;
+    } catch {}
+  }
+  return false;
+}
+
+function detectWindowsSystemProxy(hostname) {
+  if (process.platform !== "win32") return "";
+  const now = Date.now();
+  if (now - cachedWinProxy.checkedAt >= 60_000) {
+    let url = "";
+    let override = "";
+    try {
+      const out = execFileSync(
+        "reg.exe",
+        ["query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings"],
+        { encoding: "utf8", timeout: 1500, windowsHide: true }
+      );
+      if (/ProxyEnable\s+REG_DWORD\s+0x0*1\b/i.test(out)) {
+        const serverMatch = out.match(/ProxyServer\s+REG_SZ\s+([^\r\n]+)/i);
+        const overrideMatch = out.match(/ProxyOverride\s+REG_SZ\s+([^\r\n]+)/i);
+        url = parseWindowsProxyServer(serverMatch?.[1] || "");
+        override = (overrideMatch?.[1] || "").trim();
+      }
+    } catch {
+      url = "";
+      override = "";
+    }
+    cachedWinProxy = { checkedAt: now, url, override };
+  }
+  if (!cachedWinProxy.url) return "";
+  if (matchesWindowsProxyOverride(hostname, cachedWinProxy.override)) return "";
+  return cachedWinProxy.url;
+}
 
 function detectMacSystemProxy() {
   if (process.platform !== "darwin") return "";
@@ -69,7 +161,7 @@ export function resolveProxyUrl(targetUrl) {
   if (envProxy && /^https?:\/\//i.test(envProxy.trim())) {
     return envProxy.trim();
   }
-  return detectMacSystemProxy();
+  return process.platform === "win32" ? detectWindowsSystemProxy(u.hostname) : detectMacSystemProxy();
 }
 
 function hasAuthHeaders(headers) {

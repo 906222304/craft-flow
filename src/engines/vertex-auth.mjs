@@ -41,8 +41,17 @@ function isExecutableFile(p) {
 
 export function findGcloudBinary() {
   const home = os.homedir();
+  const winSdkCandidates =
+    process.platform === "win32"
+      ? [
+          process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, "Google", "Cloud SDK", "google-cloud-sdk", "bin", "gcloud.cmd"),
+          process.env.ProgramFiles && path.join(process.env.ProgramFiles, "Google", "Cloud SDK", "google-cloud-sdk", "bin", "gcloud.cmd"),
+          process.env["ProgramFiles(x86)"] && path.join(process.env["ProgramFiles(x86)"], "Google", "Cloud SDK", "google-cloud-sdk", "bin", "gcloud.cmd"),
+        ]
+      : [];
   const candidates = [
     process.env.CRAFT_FLOW_GCLOUD,
+    ...winSdkCandidates,
     "/opt/homebrew/bin/gcloud",
     "/usr/local/bin/gcloud",
     "/opt/homebrew/share/google-cloud-sdk/bin/gcloud",
@@ -59,6 +68,35 @@ export function findGcloudBinary() {
     if (isExecutableFile(c)) return path.resolve(c);
   }
   return null;
+}
+
+export function buildGcloudCommand(gcloudBin, args, platform = process.platform) {
+  if (!Array.isArray(args) || !args.every((a) => typeof a === "string" && /^[a-z0-9-]+$/i.test(a))) {
+    throw new Error("Invalid gcloud CLI argument");
+  }
+  if (platform === "win32" && /\.(?:cmd|bat)$/i.test(String(gcloudBin || ""))) {
+    const bin = String(gcloudBin);
+    if (/[&|<>^%"!\r\n]/.test(bin)) {
+      throw new Error("Invalid gcloud executable path");
+    }
+    const comspec = process.env.ComSpec || "cmd.exe";
+    // Outer quotes prevent `cmd.exe /s /c` from stripping the quotes around a path containing spaces.
+    return {
+      cmd: comspec,
+      args: ["/d", "/s", "/c", `""${bin}" ${args.join(" ")}"`],
+      windowsVerbatimArguments: true,
+    };
+  }
+  return { cmd: gcloudBin, args, windowsVerbatimArguments: false };
+}
+
+export async function execGcloud(gcloudBin, args, options = {}, run = execFileAsync) {
+  const spec = buildGcloudCommand(gcloudBin, args);
+  return run(spec.cmd, spec.args, {
+    ...options,
+    windowsHide: true,
+    ...(spec.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}),
+  });
 }
 
 export function resolveUserOauthAdcPath() {
@@ -421,11 +459,15 @@ export async function getVertexAccessToken({ signal = null, tokenEndpointOverrid
   // Fallback for service_account / external_account / impersonated_service_account via official gcloud CLI
   const gcloudBin = findGcloudBinary();
   if (!gcloudBin) {
+    const hint =
+      process.platform === "win32"
+        ? "https://cloud.google.com/sdk/docs/install 或 winget install Google.CloudSDK"
+        : "brew install --cask google-cloud-sdk";
     throw new Error(
-      `当前 ADC 凭证类型为 ${parsed?.type || "未知"}，需要本机安装 gcloud CLI 签发访问令牌（brew install --cask google-cloud-sdk），或重新使用标准 OAuth 执行 gcloud auth application-default login。`
+      `当前 ADC 凭证类型为 ${parsed?.type || "未知"}，需要本机安装 gcloud CLI 签发访问令牌（${hint}），或重新使用标准 OAuth 执行 gcloud auth application-default login。`
     );
   }
-  const { stdout } = await execFileAsync(gcloudBin, ["auth", "application-default", "print-access-token"], {
+  const { stdout } = await execGcloud(gcloudBin, ["auth", "application-default", "print-access-token"], {
     encoding: "utf8",
     timeout: 20_000,
     signal: signal || undefined,
@@ -449,11 +491,15 @@ export async function getVertexAccessToken({ signal = null, tokenEndpointOverrid
 export async function runInteractiveVertexAdcLogin({ signal = null } = {}) {
   const gcloudBin = findGcloudBinary();
   if (!gcloudBin) {
+    const hint =
+      process.platform === "win32"
+        ? "Windows: https://cloud.google.com/sdk/docs/install 或 winget install Google.CloudSDK"
+        : "macOS: brew install --cask google-cloud-sdk";
     throw new Error(
-      "未检测到 Google Cloud CLI（gcloud）。请先安装（macOS: brew install --cask google-cloud-sdk），再点击登录或在终端执行：gcloud auth application-default login"
+      `未检测到 Google Cloud CLI（gcloud）。请先安装（${hint}），再点击登录或在终端执行：gcloud auth application-default login`
     );
   }
-  await execFileAsync(gcloudBin, ["auth", "application-default", "login"], {
+  await execGcloud(gcloudBin, ["auth", "application-default", "login"], {
     encoding: "utf8",
     timeout: 180_000,
     signal: signal || undefined,
