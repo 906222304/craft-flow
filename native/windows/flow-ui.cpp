@@ -173,7 +173,16 @@ const Browser *matchBrowser(const vector<Browser> &browsers, const wchar_t *exec
   return nullptr;
 }
 
-enum class Route { Other, Home, Project, Music };
+enum class Route { Other, Home, Project, ProjectChat, Music };
+bool isUuid(const wstring &s, size_t pos) {
+  if (s.size() < pos + 36) return false;
+  for (size_t i = 0; i < 36; i++) {
+    wchar_t c = s[pos + i];
+    bool dash = (i == 8 || i == 13 || i == 18 || i == 23);
+    if (dash ? c != L'-' : !((c >= L'0' && c <= L'9') || (c >= L'a' && c <= L'f'))) return false;
+  }
+  return true;
+}
 Route route(const wstring &url) {
   const wstring music = L"https://www.flowmusic.app/session/";
   const bool session = url.compare(0, music.size(), music) == 0;
@@ -192,16 +201,22 @@ Route route(const wstring &url) {
     if (url.compare(pos, 8, L"project/") != 0) return Route::Other;
     pos += 8;
   }
-  if (url.size() < pos + 36) return Route::Other;
+  if (!isUuid(url, pos)) return Route::Other;
   size_t end = pos + 36;
   if (end < url.size() && url[end] == L'/') ++end;
+  if (!session && url.compare(end, 5, L"chat/") == 0) {
+    const size_t chat = end + 5;
+    if (url.compare(chat, wstring::npos, L"new") == 0 || url.compare(chat, wstring::npos, L"new/") == 0)
+      return Route::ProjectChat;
+    if (isUuid(url, chat)) {
+      size_t chatEnd = chat + 36;
+      if (chatEnd < url.size() && url[chatEnd] == L'/') ++chatEnd;
+      if (chatEnd == url.size()) return Route::ProjectChat;
+    }
+    return Route::Other;
+  }
   if (session && url.size() == end + 7 && url.compare(end, 7, L"?t=true") == 0) end += 7;
   if (url.size() != end) return Route::Other;
-  for (size_t i = 0; i < 36; i++) {
-    wchar_t c = url[pos + i];
-    bool dash = (i == 8 || i == 13 || i == 18 || i == 23);
-    if (dash ? c != L'-' : !((c >= L'0' && c <= L'9') || (c >= L'a' && c <= L'f'))) return Route::Other;
-  }
   return session ? Route::Music : Route::Project;
 }
 
@@ -667,10 +682,12 @@ struct Snapshot {
     // The new sidebar uses an editable project name. Use the verified web
     // document's accessible title, never a window caption or arbitrary edit.
     Bstr caption;
-    if (route(doc.url) == Route::Project && SUCCEEDED(doc.element->get_CurrentName(&caption.p))) {
-      const auto title = caption.str();
-      if (title.size() <= 340 && (title.compare(0, 14, L"Google Flow - ") == 0 || title.find(L"Google Flow：") == 0))
-        out += "\"documentTitle\":" + quote(title) + ",";
+    if (route(doc.url) == Route::Project || route(doc.url) == Route::ProjectChat) {
+      if (SUCCEEDED(doc.element->get_CurrentName(&caption.p))) {
+        const auto title = caption.str();
+        if (title.size() <= 340 && (title.compare(0, 14, L"Google Flow - ") == 0 || title.find(L"Google Flow：") == 0))
+          out += "\"documentTitle\":" + quote(title) + ",";
+      }
     }
     out += "\"nodes\":[";
     for (auto &id : order) {
@@ -692,30 +709,120 @@ bool createButton(const wstring &name) {
 bool generateButton(const wstring &name) {
   return equalAny(name, {L"Start generation",L"开始生成",L"開始生成"});
 }
+bool allMediaLink(const wstring &name) {
+  return equalAny(name, {L"All media",L"所有媒体",L"全部媒体",L"所有媒體",L"全部媒體",L"所有素材",L"全部素材"});
+}
+bool addMediaButton(const wstring &name) {
+  return equalAny(name, {L"Add media to prompt",L"Add media",L"Add ingredients",
+    L"在提示框中添加素材",L"在提示詞框中新增素材",L"添加素材",L"新增素材"});
+}
+bool uploadButton(const wstring &name) {
+  return equalAny(name, {L"Upload media",L"Upload",L"上传媒体",L"上传",L"上傳媒體",L"上傳"});
+}
+bool aspectTrigger(const wstring &name) {
+  for (auto *prefix : {L"Aspect ratio:",L"Aspect ratio：",L"宽高比:",L"宽高比：",L"画幅:",L"画幅：",
+                       L"長寬比:",L"長寬比：",L"寬高比:",L"寬高比：",L"畫幅:",L"畫幅：",L"顯示比例:",L"顯示比例："}) {
+    if (_wcsnicmp(name.c_str(), prefix, wcslen(prefix)) == 0) return true;
+  }
+  return false;
+}
+bool aspectChoice(const wstring &name) {
+  const auto colon = name.find(L':');
+  if (colon == wstring::npos || colon == 0 || colon > 2) return false;
+  for (size_t i = 0; i < colon; ++i) if (name[i] < L'0' || name[i] > L'9') return false;
+  size_t i = colon + 1;
+  while (i < name.size() && name[i] >= L'0' && name[i] <= L'9') ++i;
+  if (i == colon + 1 || i - (colon + 1) > 2) return false;
+  return i == name.size() || name[i] == L' ';
+}
+bool resolutionChoice(const wstring &name) {
+  return equalAny(name, {L"1K", L"2K", L"4K"});
+}
+bool allowedImageFile(const wstring &filePath) {
+  if (filePath.size() < 8 || filePath.size() > 512) return false;
+  const bool drive = ((filePath[0] >= L'A' && filePath[0] <= L'Z') || (filePath[0] >= L'a' && filePath[0] <= L'z')) &&
+    filePath[1] == L':' && filePath[2] == L'\\';
+  if (!drive || filePath.find(L':', 2) != wstring::npos) return false;
+  const wchar_t root[] = {filePath[0], L':', L'\\', 0};
+  const UINT driveType = GetDriveTypeW(root);
+  if (driveType != DRIVE_FIXED && driveType != DRIVE_REMOVABLE) return false;
+  const auto dot = filePath.rfind(L'.');
+  if (dot == wstring::npos) return false;
+  const wstring ext = filePath.substr(dot);
+  if (!equalAny(ext, {L".png", L".jpg", L".jpeg", L".webp"})) return false;
+  WIN32_FILE_ATTRIBUTE_DATA data{};
+  if (!GetFileAttributesExW(filePath.c_str(), GetFileExInfoStandard, &data)) return false;
+  if (data.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) return false;
+  const ULONGLONG size = (ULONGLONG(data.nFileSizeHigh) << 32) | data.nFileSizeLow;
+  return size > 0 && size <= 32ull * 1024 * 1024;
+}
+HWND findFileDialog(HWND ownerHwnd, DWORD pid) {
+  struct State { HWND owner; DWORD pid; HWND found; } state{ownerHwnd, pid, nullptr};
+  EnumWindows([](HWND hwnd, LPARAM ctx) -> BOOL {
+    auto &s = *reinterpret_cast<State *>(ctx);
+    if (!IsWindowVisible(hwnd)) return TRUE;
+    DWORD wp = 0;
+    GetWindowThreadProcessId(hwnd, &wp);
+    const HWND owner = GetWindow(hwnd, GW_OWNER);
+    // Chrome hosts the Open File dialog in a separate utility process whose GW_OWNER
+    // is the exact browser HWND. Accept owner match first, or same-PID owned/top dialog.
+    if (owner != s.owner && wp != s.pid) return TRUE;
+    wchar_t klass[64]{};
+    if (!GetClassNameW(hwnd, klass, 64) || wcscmp(klass, L"#32770") != 0) return TRUE;
+    HWND comboEx = GetDlgItem(hwnd, 1148);
+    HWND okBtn = GetDlgItem(hwnd, IDOK);
+    if (comboEx && okBtn) { s.found = hwnd; return FALSE; }
+    return TRUE;
+  }, reinterpret_cast<LPARAM>(&state));
+  return state.found;
+}
+bool submitFileDialog(HWND dlg, const wstring &filePath) {
+  HWND comboEx = GetDlgItem(dlg, 1148);
+  if (!comboEx) comboEx = FindWindowExW(dlg, nullptr, L"ComboBoxEx32", nullptr);
+  if (!comboEx) return false;
+  HWND combo = FindWindowExW(comboEx, nullptr, L"ComboBox", nullptr);
+  if (!combo) return false;
+  HWND edit = FindWindowExW(combo, nullptr, L"Edit", nullptr);
+  HWND okBtn = GetDlgItem(dlg, IDOK);
+  if (!edit || !okBtn) return false;
+  SetForegroundWindow(dlg);
+  Sleep(120);
+  SendMessageW(edit, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(filePath.c_str()));
+  Sleep(180);
+  SendMessageW(dlg, WM_COMMAND, MAKEWPARAM(IDOK, BN_CLICKED), reinterpret_cast<LPARAM>(okBtn));
+  for (int i = 0; i < 40; ++i) {
+    Sleep(150);
+    if (!IsWindow(dlg) || !IsWindowVisible(dlg)) return true;
+  }
+  SendMessageW(dlg, WM_COMMAND, MAKEWPARAM(IDCANCEL, BN_CLICKED), 0);
+  return false;
+}
 bool permittedPress(const Node &node, Route scope) {
   const auto type = node.type;
   const auto &role = node.aria, &name = node.name;
   const bool button = type == UIA_ButtonControlTypeId || type == UIA_SplitButtonControlTypeId || role == L"button";
+  const bool link = type == UIA_HyperlinkControlTypeId || role == L"link";
   if (scope == Route::Home) return button && createButton(name);
+  if (scope == Route::ProjectChat) return link && allMediaLink(name);
   if (scope != Route::Project) return false;
-  if (button && generateButton(name)) return true;
+  if (button && (generateButton(name) || addMediaButton(name) || uploadButton(name))) return true;
   if ((button || type == UIA_ComboBoxControlTypeId || role == L"combobox") &&
-      equalAny(name, {L"Account details",L"账号详情",L"帳號詳細資料",L"帳戶詳細資料",
+      (equalAny(name, {L"Account details",L"账号详情",L"帳號詳細資料",L"帳戶詳細資料",
         L"Close account panel",L"关闭账号面板",L"關閉帳號面板",L"關閉帳戶面板",L"選擇帳戶面板",
-        L"Settings trigger",L"生成设置",L"设置触发器",L"生成設定",L"設定觸發器",L"設定觸發條件"})) return true;
-  if ((button || type == UIA_ComboBoxControlTypeId || role == L"combobox") &&
-      equalAny(name, {L"Select model family", L"选择模型系列", L"选择模型",L"選擇模型系列",L"選擇模型",L"選取模型系列"})) return true;
+        L"Settings trigger",L"生成设置",L"设置触发器",L"生成設定",L"設定觸發器",L"設定觸發條件",
+        L"Select model family", L"选择模型系列", L"选择模型",L"選擇模型系列",L"選擇模型",L"選取模型系列"}) ||
+       aspectTrigger(name))) return true;
   if (type == UIA_RadioButtonControlTypeId || role == L"radio") {
     wstring count = name;
     count.erase(std::remove(count.begin(), count.end(), L' '), count.end());
     return equalAny(name, {L"Video",L"视频",L"影片",L"Image",L"图片",L"图像",L"圖片",L"圖像"}) ||
-      equalAny(count, {L"x1",L"×1"});
+      equalAny(count, {L"x1",L"×1"}) || resolutionChoice(name) || aspectChoice(name);
   }
   if (type == UIA_MenuItemControlTypeId || type == UIA_ListItemControlTypeId || role == L"option" ||
       role == L"menuitem" || role == L"menuitemradio" || role == L"menuitemcheckbox") {
     wstring family = name;
     if (family.compare(0, wcslen(L"🍌"), L"🍌") == 0) family.erase(0, family.find_first_not_of(L' ', wcslen(L"🍌")));
-    if (equalAny(family, {L"Nano Banana 3",L"Nano Banana 2",L"Nano Banana Pro",L"Nano Banana",L"Imagen 4",
+    if (equalAny(family, {L"Nano Banana 3",L"Nano Banana 2.1",L"Nano Banana 2 Lite",L"Nano Banana 2",L"Nano Banana Pro",L"Nano Banana",L"Imagen 4",
       L"Omni 1.2 Flash",L"Omni 1.2",L"Veo 3.1",L"Veo 3.1 Fast",L"Veo 3.1 Quality",
       L"Veo 3.1 - Fast",L"Veo 3.1 - Quality",L"Veo 3.1 Lite"}) || equalAny(name, {L"Download",L"下载",L"下載"})) return true;
     // The JS side additionally verifies the exact resolution/label grammar.
@@ -725,6 +832,7 @@ bool permittedPress(const Node &node, Route scope) {
       const wstring rest = name.substr(0,at) + name.substr(at + wcslen(label));
       if (rest.find_first_not_of(L"0123456789kKpP()（） ") == wstring::npos) return true;
     }
+    if (equalAny(name, {L"2K", L"1K", L"4K"}) || aspectChoice(name)) return true;
   }
   return false;
 }
@@ -797,7 +905,8 @@ struct Provider {
         if (out.back() != '[') out += ',';
         out += "{" + window.fields() + ",\"doc\":\"" + doc.id + "\",\"url\":" + quote(doc.url) +
           ",\"front\":" + boolean(candidates.front().hwnd == window.hwnd) +
-          ",\"minimized\":" + boolean(IsIconic(window.hwnd)) + "}";
+          ",\"minimized\":" + boolean(IsIconic(window.hwnd)) +
+          (route(doc.url) == Route::ProjectChat ? ",\"inChat\":true" : "") + "}";
       } catch (const Failure &error) {
         if (!strcmp(error.code,"PERMISSION")) throw;
         incomplete = true;
@@ -1024,6 +1133,30 @@ struct Provider {
       throw;
     }
   }
+  void uploadFile(const vector<wstring> &args) {
+    const string id = utf8(args[4]);
+    const wstring &filePath = args[5];
+    require(allowedImageFile(filePath), "INPUT");
+    const auto prior = std::exchange(last, Snapshot{});
+    require(prior.nodes.count(id) && prior.nodes.at(id).enabled, "CONTROL");
+    const auto fresh = capture(args);
+    require(route(fresh.doc.url) == Route::Project && prior.doc.same(fresh.doc) && fresh.nodes.count(id), "CHANGED");
+    const auto &node = fresh.nodes.at(id);
+    require(node.same(prior.nodes.at(id)) && node.enabled && uploadButton(node.name), "CHANGED");
+    if (IsIconic(fresh.doc.window.hwnd)) ShowWindowAsync(fresh.doc.window.hwnd, SW_RESTORE);
+    SetForegroundWindow(fresh.doc.window.hwnd);
+    Sleep(150);
+    verifyControl(node);
+    invoke(node);
+    HWND dlg = nullptr;
+    for (int i = 0; i < 55; ++i) {
+      Sleep(150);
+      dlg = findFileDialog(fresh.doc.window.hwnd, fresh.doc.window.pid);
+      if (dlg) break;
+    }
+    require(dlg != nullptr, "UPLOAD");
+    require(submitFileDialog(dlg, filePath), "UPLOAD");
+  }
   string request(const string &name, const vector<wstring> &args) {
     const auto n = args.size();
     if (name == "support" && n == 0) {
@@ -1064,6 +1197,10 @@ struct Provider {
       action(args);
       return "{\"ok\":true}";
     }
+    if (name == "uploadFile" && n == 6) {
+      uploadFile(args);
+      return "{\"ok\":true}";
+    }
     fail("INPUT");
   }
 };
@@ -1102,7 +1239,13 @@ int main(int argc, char **argv) {
       const wstring music = L"https://www.flowmusic.app/session/" + id;
       require(route(music + L"?t=true") == Route::Music && route(music + L"/?t=true") == Route::Music &&
               route(music + L"?T=TRUE") == Route::Other && route(music + L"?t=true&x=1") == Route::Other &&
-              route(L"https://flow.google.com/project/" + id + L"?t=true") == Route::Other, "PAGE");
+              route(L"https://flow.google.com/project/" + id + L"?t=true") == Route::Other &&
+              route(L"https://flow.google.com/u/1/project/" + id + L"/chat/new") == Route::ProjectChat &&
+              route(L"https://flow.google.com/project/" + id + L"/chat/" + id) == Route::ProjectChat &&
+              route(L"https://flow.google.com/project/" + id + L"/chat/invalid") == Route::Other, "PAGE");
+      require(allMediaLink(L"所有媒体") && addMediaButton(L"在提示框中添加素材") && uploadButton(L"上传媒体") &&
+              aspectTrigger(L"宽高比：16:9") && aspectChoice(L"1:1 头像") && aspectChoice(L"16:9 宽屏") &&
+              !aspectChoice(L"not-a-ratio") && resolutionChoice(L"2K") && !resolutionChoice(L"8K"), "CONTROL");
       require(chatLabel(L"描述您的目标，输入 @ 添加媒体，输入 / 直接撰写提示词") &&
               chatLabel(L"描述您的目标，输入 @ 添加媒体，输入 / 以直接撰写提示词") &&
               !chatLabel(L"描述您的目标，输入 @ 添加媒体，输入 / 直接撰写提示词示例") &&

@@ -73,7 +73,7 @@ export function windowsClient({helper=helperPath(), start=spawn, timeout=35_000}
     });
     function call(command,...args){
       signal?.throwIfAborted();
-      if(ended || pending || !["support","windows","musicFront","openMusic","open","show","exists","snapshot","action"].includes(command))throw new Error("Invalid Windows Flow request");
+      if(ended || pending || !["support","windows","musicFront","openMusic","open","show","exists","snapshot","action","uploadFile"].includes(command))throw new Error("Invalid Windows Flow request");
       const line=[command,...args.map(v=>Buffer.from(String(v),"utf8").toString("hex"))].join("\t");
       if(line.length>65536)throw new Error("Windows Flow request too large");
       return new Promise((resolve,reject)=>{

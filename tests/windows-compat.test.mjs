@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseWindowsProxyServer, matchesWindowsProxyOverride } from "../src/engines/http.mjs";
 import { buildGcloudCommand } from "../src/engines/vertex-auth.mjs";
+import { evaluateBudgetGate, validateReferenceImages, createFlowAgent } from "../src/engines/flow-agent.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
@@ -90,4 +91,166 @@ test("naked-eye-3d load_font returns a real TrueType font on Windows", { skip: p
   const out = execFileSync(py, ["-B", "-c", code], { encoding: "utf8", timeout: 10_000, windowsHide: true }).trim();
   assert.match(out, /^FreeTypeFont /);
   assert.match(out, /Windows\/Fonts/i);
+});
+
+test("evaluateBudgetGate enforces strict maxCredits ceiling and dryRun", () => {
+  assert.deepEqual(evaluateBudgetGate({ credits: 0, maxCredits: 0, dryRun: true }), { action: "quoted", reason: "dry_run" });
+  assert.deepEqual(evaluateBudgetGate({ credits: 0, maxCredits: 0, dryRun: false }), { action: "submit", reason: "within_budget" });
+  assert.deepEqual(evaluateBudgetGate({ credits: 5, maxCredits: 0, dryRun: false }), { action: "approval_required", reason: "exceeds_max_credits" });
+  assert.deepEqual(evaluateBudgetGate({ credits: 5, maxCredits: 10, dryRun: false }), { action: "submit", reason: "within_budget" });
+  assert.deepEqual(evaluateBudgetGate({ credits: -1, maxCredits: 10, dryRun: false }), { action: "approval_required", reason: "unreadable_credits" });
+  assert.deepEqual(evaluateBudgetGate({ credits: undefined, maxCredits: 10, dryRun: false }), { action: "approval_required", reason: "unreadable_credits" });
+});
+
+test("validateReferenceImages enforces count, extension, existence, and magic bytes", (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cf-refs-"));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const validPng = path.join(tmp, "ok.png");
+  fs.writeFileSync(validPng, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82]));
+  assert.deepEqual(validateReferenceImages([validPng]), [validPng]);
+  assert.throws(() => validateReferenceImages([validPng, validPng, validPng, validPng, validPng]), /最多支持 4 张/);
+  const fakePng = path.join(tmp, "fake.png");
+  fs.writeFileSync(fakePng, Buffer.from("not-an-image"));
+  assert.throws(() => validateReferenceImages([fakePng]), /文件头校验失败/);
+  assert.throws(() => validateReferenceImages([path.join(tmp, "missing.png")]), /找不到参考图/);
+});
+
+test("createFlowAgent auto-exits /chat/new and hard-stops when quote exceeds maxCredits", async () => {
+  const calls = [];
+  const fakeDriver = {
+    async run(q) {
+      calls.push(q.op);
+      if (q.op === "listAll") {
+        return {
+          windows: [{
+            pid: 123,
+            window: "456",
+            doc: "1.2",
+            url: "https://flow.google.com/u/1/project/01234567-89ab-cdef-0123-456789abcdef/chat/new",
+            front: true,
+            minimized: false,
+            inChat: true,
+            isProject: false,
+          }],
+        };
+      }
+      if (q.op === "exitChat") {
+        return { window: { pid: 123, window: "456", doc: "1.3", url: "https://flow.google.com/u/1/project/01234567-89ab-cdef-0123-456789abcdef" } };
+      }
+      if (q.op === "show") return { shown: true };
+      if (q.op === "connect") {
+        return { ref: { pid: 123, window: "456", doc: "1.3", url: "https://flow.google.com/u/1/project/01234567-89ab-cdef-0123-456789abcdef", title: "Test", layout: "chats" }, items: [], pending: 0 };
+      }
+      if (q.op === "account") {
+        return { ref: { pid: 123, window: "456", doc: "1.3", url: "https://flow.google.com/u/1/project/01234567-89ab-cdef-0123-456789abcdef", title: "Test", layout: "chats" }, account: { email: "u@example.com", credits: 1000 }, items: [] };
+      }
+      if (q.op === "quote") {
+        return { credits: 20, details: "Nano Banana 3 · 1:1", settings: ["1:1 头像", "2K"], direct: "image" };
+      }
+      throw new Error("Unexpected op: " + q.op);
+    },
+    async open() {},
+  };
+  const agent = createFlowAgent({ driver: fakeDriver, sleep: async () => {} });
+  const res = await agent.runAgentFlowImage({ prompt: "test", aspectRatio: "1:1", maxCredits: 0 });
+  assert.equal(res.status, "approval_required");
+  assert.equal(res.credits, 20);
+  assert.ok(calls.includes("exitChat"));
+  assert.ok(!calls.includes("submit"));
+  assert.ok(!calls.includes("uploadRef"));
+});
+
+test("createFlowAgent refreshes status baseline after uploadRef and passes allowRefs on submit", async (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cf-ref-submit-"));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const validPng = path.join(tmp, "ref.png");
+  fs.writeFileSync(validPng, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82]));
+  const ref = { pid: 123, window: "456", doc: "1.3", url: "https://flow.google.com/u/1/project/01234567-89ab-cdef-0123-456789abcdef", title: "Test", layout: "chats" };
+  const postUploadItems = [{ mode: "image", title: "Uploaded Ref" }];
+  const calls = [];
+  let submitPayload = null;
+  let statusCalls = 0;
+  const fakeDriver = {
+    async run(q) {
+      calls.push(q.op);
+      if (q.op === "listAll") {
+        return { windows: [{ ...ref, front: true, minimized: false, inChat: false, isProject: true }] };
+      }
+      if (q.op === "show") return { shown: true };
+      if (q.op === "connect") return { ref, items: [], pending: 0 };
+      if (q.op === "account") return { ref, account: { email: "u@example.com", credits: 1000 }, items: [] };
+      if (q.op === "quote") return { credits: 0, details: "Nano Banana 3 · 2K · 1:1", settings: ["2K", "1:1"], direct: "image" };
+      if (q.op === "uploadRef") return { uploaded: true };
+      if (q.op === "status") {
+        statusCalls += 1;
+        return { items: postUploadItems, pending: 0 };
+      }
+      if (q.op === "submit") {
+        submitPayload = q;
+        return { submitted: true, items: postUploadItems };
+      }
+      if (q.op === "wait") {
+        return { items: [...postUploadItems, { mode: "image", title: "Generated C0" }], pending: 0 };
+      }
+      if (q.op === "download") return { downloaded: true };
+      throw new Error("Unexpected op: " + q.op);
+    },
+    watch(_title, file) {
+      return {
+        result: Promise.resolve().then(() => {
+          fs.writeFileSync(file, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 8, 0, 0, 0, 8, 0, 8, 2, 0, 0, 0]));
+        }),
+        cancel() {},
+      };
+    },
+    async open() {},
+  };
+  const outPath = path.join(tmp, "out.png");
+  const agent = createFlowAgent({ driver: fakeDriver, sleep: async () => {} });
+  const res = await agent.runAgentFlowImage({
+    prompt: "test prompt",
+    referenceImages: [validPng],
+    aspectRatio: "1:1",
+    resolution: "2K",
+    maxCredits: 0,
+    outputPath: outPath,
+  });
+  assert.equal(res.status, "completed");
+  assert.equal(res.title, "Generated C0");
+  assert.ok(calls.indexOf("uploadRef") < calls.indexOf("status"));
+  assert.ok(calls.indexOf("status") < calls.indexOf("submit"));
+  assert.ok(statusCalls >= 2);
+  assert.equal(submitPayload.allowRefs, true);
+  assert.deepEqual(submitPayload.before, postUploadItems);
+  assert.ok(fs.existsSync(outPath));
+});
+
+test("createFlowAgent returns site_error without retrying submit when Flow shows siteNotice", async () => {
+  const ref = { pid: 123, window: "456", doc: "1.3", url: "https://flow.google.com/u/1/project/01234567-89ab-cdef-0123-456789abcdef", title: "Test", layout: "chats" };
+  let submitCount = 0;
+  let waitCount = 0;
+  const fakeDriver = {
+    async run(q) {
+      if (q.op === "listAll") return { windows: [{ ...ref, front: true, minimized: false, inChat: false, isProject: true }] };
+      if (q.op === "show") return { shown: true };
+      if (q.op === "connect") return { ref, items: [], pending: 0 };
+      if (q.op === "account") return { ref, account: { email: "u@example.com", credits: 1000 }, items: [] };
+      if (q.op === "quote") return { credits: 0, details: "Nano Banana 3 · 2K · 1:1", settings: ["2K", "1:1"], direct: "image" };
+      if (q.op === "submit") {
+        submitCount += 1;
+        return { submitted: true, items: [] };
+      }
+      if (q.op === "wait") {
+        waitCount += 1;
+        return { items: [], pending: 0, siteNotice: true };
+      }
+      throw new Error("Unexpected op: " + q.op);
+    },
+    async open() {},
+  };
+  const agent = createFlowAgent({ driver: fakeDriver, sleep: async () => {} });
+  const res = await agent.runAgentFlowImage({ prompt: "test prompt", aspectRatio: "1:1", resolution: "2K", maxCredits: 0 });
+  assert.equal(res.status, "site_error");
+  assert.equal(submitCount, 1);
+  assert.equal(waitCount, 2);
 });

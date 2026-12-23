@@ -1,0 +1,442 @@
+// Agent-callable Google Flow membership-credit image generation engine (Windows UIA).
+// Enforces strict maxCredits budget gating (default 0), supports 0-4 local reference
+// images, model/aspect/resolution selection, zero-retry submission, and direct outputPath.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
+import { flowModels } from "./flow-controls.mjs";
+import { canonicalProject } from "./flow-mac-start.mjs";
+import { readImageDimensions } from "./png-inspect.mjs";
+
+function detectVerifiedImageSignature(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 12) return null;
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 && buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a) {
+    return { ext: "png", mimeType: "image/png" };
+  }
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return { ext: "jpg", mimeType: "image/jpeg" };
+  }
+  if (buf.subarray(0, 4).toString("ascii") === "RIFF" && buf.subarray(8, 12).toString("ascii") === "WEBP") {
+    return { ext: "webp", mimeType: "image/webp" };
+  }
+  return null;
+}
+
+const ALLOWED_EXTS = new Set([".png", ".jpg", ".jpeg", ".webp"]);
+const MAX_REF_BYTES = 32 * 1024 * 1024;
+const MAX_REFS = 4;
+
+export function validateReferenceImages(refs = []) {
+  if (!Array.isArray(refs)) throw new Error("referenceImages 必须是本地图片路径数组。");
+  if (refs.length > MAX_REFS) throw new Error(`最多支持 ${MAX_REFS} 张参考图（收到 ${refs.length} 张）。`);
+  return refs.map((raw, idx) => {
+    if (typeof raw !== "string" || !raw.trim()) {
+      throw new Error(`referenceImages[${idx}] 不能为空。`);
+    }
+    const resolved = path.resolve(raw.trim());
+    const ext = path.extname(resolved).toLowerCase();
+    if (!ALLOWED_EXTS.has(ext)) {
+      throw new Error(`参考图 ${path.basename(resolved)} 格式不支持（仅支持 PNG/JPEG/WebP）。`);
+    }
+    let st;
+    try {
+      st = fs.lstatSync(resolved);
+    } catch {
+      throw new Error(`找不到参考图：${resolved}`);
+    }
+    if (!st.isFile() || st.isSymbolicLink() || st.size <= 0 || st.size > MAX_REF_BYTES) {
+      throw new Error(`参考图必须是 32 MiB 以内的本地普通文件：${resolved}`);
+    }
+    const head = Buffer.alloc(Math.min(64, st.size));
+    const fd = fs.openSync(resolved, "r");
+    try {
+      fs.readSync(fd, head, 0, head.length, 0);
+    } finally {
+      fs.closeSync(fd);
+    }
+    if (!detectVerifiedImageSignature(head)) {
+      throw new Error(`参考图文件头校验失败（不是有效 PNG/JPEG/WebP）：${resolved}`);
+    }
+    return resolved;
+  });
+}
+
+export function evaluateBudgetGate({ credits, maxCredits = 0, dryRun = false }) {
+  if (!Number.isSafeInteger(credits) || credits < 0) {
+    return { action: "approval_required", reason: "unreadable_credits" };
+  }
+  if (dryRun) {
+    return { action: "quoted", reason: "dry_run" };
+  }
+  const limit = Number.isSafeInteger(maxCredits) && maxCredits >= 0 ? maxCredits : 0;
+  if (credits > limit) {
+    return { action: "approval_required", reason: "exceeds_max_credits" };
+  }
+  return { action: "submit", reason: "within_budget" };
+}
+
+function diffSingleNewImage(beforeItems, afterItems) {
+  const prev = new Set((beforeItems || []).map((it) => `${it.mode}/${it.title}`));
+  const added = (afterItems || []).filter((it) => !prev.has(`${it.mode}/${it.title}`));
+  if (!added.length) return null;
+  if (added.length !== 1 || added[0].mode !== "image" || !added[0].title) {
+    throw Object.assign(new Error("检测到多个或非预期的媒体变更，请手动查看 Flow 项目，切勿重试。"), { code: "FLOW_ITEM" });
+  }
+  return added[0].title;
+}
+
+export function createFlowAgent({
+  driver,
+  bookmark,
+  now = Date.now,
+  sleep = wait,
+  importLayer = null,
+} = {}) {
+  let busy = false;
+
+  async function resolveProjectRef({ projectUrl, signal }) {
+    const wanted = projectUrl ? canonicalProject(projectUrl) : "";
+    if (projectUrl && !wanted) {
+      throw new Error("projectUrl 必须是合法的 https://flow.google.com/project/<uuid> 链接。");
+    }
+    const targetUrl = wanted || bookmark?.read?.() || "";
+    const listRes = await driver.run({ op: "listAll" }, signal);
+    const wins = Array.isArray(listRes?.windows) ? listRes.windows : [];
+    const usable = wins.filter((w) => !w.minimized && (w.isProject || w.inChat));
+    let chosen = wanted
+      ? usable.find((w) => canonicalProject(w.url.replace(/\/chat\/.*$/, "")) === wanted)
+      : usable.find((w) => w.front) || usable[0];
+
+    if (!chosen && targetUrl) {
+      await driver.open(false, targetUrl);
+      for (let i = 0; i < 20; i++) {
+        await sleep(500, undefined, { signal });
+        const retry = await driver.run({ op: "listAll" }, signal);
+        const found = (retry?.windows || []).filter((w) => !w.minimized && (w.isProject || w.inChat));
+        chosen = found.find((w) => canonicalProject(w.url.replace(/\/chat\/.*$/, "")) === canonicalProject(targetUrl)) || found[0];
+        if (chosen) break;
+      }
+    }
+
+    if (!chosen) {
+      return {
+        needsUserAction: true,
+        reason: "no_open_project",
+        message: "未检测到已登录且打开的 Google Flow 项目窗口。请在普通 Chrome 或 Edge 窗口中登录并打开目标项目，然后重试。",
+      };
+    }
+
+    if (chosen.inChat) {
+      const switched = await driver.run({ op: "exitChat", target: { pid: chosen.pid, window: chosen.window } }, signal);
+      chosen = switched.window;
+    }
+
+    await driver.run({ op: "show", target: { pid: chosen.pid, window: chosen.window } }, signal);
+    await sleep(250, undefined, { signal });
+    const connected = await driver.run({ op: "connect", target: { pid: chosen.pid, window: chosen.window } }, signal);
+    return { needsUserAction: false, ref: connected.ref, items: connected.items || [], pending: connected.pending || 0 };
+  }
+
+  async function runAgentFlowImage(params = {}, signal) {
+    if (process.platform !== "win32" || !driver) {
+      return {
+        status: "needs_user_action",
+        reason: "unsupported_platform",
+        message: "flow_generate_image 目前仅支持 Windows UI Automation 通道。请在侧栏 Craft Flow 面板手动操作。",
+      };
+    }
+    if (busy) {
+      throw new Error("当前已有 Google Flow 任务正在执行，请等待完成后再调用。");
+    }
+    const prompt = typeof params.prompt === "string" ? params.prompt.trim() : "";
+    if (!prompt || prompt.length > 5000) {
+      throw new Error("prompt 必须为 1–5000 个字符的非空文本。");
+    }
+    const model = params.model || "Nano Banana 3";
+    if (!flowModels.image.includes(model)) {
+      throw new Error(`不支持的图片模型：${model}（可选：${flowModels.image.join("、")}）。`);
+    }
+    const aspectRatio = params.aspectRatio ? String(params.aspectRatio).trim() : "";
+    if (aspectRatio && !/^\d+:\d+$/.test(aspectRatio)) {
+      throw new Error(`无效的 aspectRatio：${aspectRatio}（示例：1:1、16:9、3:4）。`);
+    }
+    const resolution = params.resolution ? String(params.resolution).trim().toUpperCase() : "2K";
+    if (!["1K", "2K", "4K"].includes(resolution)) {
+      throw new Error(`无效的 resolution：${resolution}（可选：1K、2K、4K）。`);
+    }
+    const maxCredits = params.maxCredits === undefined ? 0 : Number(params.maxCredits);
+    if (!Number.isSafeInteger(maxCredits) || maxCredits < 0) {
+      throw new Error("maxCredits 必须为大于等于 0 的整数。");
+    }
+    const dryRun = Boolean(params.dryRun);
+    const timeoutSec = Math.min(600, Math.max(30, Number(params.timeoutSec) || 300));
+    const refs = validateReferenceImages(params.referenceImages || []);
+    const outputPath = params.outputPath ? path.resolve(params.outputPath) : "";
+
+    busy = true;
+    let tempDir = null;
+    try {
+      const bound = await resolveProjectRef({ projectUrl: params.projectUrl, signal });
+      if (bound.needsUserAction) {
+        return { status: "needs_user_action", reason: bound.reason, message: bound.message };
+      }
+      if (bound.pending > 0) {
+        return {
+          status: "needs_user_action",
+          reason: "project_busy",
+          message: "当前 Google Flow 项目已有正在生成的任务，请等待其完成后再调用。",
+          projectUrl: canonicalProject(bound.ref.url),
+        };
+      }
+
+      const acctRes = await driver.run({ op: "account", ref: bound.ref }, signal);
+      const account = acctRes.account || {};
+      if (!account.email) {
+        return {
+          status: "needs_user_action",
+          reason: "unverified_account",
+          message: "未能核实当前 Google Flow 账号邮箱，请检查登录状态后重试。",
+        };
+      }
+      const ref = acctRes.ref || bound.ref;
+      const projectCanonical = canonicalProject(ref.url);
+
+      // Step 1: Switch to /image mode & quote exact model / aspectRatio / resolution / x1.
+      const quoted = await driver.run(
+        {
+          op: "quote",
+          ref,
+          expectedEmail: account.email,
+          mode: "image",
+          model,
+          aspectRatio: aspectRatio || undefined,
+          resolution,
+        },
+        signal
+      );
+
+      const gate = evaluateBudgetGate({ credits: quoted.credits, maxCredits, dryRun });
+      if (gate.action === "quoted") {
+        return {
+          status: "quoted",
+          account,
+          projectUrl: projectCanonical,
+          model,
+          aspectRatio: aspectRatio || undefined,
+          resolution,
+          credits: quoted.credits,
+          details: quoted.details,
+          referenceCount: refs.length,
+          maxCredits,
+        };
+      }
+      if (gate.action === "approval_required") {
+        return {
+          status: "approval_required",
+          reason: gate.reason,
+          account,
+          projectUrl: projectCanonical,
+          model,
+          aspectRatio: aspectRatio || undefined,
+          resolution,
+          credits: quoted.credits,
+          maxCredits,
+          details: quoted.details,
+          referenceCount: refs.length,
+          message:
+            gate.reason === "exceeds_max_credits"
+              ? `当前报价 ${quoted.credits} 积分超过授权上限 maxCredits=${maxCredits}，已硬停未提交。如需继续请显式传入 maxCredits >= ${quoted.credits}。`
+              : "未能读取到明确的积分报价，已硬停未提交。",
+        };
+      }
+
+      // Step 2: Upload 0..4 local reference images (only AFTER budget gate passes!).
+      for (const filePath of refs) {
+        await driver.run({ op: "uploadRef", ref, filePath }, signal);
+      }
+
+      // Refresh media baseline after uploading reference images so submit doesn't
+      // fail with CHANGED and diffSingleNewImage won't mistake a ref for output.
+      let beforeItems = acctRes.items || bound.items || [];
+      if (refs.length > 0) {
+        await sleep(800, undefined, { signal });
+        let prevKey = null;
+        let settled = false;
+        for (let i = 0; i < 6; i++) {
+          const st = await driver.run({ op: "status", ref }, signal);
+          const items = Array.isArray(st?.items) ? st.items : beforeItems;
+          const key = JSON.stringify(items);
+          beforeItems = items;
+          if ((st?.pending || 0) === 0 && key === prevKey) {
+            settled = true;
+            break;
+          }
+          prevKey = key;
+          await sleep(500, undefined, { signal });
+        }
+        if (!settled) {
+          const st = await driver.run({ op: "status", ref }, signal);
+          if (Array.isArray(st?.items)) beforeItems = st.items;
+        }
+      }
+
+      // Step 3: Submit EXACTLY ONCE (never retry on error/UNCERTAIN).
+      const expectedQuote = {
+        credits: quoted.credits,
+        details: quoted.details,
+        settings: quoted.settings,
+        ...(quoted.direct ? { direct: quoted.direct } : {}),
+      };
+      const submitted = await driver.run(
+        {
+          op: "submit",
+          ref,
+          expectedEmail: account.email,
+          mode: "image",
+          model,
+          aspectRatio: aspectRatio || undefined,
+          resolution,
+          prompt,
+          expected: expectedQuote,
+          expires: now() + 90_000,
+          before: beforeItems,
+          ...(refs.length > 0 ? { allowRefs: true } : {}),
+        },
+        signal
+      );
+      const baselineItems = submitted.items || beforeItems;
+
+      // Step 4: Poll until the unique new image tile stabilizes.
+      const deadline = now() + timeoutSec * 1000;
+      let candidate = null;
+      let confirmedTitle = "";
+      let siteNoticeCount = 0;
+      while (now() < deadline) {
+        await sleep(3000, undefined, { signal });
+        const status = await driver.run({ op: "wait", ref, prompt, onlyPending: true }, signal);
+        if (status.pending > 1) {
+          throw new Error("检测到多个并发生成任务，请手动检查 Flow 项目，切勿重试。");
+        }
+        if (status.pending === 1) {
+          candidate = null;
+          siteNoticeCount = 0;
+          continue;
+        }
+        const nextTitle = diffSingleNewImage(baselineItems, status.items);
+        if (!nextTitle) {
+          candidate = null;
+          if (status.siteNotice) {
+            siteNoticeCount += 1;
+            if (siteNoticeCount >= 2) {
+              return {
+                status: "site_error",
+                projectUrl: projectCanonical,
+                credits: quoted.credits,
+                model,
+                message: "Google Flow 页面提示「出了点问题，请重试。」（未自动重试），请检查原 Flow 项目页面后决定是否手动重试。",
+              };
+            }
+          } else {
+            siteNoticeCount = 0;
+          }
+          continue;
+        }
+        siteNoticeCount = 0;
+        if (candidate === nextTitle) {
+          confirmedTitle = nextTitle;
+          break;
+        }
+        candidate = nextTitle;
+      }
+      if (!confirmedTitle) {
+        return {
+          status: "timeout",
+          projectUrl: projectCanonical,
+          credits: quoted.credits,
+          model,
+          message: `已提交 1 次生成，但在 ${timeoutSec}s 内未确认到唯一的新图片。请勿重复提交，稍后到原 Flow 项目查收。`,
+        };
+      }
+
+      // Step 5: Trigger Download (Original size / 2K) and capture from Downloads folder.
+      tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "cf-agent-flow-"));
+      const tempFile = path.join(tempDir, "downloaded.png");
+      const watcher = driver.watch(confirmedTitle, tempFile, { mode: "image", tile: true, signal, timeout: 60_000 });
+      try {
+        await driver.run(
+          {
+            op: "download",
+            ref,
+            title: confirmedTitle,
+            mode: "image",
+            prefer2k: resolution === "2K",
+          },
+          signal
+        );
+        await watcher.result;
+      } catch (dlErr) {
+        watcher.cancel();
+        return {
+          status: "downloaded_failed",
+          projectUrl: projectCanonical,
+          title: confirmedTitle,
+          credits: quoted.credits,
+          model,
+          message: `作品「${confirmedTitle}」已生成成功，但自动下载取回失败（${dlErr?.message || dlErr}）。请勿重复生成，直接从原 Flow 项目手动下载原图。`,
+        };
+      }
+
+      const buf = fs.readFileSync(tempFile);
+      const sig = detectVerifiedImageSignature(buf);
+      if (!sig) {
+        throw new Error("下载的文件不是有效的 PNG/JPEG/WebP 图片。");
+      }
+      const dims = readImageDimensions(tempFile);
+      let finalPath = outputPath;
+      if (finalPath) {
+        fs.mkdirSync(path.dirname(finalPath), { recursive: true });
+        fs.copyFileSync(tempFile, finalPath);
+      } else {
+        finalPath = path.join(os.tmpdir(), `flow-${Date.now()}.${sig.ext}`);
+        fs.copyFileSync(tempFile, finalPath);
+      }
+
+      let imported = null;
+      if (params.importToProject && importLayer) {
+        imported = await importLayer({
+          projectId: params.projectId,
+          name: confirmedTitle,
+          imagePath: finalPath,
+        });
+      }
+
+      return {
+        status: "completed",
+        outputPath: finalPath,
+        title: confirmedTitle,
+        mimeType: sig.mimeType,
+        width: dims?.width || null,
+        height: dims?.height || null,
+        bytes: buf.length,
+        credits: quoted.credits,
+        model,
+        aspectRatio: aspectRatio || undefined,
+        resolution,
+        details: quoted.details,
+        projectUrl: projectCanonical,
+        referenceCount: refs.length,
+        ...(imported ? { importedProjectId: imported.projectId, importedLayerId: imported.layerId } : {}),
+      };
+    } finally {
+      busy = false;
+      if (tempDir) {
+        try {
+          fs.rmSync(tempDir, { recursive: true, force: true });
+        } catch {}
+      }
+    }
+  }
+
+  return { runAgentFlowImage };
+}

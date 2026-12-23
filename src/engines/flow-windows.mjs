@@ -13,8 +13,9 @@ const validTarget=t=>Number.isSafeInteger(t?.pid) && t.pid>0 && typeof t.window=
 const matches=(w,t)=>w.pid===t.pid && w.window===t.window;
 const bound=({pid,window,doc,url})=>({pid,window,doc,url});
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const visibleWindow=w=>validTarget(w) && typeof w.doc==="string" && !!w.doc && (isHome(w.url) || canonicalProject(w.url));
 const projectPage=w=>!!canonicalProject(w.url);
+const chatPage=w=>w.inChat===true && typeof w.url==="string" && /^https:\/\/flow\.google\.com\/(?:u\/(?:0|[1-9]\d?)\/)?project\/[0-9a-f-]{36}\/chat\/(?:new|[0-9a-f-]{36})\/?$/.test(w.url);
+const visibleWindow=w=>validTarget(w) && typeof w.doc==="string" && !!w.doc && (isHome(w.url) || canonicalProject(w.url) || chatPage(w));
 const agentOff=page=>page.get(["CheckBox","Button"],labels.agent).selected===false;
 const validateUrl=url=>{
   if(url!==home && !canonicalProject(url))fail("CHANGED");
@@ -61,12 +62,64 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
       if(!Array.isArray(windows))fail("WINDOW");
       const valid=windows.filter(visibleWindow);
       const projects=valid.filter(projectPage);
+      if(q.op==="listAll"){
+        return {windows:valid.map(v=>({pid:v.pid,window:v.window,doc:v.doc,url:v.url,front:!!v.front,minimized:!!v.minimized,inChat:!!v.inChat,isHome:isHome(v.url),isProject:projectPage(v)}))};
+      }
       if(q.op==="accounts"){
         const refs=projects.filter(w=>!w.minimized).slice(0,10).map(bound);
         return {refs,incomplete:!!incomplete || projects.length!==refs.length || windows.length!==valid.length};
       }
       const ref=q.ref;
       const target=ref || q.target;
+      if(q.op==="exitChat"){
+        const chatWin=unique(valid.filter(v=>chatPage(v) && (!target || matches(v,target))),fail,"CONNECT");
+        if(chatWin.minimized)fail("PAGE");
+        await call("show",chatWin.pid,chatWin.window);
+        await delay(250);
+        const snap=await call("snapshot",chatWin.pid,chatWin.window,chatWin.doc,chatWin.url);
+        const page=windowsPage(snap.nodes,fail);
+        const mediaLink=page.get("Hyperlink",labels.media,"CONTROL");
+        if((await call("action",chatWin.pid,chatWin.window,chatWin.doc,chatWin.url,mediaLink.id,"press","")).ok!==true)fail("CONTROL");
+        for(let i=0;i<15;i++){
+          await delay(350);
+          const polled=await call("windows");
+          const hit=(polled.windows||[]).find(v=>matches(v,chatWin) && projectPage(v));
+          if(hit)return {window:bound(hit)};
+        }
+        fail("CHANGED");
+      }
+      if(q.op==="uploadRef"){
+        if(!ref || !q.filePath || typeof q.filePath!=="string")fail("INPUT");
+        const matchWin=unique(valid.filter(v=>matches(v,ref)),fail,"CHANGED");
+        if(matchWin.minimized || matchWin.doc!==ref.doc || matchWin.url!==ref.url)fail("CHANGED");
+        await call("show",matchWin.pid,matchWin.window);
+        await delay(200);
+        const addr=[matchWin.pid,matchWin.window,matchWin.doc,matchWin.url];
+        const snapNow=async()=>{
+          const res=await call("snapshot",...addr);
+          return windowsPage(res.nodes,fail);
+        };
+        const pg=await snapNow();
+        const addBtn=pg.get("Button",labels.addMedia,"CONTROL");
+        if((await call("action",...addr,addBtn.id,"press","")).ok!==true)fail("CONTROL");
+        let popup;
+        for(let i=0;i<12;i++){
+          await delay(250);
+          popup=await snapNow();
+          if(popup.find("Button",labels.uploadMedia).length===1)break;
+        }
+        const upBtn=popup?.get("Button",labels.uploadMedia,"CONTROL");
+        const upRes=await call("uploadFile",...addr,upBtn.id,q.filePath);
+        if(upRes?.ok!==true)fail("UPLOAD");
+        await delay(1400);
+        // Wait for popup to settle closed after browser attaches the file.
+        for(let i=0;i<16;i++){
+          const after=await snapNow();
+          if(!after.find("Button",labels.uploadMedia).length)return {uploaded:true};
+          await delay(350);
+        }
+        return {uploaded:true};
+      }
       let w;
       if(q.op==="find"){
         if(!canonicalProject(q.url))fail("CHANGED");
@@ -137,13 +190,15 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
         return {created:true};
       }
       if(q.op==="new" || (q.url && canonicalProject(q.url)!==canonicalProject(w.url)))fail("CHANGED");
-      function editor(s,empty){
+      function editor(s,empty,allowRefs=false){
         const control=composer(s,fail);
         const {input,submit,kind}=control;
         if(kind==="agent")fail("DRAFT");
         if(kind!=="classic" && kind!==q.mode)fail("CHANGED");
-        if(empty && (typeof input.value!=="string" || clean(input.value) || submit.enabled!==false ||
-          s.find("Button",labels.clear).length || (kind==="classic" && !agentOff(s))))fail("DRAFT");
+        const refsOk=allowRefs && q.op==="submit";
+        if(empty && (typeof input.value!=="string" || clean(input.value) ||
+          (!refsOk && (submit.enabled!==false || s.find("Button",labels.clear).length)) ||
+          (kind==="classic" && !agentOff(s))))fail("DRAFT");
         return control;
       }
       function clearMenus(s){
@@ -153,16 +208,17 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
       const view=s=>({ref:{...bound(w),title,layout},items:s.media,pending:s.pending.length});
       let page=await snapshot();
       if(q.op==="follow" && page.welcome)return {waiting:true,welcome:true};
-      composer(page,fail);
-      if(["connect","find","follow"].includes(q.op))return view(page);
-      if(!ref)fail("CHANGED");
-      if(q.op==="status")return {items:page.media,pending:page.pending.length};
       if(q.op==="wait"){
+        if(!ref)fail("CHANGED");
         if(page.pending.length>1)fail("ITEM");
         const item=page.pending[0];
         return {items:page.media,pending:page.pending.length,queued:!!item?.queued,...(page.siteNotice?{siteNotice:true}:{}),
           percent:item && (q.onlyPending || item.text?.includes(q.prompt)) ? item.percent : null};
       }
+      composer(page,fail);
+      if(["connect","find","follow"].includes(q.op))return view(page);
+      if(!ref)fail("CHANGED");
+      if(q.op==="status")return {items:page.media,pending:page.pending.length};
       if(q.op==="wakeQueue"){
         // Re-reading the selected document refreshes UIA without moving the
         // user's mouse, activating Chrome or refreshing a submitted page.
@@ -179,9 +235,12 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
         const menu=await until(s=>s.find("MenuItem",labels.download).length);
         if(tile(menu).id!==original.id)fail("ITEM");
         await action(menu.get("MenuItem",labels.download,"ORIGINAL"));
-        const formats=await until(s=>s.find("MenuItem",labels.original).length);
+        const formats=await until(s=>s.find("MenuItem",labels.original).length || (q.prefer2k && s.find("MenuItem",/^2K$/i).length));
         if(tile(formats).id!==original.id)fail("ITEM");
-        await action(formats.get("MenuItem",labels.original,"ORIGINAL"));
+        const pick=q.prefer2k && formats.find("MenuItem",/^2K$/i).length===1
+          ? formats.get("MenuItem",/^2K$/i,"ORIGINAL")
+          : formats.get("MenuItem",labels.original,"ORIGINAL");
+        await action(pick);
         return {downloaded:true};
       }
       if(!["account","quote","submit"].includes(q.op))fail("CONTROL");
@@ -267,7 +326,7 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
       }
       if(q.op==="submit" && (direct ? q.expected?.direct!==q.mode : q.expected?.direct))fail("CHANGED");
       const readPrice=s=>priceFor(s,mode,model,fail);
-      await action(editor(page,true).settings);
+      await action(editor(page,true,q.allowRefs===true).settings);
       let quote;
       try{
         let s=await until(v=>v.find("RadioButton",direct?labels.one:mode).length,380);
@@ -295,6 +354,38 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
         await action(unique(models(choices),fail,"MODEL"));
         s=await until(v=>!v.menu && modeSelected(v),500);
         if(!modeSelected(s) || s.menu)fail("COST");
+        if(q.aspectRatio && /^\d+:\d+$/.test(q.aspectRatio)){
+          const aspectBtn=s.find(["Button","ComboBox"],labels.aspect);
+          if(aspectBtn.length===1){
+            const curName=aspectBtn[0].name;
+            if(!new RegExp("[：:]\\s*"+q.aspectRatio.replace(":","\\:")+"(?:\\s|$)").test(curName)){
+              await action(aspectBtn[0]);
+              const ratioRe=new RegExp("^"+q.aspectRatio.replace(":","\\:")+"(?:\\s|$)");
+              const aspOpen=await until(v=>v.find(["MenuItem","RadioButton"],ratioRe).length===1,350);
+              const opt=aspOpen.find(["MenuItem","RadioButton"],ratioRe);
+              if(opt.length!==1)fail("COST");
+              await action(opt[0]);
+              s=await until(v=>!v.menu && modeSelected(v),400);
+              if(s.menu){
+                const closeAsp=s.find(["Button","ComboBox"],labels.aspect);
+                if(closeAsp.length===1){
+                  await action(closeAsp[0]);
+                  s=await until(v=>!v.menu && modeSelected(v),350);
+                }
+              }
+              const checkBtn=s.find(["Button","ComboBox"],labels.aspect);
+              if(checkBtn.length===1 && !new RegExp("[：:]\\s*"+q.aspectRatio.replace(":","\\:")+"(?:\\s|$)").test(checkBtn[0].name))fail("COST");
+            }
+          }
+        }
+        if(q.resolution && /^(?:1K|2K|4K)$/i.test(q.resolution)){
+          const resRe=new RegExp("^"+q.resolution+"$","i");
+          const resRadios=s.find("RadioButton",resRe);
+          if(resRadios.length===1 && resRadios[0].selected!==true){
+            await action(resRadios[0]);
+            s=await until(v=>v.find("RadioButton",resRe).some(r=>r.selected===true),450);
+          }
+        }
         if(!selected(s,labels.one)){
           if(q.op==="submit")fail("CHANGED");
           await action(s.get("RadioButton",labels.one));
@@ -305,7 +396,11 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
         if(!same(readPrice(await snapshot()),quote))fail("COST");
       }finally{
         if(!signal?.aborted){
-          const last=await snapshot();
+          let last=await snapshot();
+          if(last.menu && last.find(["Button","ComboBox"],labels.aspect).length===1){
+            await action(last.find(["Button","ComboBox"],labels.aspect)[0]);
+            last=await until(v=>!v.menu,250);
+          }
           if(last.settings && !last.menu)await action(last.get(["Button","ComboBox"],labels.trigger));
         }
       }
@@ -314,7 +409,7 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
       const before=await until(s=>!s.settings);
       clearMenus(before);
       if(before.pending.length || !same(before.media,q.before))fail("CHANGED");
-      const {input}=editor(before,true);
+      const {input}=editor(before,true,q.allowRefs===true);
       await action(input,"set",q.prompt);
       await delay(550);
       const after=await snapshot();

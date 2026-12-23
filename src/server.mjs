@@ -98,6 +98,7 @@ import { createMacFlow } from "./engines/flow-mac.mjs";
 import { checkDownloadFolder, macDownloads, windowsDownloads } from "./engines/flow-windows-downloads.mjs";
 import { OriginalDownloadError } from "./engines/flow-download.mjs";
 import { createWindowsFlowDriver } from "./engines/flow-windows.mjs";
+import { createFlowAgent } from "./engines/flow-agent.mjs";
 import { createBrowserBackendStore, createBrowserMultiplexer } from "./engines/flow-browser-backend.mjs";
 import { createEdgeFlowDriver } from "./engines/flow-edge-driver.mjs";
 import { createEgoFlowDriver } from "./engines/flow-ego-driver.mjs";
@@ -235,6 +236,14 @@ async function studioMusic(args,signal){
 const flowStudio = createFlowStudio(DATA_DIR);
 const windowsFolders=process.platform==="win32" ? windowsDownloads(DATA_DIR,atomicWriteJson) : null;
 const windowsFlow=windowsFolders ? createWindowsFlowDriver({folders:windowsFolders}) : null;
+const flowAgent = windowsFlow ? createFlowAgent({
+  driver: windowsFlow,
+  bookmark: macProjectBookmark(DATA_DIR, atomicWriteJson),
+  importLayer: async ({ projectId, name, imagePath }) => {
+    const added = await performAddLayer({ projectId, name, imagePath });
+    return { projectId: added.project?.id || projectId, layerId: added.layer?.id || null };
+  },
+}) : null;
 const desktopFolders=windowsFolders || (process.platform==="darwin" ? macDownloads(DATA_DIR,atomicWriteJson) : null);
 const folderActions=windowsFolders ? ["windowsPickDownloads","windowsResetDownloads"] :
   desktopFolders ? ["macPickDownloads","macResetDownloads"] : [];
@@ -3139,6 +3148,37 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
       _meta: { ui: { visibility: ["model"] } },
     },
     {
+      name: "flow_generate_image",
+      title: "Generate Image via Google Flow (Membership Credits)",
+      description:
+        "Windows UI Automation bridge for Google Flow membership credits (no Chrome remote debugging or paid API key). Supports 0-4 local referenceImages (PNG/JPEG/WebP), model/aspectRatio/resolution (1K/2K/4K), strict maxCredits budget gate (default 0: stops cleanly with status='approval_required' if credits > maxCredits), dryRun quote-only mode, single zero-retry submission, and direct outputPath delivery. Auto-switches /chat/new to All media.",
+      inputSchema: {
+        type: "object",
+        required: ["prompt"],
+        additionalProperties: false,
+        properties: {
+          prompt: { type: "string", minLength: 1, maxLength: 5000, description: "Exact image generation prompt." },
+          referenceImages: {
+            type: "array",
+            maxItems: 4,
+            items: { type: "string" },
+            description: "Optional 0-4 absolute local image paths (PNG/JPEG/WebP) to upload as references.",
+          },
+          model: { type: "string", description: "Flow image model name (default: 'Nano Banana 3')." },
+          aspectRatio: { type: "string", description: "Aspect ratio like '1:1', '16:9', '3:4', '4:3'." },
+          resolution: { type: "string", enum: ["1K", "2K", "4K"], description: "Target image resolution (default: '2K')." },
+          maxCredits: { type: "integer", minimum: 0, description: "Budget gate ceiling (default: 0). Stops without submitting if quote exceeds maxCredits." },
+          dryRun: { type: "boolean", description: "When true, only quotes exact credit cost without uploading or submitting." },
+          outputPath: { type: "string", description: "Optional absolute path to save the downloaded original image." },
+          projectUrl: { type: "string", description: "Optional canonical https://flow.google.com/project/<uuid> URL." },
+          importToProject: { type: "boolean", description: "When true, also imports the downloaded image as a layer in Craft Flow." },
+          projectId: { type: "string", description: "Optional Craft Flow projectId when importToProject=true." },
+          timeoutSec: { type: "integer", minimum: 30, maximum: 600, description: "Generation poll timeout in seconds (default: 300)." },
+        },
+      },
+      _meta: { ui: { visibility: ["model"] } },
+    },
+    {
       name: "extract_layers",
       title: "Extract RGBA Layers",
       description: "Decompose a local image (or generate from text) into 2-6 pixel-aligned RGBA layers with clean background inpainting.",
@@ -3930,6 +3970,7 @@ function requiresWritableHardlinkStorage(name, args) {
   if (name === "studio_flow_music") return ["import", "confirmSend", "collect", "collectExisting"].includes(args.action);
   if (name === "studio_google_flow") return ["image", "upload", "generate", "latest", "macImport", "macCollect", "browserConfirm", "browserReceive"].includes(args.action);
   if (name === "flow_browser_task") return false;
+  if (name === "flow_generate_image") return Boolean(args?.importToProject);
   if (name === "studio_google_account") return args.action === "login";
   if (ALWAYS_READ_ONLY_TOOLS.has(name)) return false;
   if (name === "open_studio") {
@@ -6805,6 +6846,18 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     if (name === "flow_browser_task") {
       const result = flowBrowser.report(args);
       return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result };
+    }
+    if (name === "flow_generate_image") {
+      if (!flowAgent) {
+        const res = {
+          status: "needs_user_action",
+          reason: "unsupported_platform",
+          message: "flow_generate_image 目前仅支持 Windows UI Automation 通道。",
+        };
+        return { content: [{ type: "text", text: JSON.stringify(res) }], structuredContent: res };
+      }
+      const result = await flowAgent.runAgentFlowImage(args, extra?.signal);
+      return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }], structuredContent: result };
     }
     if (name === "studio_google_flow") {
       let projectId = args.projectId;

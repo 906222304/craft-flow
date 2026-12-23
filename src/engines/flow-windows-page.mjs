@@ -166,7 +166,7 @@ export function priceFor(page,mode,model,fail) {
   const settings=selected.map(n=>n.name).filter(v=>!mode.test(v)&&!labels.one.test(v));
   const aspect=page.find(["Button","ComboBox"],labels.aspect);
   if(aspect.length)settings.push(unique(aspect,fail,"COST").name.split(/[：:]\s*/).slice(1).join(":"));
-  if(!Number.isSafeInteger(credits) || settings.filter(v=>/^\d+:\d+$/.test(v)).length!==1)fail("COST");
+  if(!Number.isSafeInteger(credits) || settings.filter(v=>/^\d+:\d+(?:\s|$)/.test(v)).length!==1)fail("COST");
   if(mode.test("Video")){
     if(settings.filter(v=>/^\d{3,4}p\b/i.test(v)).length!==1)fail("COST");
     settings.push(page.get("Text",/^\d+\s*(?:Sec|秒)$/i,"COST").name);

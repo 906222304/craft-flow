@@ -20,6 +20,9 @@ export const controls = {
   videoTile: /^(Generated video thumbnail|生成的视频缩略图|生成的影片縮圖|產生的影片縮圖)$/,
   imageTile: /^(Tile displaying a user's image|显示用户图片的图块|顯示使用者圖片的圖塊)$/,
   aspect: /^(Aspect ratio|宽高比|画幅|長寬比|寬高比|畫幅|顯示比例)[：:]/i,
+  addMedia: /^(Add media to prompt|Add media|Add ingredients|在提示框中添加素材|在提示詞框中新增素材|添加素材|新增素材)$/i,
+  uploadMedia: /^(Upload media|Upload|上传媒体|上传|上傳媒體|上傳)$/i,
+  resolution: /^(?:1K|2K|4K)$/i,
   modes: /^(Image|Video|图片|图像|视频|圖片|圖像|影片)$/i,
   videoName: /(?:video|视频|影片)(?:内容|內容)?$/,
   balance: /^(\d{1,3}(?:,\d{3})+|\d+)\s*(?:[个個點]\s*)?Google Flow\s*(?:credits?|点数|點數|积分|積分|點)$/i,
@@ -44,6 +47,6 @@ export const controls = {
 // Names are selectable only if the exact enabled option occurs once in the
 // current mode's family menu. These are never passed to the API provider.
 export const flowModels = {
-  image:["Nano Banana 3","Nano Banana 2","Nano Banana Pro","Nano Banana","Imagen 4"],
+  image:["Nano Banana 3","Nano Banana 2.1","Nano Banana 2 Lite","Nano Banana 2","Nano Banana Pro","Nano Banana","Imagen 4"],
   video:["Omni 1.2 Flash","Omni 1.2","Veo 3.1","Veo 3.1 Fast","Veo 3.1 Quality","Veo 3.1 - Fast","Veo 3.1 - Quality","Veo 3.1 Lite"],
 };
