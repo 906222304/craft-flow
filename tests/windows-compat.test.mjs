@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { parseWindowsProxyServer, matchesWindowsProxyOverride } from "../src/engines/http.mjs";
 import { buildGcloudCommand } from "../src/engines/vertex-auth.mjs";
 import { evaluateBudgetGate, validateReferenceImages, createFlowAgent } from "../src/engines/flow-agent.mjs";
+import { createWindowsFlowDriver } from "../src/engines/flow-windows.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
@@ -253,4 +254,80 @@ test("createFlowAgent returns site_error without retrying submit when Flow shows
   assert.equal(res.status, "site_error");
   assert.equal(submitCount, 1);
   assert.equal(waitCount, 2);
+});
+
+test("createWindowsFlowDriver uploadRef consents to rights dialog, clicks 添加到提示, and fails if stuck", async () => {
+  const url = "https://flow.google.com/u/1/project/01234567-89ab-cdef-0123-456789abcdef";
+  const ref = { pid: 123, window: "456", doc: "1.3", url };
+  const baseNodes = [
+    { id: "r", parent: "", role: "Group", aria: "group", name: "", enabled: true },
+    { id: "add", parent: "r", role: "Button", aria: "button", name: "在提示框中添加素材", enabled: true },
+  ];
+  const popupNodes = [
+    ...baseNodes,
+    { id: "up", parent: "r", role: "Button", aria: "button", name: "上传媒体", enabled: true },
+  ];
+  const consentNodes = [
+    ...popupNodes,
+    { id: "dlg", parent: "r", role: "Window", aria: "dialog", name: "此图片的使用权", enabled: true },
+    { id: "ok", parent: "dlg", role: "Button", aria: "button", name: "我同意", enabled: true },
+  ];
+  const uploadingNodes = [
+    ...popupNodes,
+    { id: "atp", parent: "r", role: "Button", aria: "button", name: "添加到提示", enabled: false },
+  ];
+  const readyNodes = [
+    ...popupNodes,
+    { id: "atp", parent: "r", role: "Button", aria: "button", name: "添加到提示", enabled: true },
+  ];
+  const steps = [];
+  let snapIdx = 0;
+  const snapshots = [baseNodes, popupNodes, consentNodes, uploadingNodes, readyNodes, baseNodes];
+  const driver = createWindowsFlowDriver({
+    sleep: async () => {},
+    withClient: async (fn) => fn({
+      async call(cmd, ...args) {
+        if (cmd === "windows") return { windows: [{ ...ref, front: true, minimized: false }] };
+        if (cmd === "show") return { shown: true };
+        if (cmd === "snapshot") {
+          const nodes = snapshots[Math.min(snapIdx, snapshots.length - 1)];
+          snapIdx += 1;
+          return { nodes, documentTitle: "Google Flow - Test" };
+        }
+        if (cmd === "uploadFile") {
+          steps.push("uploadFile");
+          return { ok: true };
+        }
+        if (cmd === "action") {
+          steps.push(`press:${args[4]}`);
+          return { ok: true };
+        }
+        throw new Error("Unexpected cmd: " + cmd);
+      },
+    }),
+  });
+  const res = await driver.run({ op: "uploadRef", ref, filePath: "C:\\tmp\\ref.png" });
+  assert.deepEqual(res, { uploaded: true, consented: true, attached: true });
+  assert.deepEqual(steps, ["press:add", "uploadFile", "press:ok", "press:atp"]);
+
+  // Stuck consent dialog must fail with UPLOAD instead of claiming uploaded:true
+  let stuckSnap = 0;
+  const stuckDriver = createWindowsFlowDriver({
+    sleep: async () => {},
+    withClient: async (fn) => fn({
+      async call(cmd, ...args) {
+        if (cmd === "windows") return { windows: [{ ...ref, front: true, minimized: false }] };
+        if (cmd === "show") return { shown: true };
+        if (cmd === "snapshot") {
+          const nodes = stuckSnap === 0 ? baseNodes : stuckSnap === 1 ? popupNodes : consentNodes;
+          stuckSnap += 1;
+          return { nodes, documentTitle: "Google Flow - Test" };
+        }
+        if (cmd === "uploadFile") return { ok: true };
+        if (cmd === "action") return { ok: true };
+        throw new Error("Unexpected cmd: " + cmd);
+      },
+    }),
+  });
+  await assert.rejects(() => stuckDriver.run({ op: "uploadRef", ref, filePath: "C:\\tmp\\ref.png" }), { macCode: "UPLOAD" });
 });

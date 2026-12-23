@@ -719,6 +719,16 @@ bool addMediaButton(const wstring &name) {
 bool uploadButton(const wstring &name) {
   return equalAny(name, {L"Upload media",L"Upload",L"上传媒体",L"上传",L"上傳媒體",L"上傳"});
 }
+bool addToPromptButton(const wstring &name) {
+  return equalAny(name, {L"Add to prompt",L"添加到提示",L"添加到提示词",L"新增至提示",L"新增至提示詞",L"加入提示",L"加入提示詞"});
+}
+bool uploadRightsDialog(const wstring &name) {
+  return equalAny(name, {L"此图片的使用权",L"此圖片的使用權",L"图片使用权",L"圖片使用權",
+    L"此图像的使用权",L"此圖像的使用權",L"Rights to this image",L"Rights to use this image",L"Image rights"});
+}
+bool uploadAgreeButton(const wstring &name) {
+  return equalAny(name, {L"我同意",L"同意",L"I agree",L"Agree"});
+}
 bool aspectTrigger(const wstring &name) {
   for (auto *prefix : {L"Aspect ratio:",L"Aspect ratio：",L"宽高比:",L"宽高比：",L"画幅:",L"画幅：",
                        L"長寬比:",L"長寬比：",L"寬高比:",L"寬高比：",L"畫幅:",L"畫幅：",L"顯示比例:",L"顯示比例："}) {
@@ -805,7 +815,7 @@ bool permittedPress(const Node &node, Route scope) {
   if (scope == Route::Home) return button && createButton(name);
   if (scope == Route::ProjectChat) return link && allMediaLink(name);
   if (scope != Route::Project) return false;
-  if (button && (generateButton(name) || addMediaButton(name) || uploadButton(name))) return true;
+  if (button && (generateButton(name) || addMediaButton(name) || uploadButton(name) || addToPromptButton(name))) return true;
   if ((button || type == UIA_ComboBoxControlTypeId || role == L"combobox") &&
       (equalAny(name, {L"Account details",L"账号详情",L"帳號詳細資料",L"帳戶詳細資料",
         L"Close account panel",L"关闭账号面板",L"關閉帳號面板",L"關閉帳戶面板",L"選擇帳戶面板",
@@ -837,6 +847,17 @@ bool permittedPress(const Node &node, Route scope) {
   return false;
 }
 
+bool insideUploadRightsDialog(const Snapshot &snap, const Node &node) {
+  string cur = node.parent;
+  for (int depth = 0; depth < 64 && !cur.empty(); ++depth) {
+    auto it = snap.nodes.find(cur);
+    if (it == snap.nodes.end()) return false;
+    const auto &anc = it->second;
+    if ((anc.aria == L"dialog" || anc.type == UIA_WindowControlTypeId) && uploadRightsDialog(anc.name)) return true;
+    cur = anc.parent;
+  }
+  return false;
+}
 void verifyControl(const Node &node) {
   BOOL enabled = FALSE, password = TRUE, offscreen = TRUE;
   int type = 0;
@@ -1113,7 +1134,10 @@ struct Provider {
       check(tile->ShowContextMenu(), "CONTROL");
       return;
     }
-    require(verb == L"press" && permittedPress(node, scope), "CONTROL");
+    const bool consentAgree = scope == Route::Project &&
+      (node.type == UIA_ButtonControlTypeId || node.aria == L"button") &&
+      uploadAgreeButton(node.name) && insideUploadRightsDialog(fresh, node);
+    require(verb == L"press" && (permittedPress(node, scope) || consentAgree), "CONTROL");
     if (createButton(node.name)) {
       require(!created, "CHANGED");
       created = true;
@@ -1244,6 +1268,9 @@ int main(int argc, char **argv) {
               route(L"https://flow.google.com/project/" + id + L"/chat/" + id) == Route::ProjectChat &&
               route(L"https://flow.google.com/project/" + id + L"/chat/invalid") == Route::Other, "PAGE");
       require(allMediaLink(L"所有媒体") && addMediaButton(L"在提示框中添加素材") && uploadButton(L"上传媒体") &&
+              addToPromptButton(L"添加到提示") &&
+              uploadRightsDialog(L"此图片的使用权") && !uploadRightsDialog(L"其他对话框") &&
+              uploadAgreeButton(L"我同意") && !uploadAgreeButton(L"取消") &&
               aspectTrigger(L"宽高比：16:9") && aspectChoice(L"1:1 头像") && aspectChoice(L"16:9 宽屏") &&
               !aspectChoice(L"not-a-ratio") && resolutionChoice(L"2K") && !resolutionChoice(L"8K"), "CONTROL");
       require(chatLabel(L"描述您的目标，输入 @ 添加媒体，输入 / 直接撰写提示词") &&

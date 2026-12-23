@@ -111,14 +111,46 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
         const upBtn=popup?.get("Button",labels.uploadMedia,"CONTROL");
         const upRes=await call("uploadFile",...addr,upBtn.id,q.filePath);
         if(upRes?.ok!==true)fail("UPLOAD");
-        await delay(1400);
-        // Wait for popup to settle closed after browser attaches the file.
-        for(let i=0;i<16;i++){
+        await delay(1000);
+        // Handle Google Flow's rights consent dialog, wait for upload completion,
+        // click "添加到提示" / "Add to prompt" when the picker stays open, and wait
+        // for the popup to close after attaching the file.
+        let agreed=false;
+        let sawConsent=false;
+        let addedToPrompt=false;
+        for(let i=0;i<60;i++){
           const after=await snapNow();
-          if(!after.find("Button",labels.uploadMedia).length)return {uploaded:true};
-          await delay(350);
+          const rights=after.find("Dialog",labels.uploadRights);
+          if(rights.length===1){
+            sawConsent=true;
+            if(!agreed){
+              const agree=after.find("Button",labels.uploadAgree);
+              if(agree.length===1 && agree[0].enabled===true){
+                if((await call("action",...addr,agree[0].id,"press","")).ok!==true)fail("UPLOAD");
+                agreed=true;
+                await delay(700);
+                continue;
+              }
+            }
+            await delay(350);
+            continue;
+          }
+          if(!after.find("Button",labels.uploadMedia).length){
+            return {uploaded:true,...(agreed?{consented:true}:{}),...(addedToPrompt?{attached:true}:{})};
+          }
+          const addToPrompt=after.find("Button",labels.addToPrompt);
+          if(addToPrompt.length===1 && addToPrompt[0].enabled===true && !addedToPrompt){
+            if((await call("action",...addr,addToPrompt[0].id,"press","")).ok!==true)fail("UPLOAD");
+            addedToPrompt=true;
+            await delay(600);
+            continue;
+          }
+          await delay(400);
         }
-        return {uploaded:true};
+        if(sawConsent && !agreed)fail("UPLOAD");
+        const finalCheck=await snapNow();
+        if(finalCheck.find("Dialog",labels.uploadRights).length || finalCheck.find("Button",labels.uploadMedia).length)fail("UPLOAD");
+        return {uploaded:true,...(agreed?{consented:true}:{}),...(addedToPrompt?{attached:true}:{})};
       }
       let w;
       if(q.op==="find"){

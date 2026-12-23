@@ -35498,6 +35498,9 @@ var controls = {
   aspect: /^(Aspect ratio|宽高比|画幅|長寬比|寬高比|畫幅|顯示比例)[：:]/i,
   addMedia: /^(Add media to prompt|Add media|Add ingredients|在提示框中添加素材|在提示詞框中新增素材|添加素材|新增素材)$/i,
   uploadMedia: /^(Upload media|Upload|上传媒体|上传|上傳媒體|上傳)$/i,
+  addToPrompt: /^(Add to prompt|添加到提示|添加到提示词|新增至提示|新增至提示詞|加入提示|加入提示詞)$/i,
+  uploadRights: /^(?:此图[片像]的使用权|此圖[片像]的使用權|图[片像]使用权|圖[片像]的使用權|Rights to (?:use )?this (?:image|media|file)|Image rights)$/i,
+  uploadAgree: /^(?:I agree|Agree|我同意|同意)$/i,
   resolution: /^(?:1K|2K|4K)$/i,
   modes: /^(Image|Video|图片|图像|视频|圖片|圖像|影片)$/i,
   videoName: /(?:video|视频|影片)(?:内容|內容)?$/,
@@ -38152,13 +38155,43 @@ function createWindowsFlowDriver({ withClient = windowsClient(), sleep: sleep2 =
           const upBtn = popup?.get("Button", labels.uploadMedia, "CONTROL");
           const upRes = await call("uploadFile", ...addr, upBtn.id, q.filePath);
           if (upRes?.ok !== true) fail2("UPLOAD");
-          await delay(1400);
-          for (let i = 0; i < 16; i++) {
+          await delay(1e3);
+          let agreed = false;
+          let sawConsent = false;
+          let addedToPrompt = false;
+          for (let i = 0; i < 60; i++) {
             const after2 = await snapNow();
-            if (!after2.find("Button", labels.uploadMedia).length) return { uploaded: true };
-            await delay(350);
+            const rights = after2.find("Dialog", labels.uploadRights);
+            if (rights.length === 1) {
+              sawConsent = true;
+              if (!agreed) {
+                const agree = after2.find("Button", labels.uploadAgree);
+                if (agree.length === 1 && agree[0].enabled === true) {
+                  if ((await call("action", ...addr, agree[0].id, "press", "")).ok !== true) fail2("UPLOAD");
+                  agreed = true;
+                  await delay(700);
+                  continue;
+                }
+              }
+              await delay(350);
+              continue;
+            }
+            if (!after2.find("Button", labels.uploadMedia).length) {
+              return { uploaded: true, ...agreed ? { consented: true } : {}, ...addedToPrompt ? { attached: true } : {} };
+            }
+            const addToPrompt = after2.find("Button", labels.addToPrompt);
+            if (addToPrompt.length === 1 && addToPrompt[0].enabled === true && !addedToPrompt) {
+              if ((await call("action", ...addr, addToPrompt[0].id, "press", "")).ok !== true) fail2("UPLOAD");
+              addedToPrompt = true;
+              await delay(600);
+              continue;
+            }
+            await delay(400);
           }
-          return { uploaded: true };
+          if (sawConsent && !agreed) fail2("UPLOAD");
+          const finalCheck = await snapNow();
+          if (finalCheck.find("Dialog", labels.uploadRights).length || finalCheck.find("Button", labels.uploadMedia).length) fail2("UPLOAD");
+          return { uploaded: true, ...agreed ? { consented: true } : {}, ...addedToPrompt ? { attached: true } : {} };
         }
         let w;
         if (q.op === "find") {
