@@ -15077,7 +15077,7 @@ var import_node_fs30 = __toESM(require("node:fs"), 1);
 var import_node_os19 = __toESM(require("node:os"), 1);
 var import_node_path31 = __toESM(require("node:path"), 1);
 var import_node_crypto21 = __toESM(require("node:crypto"), 1);
-var import_node_child_process16 = require("node:child_process");
+var import_node_child_process17 = require("node:child_process");
 
 // node_modules/zod/v4/core/util.js
 var util_exports = {};
@@ -25303,13 +25303,44 @@ function readImageDimensions(filePath) {
   try {
     const ext = import_node_path.default.extname(filePath).toLowerCase();
     const buf = import_node_fs.default.readFileSync(filePath);
-    if (ext === ".png") {
+    const isPng = buf.length >= 24 && buf[0] === 137 && buf[1] === 80 && buf[2] === 78 && buf[3] === 71 && buf[4] === 13 && buf[5] === 10 && buf[6] === 26 && buf[7] === 10;
+    if (isPng) {
       if (!hasValidPngChunks(buf)) return { width: null, height: null };
       const w = buf.readUInt32BE(16);
       const h = buf.readUInt32BE(20);
       return w > 0 && h > 0 ? { width: w, height: h } : { width: null, height: null };
     }
-    if (ext === ".gif" && buf.length >= 10) {
+    const isJpeg = buf.length >= 11 && buf[0] === 255 && buf[1] === 216 && buf[2] === 255;
+    if (isJpeg) {
+      let i = 2;
+      while (i + 9 < buf.length) {
+        if (buf[i] !== 255) break;
+        const marker = buf[i + 1];
+        const size = buf.readUInt16BE(i + 2);
+        if (marker === 192 || marker === 193 || marker === 194 || marker === 195) {
+          return { width: buf.readUInt16BE(i + 7), height: buf.readUInt16BE(i + 5) };
+        }
+        if (size < 2) break;
+        i += 2 + size;
+      }
+      return { width: null, height: null };
+    }
+    const isWebp = buf.length >= 30 && buf.toString("ascii", 0, 4) === "RIFF" && buf.toString("ascii", 8, 12) === "WEBP";
+    if (isWebp) {
+      const chunk = buf.toString("ascii", 12, 16);
+      if (chunk === "VP8X") {
+        return { width: 1 + buf.readUIntLE(24, 3), height: 1 + buf.readUIntLE(27, 3) };
+      }
+      if (chunk === "VP8 ") {
+        return { width: buf.readUInt16LE(26) & 16383, height: buf.readUInt16LE(28) & 16383 };
+      }
+      if (chunk === "VP8L" && buf.length >= 25) {
+        const b = buf.readUInt32LE(21);
+        return { width: (b & 16383) + 1, height: (b >> 14 & 16383) + 1 };
+      }
+      return { width: null, height: null };
+    }
+    if (buf.length >= 10) {
       const hdr6 = buf.toString("ascii", 0, 6);
       if (hdr6 === "GIF87a" || hdr6 === "GIF89a") {
         const w = buf.readUInt16LE(6);
@@ -25324,32 +25355,6 @@ function readImageDimensions(filePath) {
       const w = txt.match(/\bwidth=["']([\d.]+)/i);
       const h = txt.match(/\bheight=["']([\d.]+)/i);
       if (w && h) return { width: Math.round(Number(w[1])), height: Math.round(Number(h[1])) };
-    }
-    if (ext === ".jpg" || ext === ".jpeg") {
-      let i = 2;
-      while (i + 9 < buf.length) {
-        if (buf[i] !== 255) break;
-        const marker = buf[i + 1];
-        const size = buf.readUInt16BE(i + 2);
-        if (marker === 192 || marker === 193 || marker === 194 || marker === 195) {
-          return { width: buf.readUInt16BE(i + 7), height: buf.readUInt16BE(i + 5) };
-        }
-        if (size < 2) break;
-        i += 2 + size;
-      }
-    }
-    if (ext === ".webp" && buf.length >= 30 && buf.toString("ascii", 0, 4) === "RIFF") {
-      const chunk = buf.toString("ascii", 12, 16);
-      if (chunk === "VP8X") {
-        return { width: 1 + buf.readUIntLE(24, 3), height: 1 + buf.readUIntLE(27, 3) };
-      }
-      if (chunk === "VP8 ") {
-        return { width: buf.readUInt16LE(26) & 16383, height: buf.readUInt16LE(28) & 16383 };
-      }
-      if (chunk === "VP8L" && buf.length >= 25) {
-        const b = buf.readUInt32LE(21);
-        return { width: (b & 16383) + 1, height: (b >> 14 & 16383) + 1 };
-      }
     }
   } catch {
   }
@@ -30472,26 +30477,31 @@ async function pickWindowsDownloads(signal) {
   return result.directory;
 }
 function windowsClient({ helper = helperPath(), start = import_node_child_process7.spawn, timeout = 35e3 } = {}) {
-  return async function withClient(operation, signal) {
+  return async function withClient(operation, signal, options2 = {}) {
     signal?.throwIfAborted();
     const env = helperEnv();
     const child = start(helper, ["--stdio"], { windowsHide: true, stdio: ["pipe", "pipe", "ignore"], env });
+    const opTimeout = Number.isFinite(options2?.timeout) ? Math.min(12e4, Math.max(5e3, options2.timeout)) : timeout;
     let buffer = "", pending, ended = false;
-    function finish() {
+    function finish(customError) {
       if (ended) return;
       ended = true;
       const task = pending;
       pending = void 0;
-      task?.reject(signal?.reason || new Error("Windows Flow helper unavailable"));
+      task?.reject(customError || signal?.reason || new Error("Windows Flow helper unavailable"));
       child.stdin.destroy();
       if (child.exitCode === null) child.kill();
     }
-    const timer = setTimeout(finish, timeout);
-    signal?.addEventListener("abort", finish, { once: true });
-    child.on("error", finish);
-    child.once("close", finish);
-    child.stdin.on("error", finish);
-    child.stdout.on("error", finish);
+    const timer = setTimeout(() => {
+      finish(Object.assign(new Error("Windows Flow helper timed out"), { macCode: "HELPER_TIMEOUT" }));
+    }, opTimeout);
+    const onAbort = () => finish();
+    signal?.addEventListener("abort", onAbort, { once: true });
+    const onEnd = () => finish();
+    child.on("error", onEnd);
+    child.once("close", onEnd);
+    child.stdin.on("error", onEnd);
+    child.stdout.on("error", onEnd);
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (part) => {
       buffer += part;
@@ -30523,7 +30533,7 @@ function windowsClient({ helper = helperPath(), start = import_node_child_proces
       return await operation({ call });
     } finally {
       clearTimeout(timer);
-      signal?.removeEventListener("abort", finish);
+      signal?.removeEventListener("abort", onAbort);
       finish();
     }
   };
@@ -35499,6 +35509,7 @@ var controls = {
   aspect: /^(Aspect ratio|宽高比|画幅|長寬比|寬高比|畫幅|顯示比例)[：:]/i,
   addMedia: /^(Add media to prompt|Add media|Add ingredients|在提示框中添加素材|在提示詞框中新增素材|添加素材|新增素材)$/i,
   uploadMedia: /^(Upload media|Upload|上传媒体|上传|上傳媒體|上傳)$/i,
+  uploading: /^(?:Uploading|正在上传|正在上傳|上传中|上傳中)$/i,
   addToPrompt: /^(Add to prompt|添加到提示|添加到提示词|新增至提示|新增至提示詞|加入提示|加入提示詞)$/i,
   uploadRights: /^(?:此图[片像]的使用权|此圖[片像]的使用權|图[片像]使用权|圖[片像]的使用權|Rights to (?:use )?this (?:image|media|file)|Image rights)$/i,
   uploadAgree: /^(?:I agree|Agree|我同意|同意)$/i,
@@ -36833,6 +36844,8 @@ var errors2 = {
   ITEM: "\u65E0\u6CD5\u552F\u4E00\u8BC6\u522B\u672C\u6B21\u4F5C\u54C1\u3002\u8BF7\u5728\u5B98\u7F51\u67E5\u770B\u7ED3\u679C\u5E76\u62D6\u5165\u539F\u4EF6\uFF0C\u4E0D\u8981\u91CD\u590D\u751F\u6210\u3002",
   DUPLICATE: "\u68C0\u6D4B\u5230\u540C\u540D\u4F5C\u54C1\uFF0C\u5DF2\u505C\u6B62\u81EA\u52A8\u53D6\u56DE\u3002\u8BF7\u6253\u5F00\u539F\u9879\u76EE\uFF0C\u6309\u753B\u9762\u6838\u5BF9\u5E76\u4E0B\u8F7D\u539F\u4EF6\uFF0C\u518D\u70B9\u300C\u5BFC\u5165\u4F5C\u54C1\u300D\u3002\u65E0\u9700\u91CD\u65B0\u751F\u6210\u3002",
   ORIGINAL: "\u672A\u8BC6\u522B\u5230\u539F\u59CB\u5C3A\u5BF8\uFF0C\u672A\u9009\u62E9\u653E\u5927\u3002\u8BF7\u624B\u52A8\u4E0B\u8F7D\u539F\u4EF6\u540E\u62D6\u5165\u3002",
+  UPLOAD: "\u53C2\u8003\u56FE\u4E0A\u4F20\u5931\u8D25\u6216\u7D20\u6750\u5F39\u7A97\u672A\u5B8C\u6210\u6302\u8F7D\u3002\u8BF7\u68C0\u67E5\u672C\u5730\u6587\u4EF6\u8DEF\u5F84\u53CA Chrome \u7A97\u53E3\u72B6\u6001\u3002",
+  HELPER_TIMEOUT: "\u672C\u5730\u6D4F\u89C8\u5668\u8F85\u52A9\u8FDB\u7A0B\u8D85\u65F6\uFF08\u4E0A\u4F20\u6216\u5F39\u7A97\u54CD\u5E94\u8F83\u6162\uFF09\u3002\u8BF7\u68C0\u67E5 Chrome \u7A97\u53E3\u72B6\u6001\u540E\u91CD\u8BD5\u3002",
   BUSY: "\u5F53\u524D\u5DF2\u5728\u5904\u7406 Google Flow \u8BF7\u6C42\uFF0C\u8BF7\u7A0D\u5019\u3002",
   UNCERTAIN: "\u65E0\u6CD5\u786E\u8BA4\u5B98\u7F51\u662F\u5426\u5DF2\u63A5\u6536\u672C\u6B21\u751F\u6210\u3002\u8BF7\u5148\u67E5\u770B\u539F\u9879\u76EE\uFF0C\u4E0D\u8981\u91CD\u590D\u63D0\u4EA4\u3002",
   RESUME: "\u8BF7\u5728 \u6D4F\u89C8\u5668 \u6253\u5F00\u521A\u624D\u7684 Flow \u9879\u76EE\u3002\u8FDE\u63A5\u540E\u53EA\u6838\u5BF9\u65B0\u4F5C\u54C1\uFF0C\u4E0D\u4F1A\u91CD\u590D\u751F\u6210\u3002",
@@ -38071,6 +38084,7 @@ var validateUrl = (url) => {
 function createWindowsFlowDriver({ withClient = windowsClient(), sleep: sleep2 = import_promises2.setTimeout, now = Date.now, folders, watchOriginal: watchOriginal2 = watchFlowOriginal } = {}) {
   async function run(q, signal) {
     signal?.throwIfAborted();
+    const clientOptions = q.op === "uploadRef" ? { timeout: 75e3 } : q.op === "download" ? { timeout: 5e4 } : void 0;
     try {
       return await withClient(async (client) => {
         async function call(command, ...args) {
@@ -38133,6 +38147,29 @@ function createWindowsFlowDriver({ withClient = windowsClient(), sleep: sleep2 =
           }
           fail2("CHANGED");
         }
+        if (q.op === "clearComposer") {
+          if (!ref) fail2("CHANGED");
+          const matchWin = unique(valid.filter((v) => matches(v, ref)), fail2, "CHANGED");
+          if (matchWin.minimized || matchWin.doc !== ref.doc || matchWin.url !== ref.url) fail2("CHANGED");
+          const addr = [matchWin.pid, matchWin.window, matchWin.doc, matchWin.url];
+          const snapNow = async () => {
+            const res = await call("snapshot", ...addr);
+            return windowsPage(res.nodes, fail2);
+          };
+          const pg = await snapNow();
+          const clearBtn = pg.find("Button", labels.clear);
+          if (!clearBtn.length) return { cleared: false };
+          const edit = pg.find("Edit", labels.direct)[0] || pg.find("Edit", labels.prompt)[0];
+          if (clean(edit?.value || "")) return { cleared: false, reason: "has_text_draft" };
+          if (clearBtn.length !== 1 || clearBtn[0].enabled !== true) fail2("CONTROL");
+          if ((await call("action", ...addr, clearBtn[0].id, "press", "")).ok !== true) fail2("CONTROL");
+          for (let i = 0; i < 8; i++) {
+            await delay(300);
+            const after2 = await snapNow();
+            if (!after2.find("Button", labels.clear).length) return { cleared: true };
+          }
+          return { cleared: false };
+        }
         if (q.op === "uploadRef") {
           if (!ref || !q.filePath || typeof q.filePath !== "string") fail2("INPUT");
           const matchWin = unique(valid.filter((v) => matches(v, ref)), fail2, "CHANGED");
@@ -38154,12 +38191,16 @@ function createWindowsFlowDriver({ withClient = windowsClient(), sleep: sleep2 =
             if (popup.find("Button", labels.uploadMedia).length === 1) break;
           }
           const upBtn = popup?.get("Button", labels.uploadMedia, "CONTROL");
+          const hadAddBefore = popup.find("Button", labels.addToPrompt).some((b) => b.enabled === true);
+          const targetBase = import_node_path21.default.win32.basename(q.filePath).toLowerCase();
           const upRes = await call("uploadFile", ...addr, upBtn.id, q.filePath);
           if (upRes?.ok !== true) fail2("UPLOAD");
           await delay(1e3);
           let agreed = false;
           let sawConsent = false;
+          let sawUploading = false;
           let addedToPrompt = false;
+          const uploadingPrefix = /^(?:正在上传|正在上傳|Uploading(?:\s|$))/i;
           for (let i = 0; i < 60; i++) {
             const after2 = await snapNow();
             const rights = after2.find("Dialog", labels.uploadRights);
@@ -38180,8 +38221,12 @@ function createWindowsFlowDriver({ withClient = windowsClient(), sleep: sleep2 =
             if (!after2.find("Button", labels.uploadMedia).length) {
               return { uploaded: true, ...agreed ? { consented: true } : {}, ...addedToPrompt ? { attached: true } : {} };
             }
+            const isUploading = after2.find(["Text", "ListItem"]).some((n) => labels.uploading.test(n.name) || uploadingPrefix.test(n.name));
+            if (isUploading) sawUploading = true;
+            const targetReady = after2.find(["Image", "ListItem", "Text"]).some((n) => n.name.toLowerCase().includes(targetBase) && !uploadingPrefix.test(n.name));
             const addToPrompt = after2.find("Button", labels.addToPrompt);
-            if (addToPrompt.length === 1 && addToPrompt[0].enabled === true && !addedToPrompt) {
+            const readyToAttach = !isUploading && (!hadAddBefore || targetReady || sawUploading);
+            if (readyToAttach && addToPrompt.length === 1 && addToPrompt[0].enabled === true && !addedToPrompt) {
               if ((await call("action", ...addr, addToPrompt[0].id, "press", "")).ok !== true) fail2("UPLOAD");
               addedToPrompt = true;
               await delay(600);
@@ -38304,7 +38349,12 @@ function createWindowsFlowDriver({ withClient = windowsClient(), sleep: sleep2 =
           clearMenus(page);
           const tile = (s) => {
             if (s.pending.length || q.expectedItems && !same2(s.media, q.expectedItems)) fail2("ITEM");
-            return unique(s.items.filter((t) => t.title === q.title && t.mode === q.mode), fail2, "ITEM").node;
+            const matches2 = s.items.filter((t) => t.title === q.title && t.mode === q.mode);
+            if (matches2.length === 1) return matches2[0].node;
+            if (q.allowNewest && matches2.length > 1 && s.items[0]?.title === q.title && s.items[0]?.mode === q.mode) {
+              return s.items[0].node;
+            }
+            fail2("ITEM");
           };
           const original = tile(page);
           if (typeof q.saveDir === "string" && q.saveDir) {
@@ -38312,7 +38362,13 @@ function createWindowsFlowDriver({ withClient = windowsClient(), sleep: sleep2 =
             await delay(200);
           }
           await action(original, "menu");
-          const menu = await until((s) => s.find("MenuItem", labels.download).length);
+          let menu = await until((s) => s.find("MenuItem", labels.download).length);
+          if (!menu.find("MenuItem", labels.download).length && !menu.menu) {
+            await call("show", w.pid, w.window);
+            await delay(250);
+            await action(original, "menu");
+            menu = await until((s) => s.find("MenuItem", labels.download).length, 350);
+          }
           if (tile(menu).id !== original.id) fail2("ITEM");
           await action(menu.get("MenuItem", labels.download, "ORIGINAL"));
           const formats = await until((s) => s.find("MenuItem", labels.original).length || q.prefer2k && s.find("MenuItem", /^2K$/i).length, 400);
@@ -38497,12 +38553,12 @@ function createWindowsFlowDriver({ withClient = windowsClient(), sleep: sleep2 =
           fail2("UNCERTAIN");
         }
         return { submitted: true, items: after.media };
-      }, signal);
+      }, signal, clientOptions);
     } catch (error2) {
       if (error2.macCode) throw error2;
       signal?.throwIfAborted();
       if (q.op === "support") return { mac: "unavailable" };
-      fail2(q.op === "submit" ? "PRECHECK" : "PAGE");
+      fail2(q.op === "submit" ? "PRECHECK" : q.op === "uploadRef" ? "UPLOAD" : "PAGE");
     }
   }
   async function open2(settings, url = home2) {
@@ -38592,10 +38648,32 @@ function createWindowsFlowDriver({ withClient = windowsClient(), sleep: sleep2 =
 }
 
 // src/engines/flow-agent.mjs
+var import_node_child_process12 = require("node:child_process");
 var import_node_fs21 = __toESM(require("node:fs"), 1);
 var import_node_os12 = __toESM(require("node:os"), 1);
 var import_node_path22 = __toESM(require("node:path"), 1);
 var import_promises3 = require("node:timers/promises");
+var import_node_util9 = require("node:util");
+var execFileAsync4 = (0, import_node_util9.promisify)(import_node_child_process12.execFile);
+function defaultMediaHelper() {
+  return import_node_path22.default.join(
+    typeof __dirname === "string" ? __dirname : import_node_path22.default.dirname(import_node_path22.default.resolve(process.argv[1] || "dist/server.cjs")),
+    "windows",
+    "flow-media.exe"
+  );
+}
+async function defaultConvertToPng(src, dst) {
+  const helper = defaultMediaHelper();
+  if (!import_node_fs21.default.existsSync(helper)) return false;
+  const { stdout } = await execFileAsync4(helper, ["--to-png", src, dst], {
+    windowsHide: true,
+    timeout: 3e4,
+    maxBuffer: 64 * 1024,
+    encoding: "utf8"
+  });
+  const parsed = JSON.parse(stdout || "{}");
+  return parsed?.ok === true;
+}
 function detectVerifiedImageSignature(buf) {
   if (!Buffer.isBuffer(buf) || buf.length < 12) return null;
   if (buf[0] === 137 && buf[1] === 80 && buf[2] === 78 && buf[3] === 71 && buf[4] === 13 && buf[5] === 10 && buf[6] === 26 && buf[7] === 10) {
@@ -38660,8 +38738,21 @@ function evaluateBudgetGate({ credits, maxCredits = 0, dryRun = false }) {
   return { action: "submit", reason: "within_budget" };
 }
 function diffSingleNewImage(beforeItems, afterItems) {
-  const prev = new Set((beforeItems || []).map((it) => `${it.mode}/${it.title}`));
-  const added = (afterItems || []).filter((it) => !prev.has(`${it.mode}/${it.title}`));
+  const counts = /* @__PURE__ */ new Map();
+  for (const it of beforeItems || []) {
+    const key2 = `${it.mode}/${it.title}`;
+    counts.set(key2, (counts.get(key2) || 0) + 1);
+  }
+  const added = [];
+  for (const it of afterItems || []) {
+    const key2 = `${it.mode}/${it.title}`;
+    const left = counts.get(key2) || 0;
+    if (left > 0) {
+      counts.set(key2, left - 1);
+    } else {
+      added.push(it);
+    }
+  }
   if (!added.length) return null;
   if (added.length !== 1 || added[0].mode !== "image" || !added[0].title) {
     throw Object.assign(new Error("\u68C0\u6D4B\u5230\u591A\u4E2A\u6216\u975E\u9884\u671F\u7684\u5A92\u4F53\u53D8\u66F4\uFF0C\u8BF7\u624B\u52A8\u67E5\u770B Flow \u9879\u76EE\uFF0C\u5207\u52FF\u91CD\u8BD5\u3002"), { code: "FLOW_ITEM" });
@@ -38673,7 +38764,9 @@ function createFlowAgent({
   bookmark,
   now = Date.now,
   sleep: sleep2 = import_promises3.setTimeout,
-  importLayer = null
+  importLayer = null,
+  acquireLock = null,
+  convertToPng = process.platform === "win32" ? defaultConvertToPng : null
 } = {}) {
   let busy = false;
   async function resolveProjectRef({ projectUrl: projectUrl2, signal }) {
@@ -38771,6 +38864,14 @@ function createFlowAgent({
     const timeoutSec = Math.min(600, Math.max(30, Number(params.timeoutSec) || 300));
     const refs = validateReferenceImages(params.referenceImages || []);
     const outputPath = params.outputPath ? import_node_path22.default.resolve(params.outputPath) : "";
+    let releaseLock = null;
+    if (acquireLock) {
+      try {
+        releaseLock = acquireLock();
+      } catch {
+        throw Object.assign(new Error("\u5F53\u524D\u5DF2\u6709 Google Flow \u4EFB\u52A1\u6B63\u5728\u6267\u884C\uFF0C\u8BF7\u7B49\u5F85\u5B8C\u6210\u540E\u518D\u8C03\u7528\u3002"), { macCode: "BUSY" });
+      }
+    }
     busy = true;
     let tempDir = null;
     try {
@@ -38840,54 +38941,70 @@ function createFlowAgent({
           message: gate.reason === "exceeds_max_credits" ? `\u5F53\u524D\u62A5\u4EF7 ${quoted.credits} \u79EF\u5206\u8D85\u8FC7\u6388\u6743\u4E0A\u9650 maxCredits=${maxCredits}\uFF0C\u5DF2\u786C\u505C\u672A\u63D0\u4EA4\u3002\u5982\u9700\u7EE7\u7EED\u8BF7\u663E\u5F0F\u4F20\u5165 maxCredits >= ${quoted.credits}\u3002` : "\u672A\u80FD\u8BFB\u53D6\u5230\u660E\u786E\u7684\u79EF\u5206\u62A5\u4EF7\uFF0C\u5DF2\u786C\u505C\u672A\u63D0\u4EA4\u3002"
         };
       }
-      for (const filePath of refs) {
-        await driver.run({ op: "uploadRef", ref, filePath }, signal);
-      }
       let beforeItems = acctRes.items || bound2.items || [];
-      if (refs.length > 0) {
-        await sleep2(800, void 0, { signal });
-        let prevKey = null;
-        let settled = false;
-        for (let i = 0; i < 6; i++) {
-          const st = await driver.run({ op: "status", ref }, signal);
-          const items = Array.isArray(st?.items) ? st.items : beforeItems;
-          const key2 = JSON.stringify(items);
-          beforeItems = items;
-          if ((st?.pending || 0) === 0 && key2 === prevKey) {
-            settled = true;
-            break;
+      let submitted;
+      let uploadedAnyRef = false;
+      let submittedOnce = false;
+      try {
+        for (const filePath of refs) {
+          await driver.run({ op: "uploadRef", ref, filePath }, signal);
+          uploadedAnyRef = true;
+        }
+        if (refs.length > 0) {
+          await sleep2(1e3, void 0, { signal });
+          let prevKey = null;
+          let settled = false;
+          let lastPending = 0;
+          for (let i = 0; i < 30; i++) {
+            const st = await driver.run({ op: "status", ref }, signal);
+            const items = Array.isArray(st?.items) ? st.items : beforeItems;
+            const key2 = JSON.stringify(items);
+            beforeItems = items;
+            lastPending = Number(st?.pending) || 0;
+            if (lastPending === 0 && key2 === prevKey) {
+              settled = true;
+              break;
+            }
+            prevKey = key2;
+            await sleep2(750, void 0, { signal });
           }
-          prevKey = key2;
-          await sleep2(500, void 0, { signal });
+          if (!settled && lastPending > 0) {
+            throw Object.assign(new Error("\u53C2\u8003\u56FE\u4ECD\u5728 Flow \u56FE\u5E93\u4E0A\u4F20\u5904\u7406\u4E2D\uFF08\u8D85\u8FC7 25s \u672A\u5B8C\u6210\uFF09\uFF0C\u5DF2\u4E2D\u6B62\u4E14\u672A\u63D0\u4EA4\u3002"), { macCode: "BUSY" });
+          }
         }
-        if (!settled) {
-          const st = await driver.run({ op: "status", ref }, signal);
-          if (Array.isArray(st?.items)) beforeItems = st.items;
+        const expectedQuote = {
+          credits: quoted.credits,
+          details: quoted.details,
+          settings: quoted.settings,
+          ...quoted.direct ? { direct: quoted.direct } : {}
+        };
+        submitted = await driver.run(
+          {
+            op: "submit",
+            ref,
+            expectedEmail: account.email,
+            mode: "image",
+            model,
+            aspectRatio: aspectRatio || void 0,
+            resolution,
+            prompt,
+            expected: expectedQuote,
+            expires: now() + 9e4,
+            before: beforeItems,
+            ...refs.length > 0 ? { allowRefs: true } : {}
+          },
+          signal
+        );
+        submittedOnce = true;
+      } catch (preErr) {
+        if (uploadedAnyRef && !submittedOnce && preErr?.macCode !== "UNCERTAIN") {
+          try {
+            await driver.run({ op: "clearComposer", ref }, signal);
+          } catch {
+          }
         }
+        throw preErr;
       }
-      const expectedQuote = {
-        credits: quoted.credits,
-        details: quoted.details,
-        settings: quoted.settings,
-        ...quoted.direct ? { direct: quoted.direct } : {}
-      };
-      const submitted = await driver.run(
-        {
-          op: "submit",
-          ref,
-          expectedEmail: account.email,
-          mode: "image",
-          model,
-          aspectRatio: aspectRatio || void 0,
-          resolution,
-          prompt,
-          expected: expectedQuote,
-          expires: now() + 9e4,
-          before: beforeItems,
-          ...refs.length > 0 ? { allowRefs: true } : {}
-        },
-        signal
-      );
       const baselineItems = submitted.items || beforeItems;
       const deadline = now() + timeoutSec * 1e3;
       let candidate = null;
@@ -38943,6 +39060,7 @@ function createFlowAgent({
       const tempFile = import_node_path22.default.join(tempDir, "downloaded.png");
       let sourceFile = tempFile;
       let watcher = null;
+      const titleHadDuplicate = baselineItems.some((it) => it.mode === "image" && it.title === confirmedTitle);
       try {
         watcher = await driver.watch(confirmedTitle, tempFile, {
           mode: "image",
@@ -38958,7 +39076,8 @@ function createFlowAgent({
             title: confirmedTitle,
             mode: "image",
             prefer2k: resolution === "2K",
-            saveDir: tempDir
+            saveDir: tempDir,
+            ...titleHadDuplicate ? { allowNewest: true } : {}
           },
           signal
         );
@@ -39011,19 +39130,47 @@ function createFlowAgent({
         };
       }
       const buf = import_node_fs21.default.readFileSync(sourceFile);
-      const sig2 = detectVerifiedImageSignature(buf);
+      let sig2 = detectVerifiedImageSignature(buf);
       if (!sig2) {
         throw new Error("\u4E0B\u8F7D\u7684\u6587\u4EF6\u4E0D\u662F\u6709\u6548\u7684 PNG/JPEG/WebP \u56FE\u7247\u3002");
       }
-      const dims = readImageDimensions(sourceFile);
       let finalPath = outputPath;
+      let convertedFrom = null;
+      let extensionMismatch = false;
       if (finalPath) {
         import_node_fs21.default.mkdirSync(import_node_path22.default.dirname(finalPath), { recursive: true });
-        import_node_fs21.default.copyFileSync(sourceFile, finalPath);
+        if (import_node_path22.default.extname(finalPath).toLowerCase() === ".png" && sig2.ext !== "png" && convertToPng) {
+          let ok = false;
+          try {
+            ok = await convertToPng(sourceFile, finalPath);
+          } catch {
+          }
+          if (ok && import_node_fs21.default.existsSync(finalPath)) {
+            const outBuf = import_node_fs21.default.readFileSync(finalPath);
+            const outSig = detectVerifiedImageSignature(outBuf);
+            if (outSig?.ext === "png") {
+              convertedFrom = sig2.mimeType;
+              sig2 = outSig;
+            } else {
+              import_node_fs21.default.copyFileSync(sourceFile, finalPath);
+              extensionMismatch = true;
+            }
+          } else {
+            import_node_fs21.default.copyFileSync(sourceFile, finalPath);
+            extensionMismatch = true;
+          }
+        } else {
+          import_node_fs21.default.copyFileSync(sourceFile, finalPath);
+          if (import_node_path22.default.extname(finalPath).toLowerCase() === ".png" && sig2.ext !== "png") {
+            extensionMismatch = true;
+          }
+        }
       } else {
         finalPath = import_node_path22.default.join(import_node_os12.default.tmpdir(), `flow-${Date.now()}.${sig2.ext}`);
         import_node_fs21.default.copyFileSync(sourceFile, finalPath);
       }
+      const finalSize = import_node_fs21.default.statSync(finalPath).size;
+      const dims = readImageDimensions(finalPath);
       let imported = null;
       if (params.importToProject && importLayer) {
         imported = await importLayer({
@@ -39037,9 +39184,11 @@ function createFlowAgent({
         outputPath: finalPath,
         title: confirmedTitle,
         mimeType: sig2.mimeType,
+        ...convertedFrom ? { convertedFrom } : {},
+        ...extensionMismatch ? { extensionMismatch: true } : {},
         width: dims?.width || null,
         height: dims?.height || null,
-        bytes: buf.length,
+        bytes: finalSize,
         credits: quoted.credits,
         model,
         aspectRatio: aspectRatio || void 0,
@@ -39051,6 +39200,10 @@ function createFlowAgent({
       };
     } finally {
       busy = false;
+      try {
+        releaseLock?.();
+      } catch {
+      }
       if (tempDir) {
         try {
           import_node_fs21.default.rmSync(tempDir, { recursive: true, force: true });
@@ -39059,7 +39212,7 @@ function createFlowAgent({
       }
     }
   }
-  return { runAgentFlowImage };
+  return { runAgentFlowImage, busy: () => busy };
 }
 
 // src/engines/flow-browser-backend.mjs
@@ -39211,7 +39364,7 @@ function createBrowserMultiplexer({ store, drivers, onSwitch }) {
 }
 
 // src/engines/flow-edge-driver.mjs
-var import_node_child_process12 = require("node:child_process");
+var import_node_child_process13 = require("node:child_process");
 var import_node_fs23 = __toESM(require("node:fs"), 1);
 var import_node_os13 = __toESM(require("node:os"), 1);
 var import_node_path24 = __toESM(require("node:path"), 1);
@@ -40042,7 +40195,7 @@ async function defaultExecAgentBrowser(args, { stdin, timeoutMs = 4e4, signal, b
   if (!bin) fail2("CONNECT");
   signal?.throwIfAborted();
   return new Promise((resolve, reject2) => {
-    const child = (0, import_node_child_process12.execFile)(bin, args, {
+    const child = (0, import_node_child_process13.execFile)(bin, args, {
       timeout: timeoutMs,
       maxBuffer: 4 * 1024 * 1024,
       signal,
@@ -40288,13 +40441,13 @@ function createEdgeFlowDriver({
 }
 
 // src/engines/flow-ego-driver.mjs
-var import_node_child_process13 = require("node:child_process");
+var import_node_child_process14 = require("node:child_process");
 var import_node_fs24 = __toESM(require("node:fs"), 1);
 var import_node_os14 = __toESM(require("node:os"), 1);
 var import_node_path25 = __toESM(require("node:path"), 1);
-var import_node_util9 = require("node:util");
+var import_node_util10 = require("node:util");
 var import_node_crypto14 = require("node:crypto");
-var execFileAsync4 = (0, import_node_util9.promisify)(import_node_child_process13.execFile);
+var execFileAsync5 = (0, import_node_util10.promisify)(import_node_child_process14.execFile);
 var FLOW_HOME2 = "https://flow.google.com/";
 var SPACE_NAME = "Craft Flow";
 function findEgoBrowser() {
@@ -40386,7 +40539,7 @@ function makeSpaceHelper() {
 async function defaultRunEgoScript(script, signal, { timeoutMs = 45e3, egoBin = findEgoBrowser() } = {}) {
   if (!egoBin) fail2("CONNECT");
   signal?.throwIfAborted();
-  const { stdout, stderr } = await execFileAsync4(egoBin, ["nodejs", "-e", script], {
+  const { stdout, stderr } = await execFileAsync5(egoBin, ["nodejs", "-e", script], {
     timeout: timeoutMs,
     maxBuffer: 4 * 1024 * 1024,
     signal,
@@ -40655,7 +40808,7 @@ var import_node_crypto16 = require("node:crypto");
 var import_promises4 = require("node:timers/promises");
 
 // src/engines/flow-music-mac.mjs
-var import_node_child_process14 = require("node:child_process");
+var import_node_child_process15 = require("node:child_process");
 var import_node_crypto15 = require("node:crypto");
 var import_node_os15 = __toESM(require("node:os"), 1);
 function musicSession(q, ui) {
@@ -41177,7 +41330,7 @@ function runMac2(request, signal, arm) {
     const download = request.op === "download";
     if (download && typeof arm !== "function") fail3("DOWNLOAD");
     const script = (download ? "const downloadBytes=" + Buffer.byteLength(payload) + ";\n" : "") + musicMacScript;
-    const child = (0, import_node_child_process14.execFile)("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], {
+    const child = (0, import_node_child_process15.execFile)("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], {
       signal,
       timeout: 35e3,
       maxBuffer: 16384,
@@ -42691,7 +42844,7 @@ function createGoogleAccount(dataDir, { open: open2 = openBrowser, request = pro
 
 // src/engines/google-flow.mjs
 var import_node_crypto19 = __toESM(require("node:crypto"), 1);
-var import_node_child_process15 = require("node:child_process");
+var import_node_child_process16 = require("node:child_process");
 var import_node_fs28 = __toESM(require("node:fs"), 1);
 var import_node_os17 = __toESM(require("node:os"), 1);
 var import_node_path29 = __toESM(require("node:path"), 1);
@@ -42796,7 +42949,7 @@ function run(argv) {
     audio: Number(asset.tracksWithMediaType($.AVMediaTypeAudio).count) > 0
   });
 }`;
-function windowsFlowDecoder(entry = process.argv[1], run = import_node_child_process15.execFileSync) {
+function windowsFlowDecoder(entry = process.argv[1], run = import_node_child_process16.execFileSync) {
   const root = entry && import_node_path29.default.win32.isAbsolute(entry) ? import_node_path29.default.win32.dirname(entry) : "";
   const helper = root && import_node_path29.default.win32.join(
     root,
@@ -42847,7 +43000,7 @@ async function probeFlowVideo(file, runtime = getRuntimeHealth(), windows2 = win
   if (native && windows2) return windows2.probe(file);
   if (native) {
     try {
-      const info = JSON.parse((0, import_node_child_process15.execFileSync)(
+      const info = JSON.parse((0, import_node_child_process16.execFileSync)(
         "/usr/bin/osascript",
         ["-l", "JavaScript", "-e", nativeProbe, import_node_path29.default.resolve(file)],
         { timeout: 15e3, maxBuffer: 4096, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }
@@ -43128,7 +43281,7 @@ var updatePlugin = createUpdater({
   root: import_node_path31.default.resolve(typeof __dirname === "string" ? __dirname : import_node_path31.default.dirname(process.argv[1]), ".."),
   current: pluginInfo.version,
   dataDir: DATA_DIR,
-  inUse: () => activeCalls > 0 || mediaMonitor.busy() || musicMonitor.busy()
+  inUse: () => activeCalls > 0 || mediaMonitor.busy() || musicMonitor.busy() || Boolean(flowAgent?.busy?.())
 });
 async function checkDesktopDownloads(signal) {
   const dir = windowsFlow ? await windowsFlow.downloadsDirectory(signal) : desktopFolders?.resolve() ?? import_node_path31.default.join(import_node_os19.default.homedir(), "Downloads");
@@ -43175,6 +43328,7 @@ var windowsFlow = windowsFolders ? createWindowsFlowDriver({ folders: windowsFol
 var flowAgent = windowsFlow ? createFlowAgent({
   driver: windowsFlow,
   bookmark: macProjectBookmark(DATA_DIR, atomicWriteJson),
+  acquireLock: () => desktopReceipt.lock(),
   importLayer: async ({ projectId, name, imagePath }) => {
     const added = await performAddLayer({ projectId, name, imagePath });
     return { projectId: added.project?.id || projectId, layerId: added.layer?.id || null };
@@ -43217,6 +43371,9 @@ var desktopDriver = browserBackendStore ? createBrowserMultiplexer({
   }
 }) : chromeDriver;
 var desktopFlow = { ...desktopDriver, async request(args, options2) {
+  if (flowAgent?.busy?.()) {
+    throw Object.assign(new Error("\u5F53\u524D\u5DF2\u6709 Google Flow \u4EFB\u52A1\u6B63\u5728\u6267\u884C\uFF0C\u8BF7\u7A0D\u5019\u3002"), { macCode: "BUSY" });
+  }
   try {
     const result = await desktopDriver.request(args, options2);
     tasks.note(args, result);
@@ -44924,8 +45081,9 @@ async function performAddLayer({ projectId, name, imagePath, dataUrl, autoCutout
     const abs = import_node_path31.default.resolve(expandHome2(imagePath));
     if (!import_node_fs30.default.existsSync(abs)) throw new Error(`\u6587\u4EF6\u4E0D\u5B58\u5728\uFF1A${imagePath}`);
     buf = import_node_fs30.default.readFileSync(abs);
-    ext = import_node_path31.default.extname(abs).toLowerCase() || ".png";
-    baseName = baseName || import_node_path31.default.basename(abs, ext);
+    const sig2 = detectVerifiedImageSignature2(buf);
+    ext = sig2 ? `.${sig2.ext}` : import_node_path31.default.extname(abs).toLowerCase() || ".png";
+    baseName = baseName || import_node_path31.default.basename(abs, import_node_path31.default.extname(abs));
   } else if (dataUrl) {
     const dec = decodeDataUrl(dataUrl);
     if (!dec) throw new Error("\u65E0\u6548\u7684\u56FE\u7247\u6570\u636E");
@@ -45244,7 +45402,7 @@ async function performExport({ projectId, kind, targetDir, filename, dataUrl, sv
         );
       }
       try {
-        (0, import_node_child_process16.execFileSync)(
+        (0, import_node_child_process17.execFileSync)(
           ffmpegBin,
           [
             "-y",

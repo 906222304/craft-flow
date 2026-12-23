@@ -7,8 +7,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseWindowsProxyServer, matchesWindowsProxyOverride } from "../src/engines/http.mjs";
 import { buildGcloudCommand } from "../src/engines/vertex-auth.mjs";
-import { evaluateBudgetGate, validateReferenceImages, createFlowAgent } from "../src/engines/flow-agent.mjs";
+import { evaluateBudgetGate, validateReferenceImages, createFlowAgent, diffSingleNewImage } from "../src/engines/flow-agent.mjs";
 import { createWindowsFlowDriver } from "../src/engines/flow-windows.mjs";
+import { windowsClient } from "../src/engines/flow-windows-client.mjs";
+import { readImageDimensions } from "../src/engines/png-inspect.mjs";
+import { failFlow } from "../src/engines/flow-mac.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
@@ -535,4 +538,248 @@ test("createWindowsFlowDriver download with saveDir invokes saveDownload and ret
   const res = await driver.run({ op: "download", ref, title: "RPG town", mode: "image", prefer2k: true, saveDir: "C:\\tmp" });
   assert.deepEqual(res, { downloaded: true, savedPath: "C:\\tmp\\flow_download.jpg" });
   assert.deepEqual(saveArgs, [123, "456", "C:\\tmp", 12000]);
+});
+
+test("P0-1: createFlowAgent waits for upload pending===0 and clears composer on pre-submit failure", async (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cf-p01-"));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const validPng = path.join(tmp, "ref.png");
+  const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 8, 0, 0, 0, 8, 8, 2, 0, 0, 0]);
+  fs.writeFileSync(validPng, pngBytes);
+  const ref = { pid: 123, window: "456", doc: "1.3", url: "https://flow.google.com/u/1/project/01234567-89ab-cdef-0123-456789abcdef", title: "Test", layout: "chats" };
+
+  let statusCount = 0;
+  let cleared = 0;
+  const driver = {
+    async open() {},
+    async run(q) {
+      if (q.op === "listAll") return { windows: [{ ...ref, front: true, minimized: false, inChat: false, isProject: true }] };
+      if (q.op === "show") return { shown: true };
+      if (q.op === "connect") return { ref, items: [], pending: 0 };
+      if (q.op === "account") return { ref, account: { email: "u@example.com", credits: 1000 }, items: [] };
+      if (q.op === "quote") return { credits: 0, details: "Nano Banana 3 · 2K · 1:1", settings: ["2K", "1:1"], direct: "image" };
+      if (q.op === "uploadRef") return { uploaded: true };
+      if (q.op === "status") {
+        statusCount += 1;
+        return statusCount <= 2
+          ? { items: [], pending: 1 }
+          : { items: [{ mode: "image", title: "ref.png" }], pending: 0 };
+      }
+      if (q.op === "submit") {
+        throw Object.assign(new Error("BUSY"), { macCode: "BUSY" });
+      }
+      if (q.op === "clearComposer") {
+        cleared += 1;
+        return { cleared: true };
+      }
+      throw new Error("Unexpected op: " + q.op);
+    },
+  };
+  await assert.rejects(
+    () => createFlowAgent({ driver, sleep: async () => {} }).runAgentFlowImage({
+      prompt: "test",
+      referenceImages: [validPng],
+      aspectRatio: "1:1",
+      resolution: "2K",
+      maxCredits: 0,
+    }),
+    { macCode: "BUSY" }
+  );
+  assert.ok(statusCount >= 4, "must wait through pending:1 before submitting");
+  assert.equal(cleared, 1, "must clearComposer on pre-submit failure after uploadRef");
+});
+
+test("P0-2: uploadRef waits for target filename when 添加到提示 was already enabled", async () => {
+  const url = "https://flow.google.com/u/1/project/01234567-89ab-cdef-0123-456789abcdef";
+  const ref = { pid: 123, window: "456", doc: "1.3", url };
+  const baseNodes = [
+    { id: "r", parent: "", role: "Group", aria: "group", name: "", enabled: true },
+    { id: "add", parent: "r", role: "Button", aria: "button", name: "在提示框中添加素材", enabled: true },
+  ];
+  const popupWithOldEnabled = [
+    ...baseNodes,
+    { id: "up", parent: "r", role: "Button", aria: "button", name: "上传媒体", enabled: true },
+    { id: "atp", parent: "r", role: "Button", aria: "button", name: "添加到提示", enabled: true },
+    { id: "old", parent: "r", role: "ListItem", aria: "option", name: "ref1.png 图片", enabled: true },
+  ];
+  const popupStillOld = [...popupWithOldEnabled];
+  const popupUploading = [
+    ...baseNodes,
+    { id: "up", parent: "r", role: "Button", aria: "button", name: "上传媒体", enabled: true },
+    { id: "atp", parent: "r", role: "Button", aria: "button", name: "添加到提示", enabled: true },
+    { id: "ing", parent: "r", role: "Text", aria: "description", name: "正在上传 ref2.png", enabled: true },
+  ];
+  const popupNewReady = [
+    ...baseNodes,
+    { id: "up", parent: "r", role: "Button", aria: "button", name: "上传媒体", enabled: true },
+    { id: "atp", parent: "r", role: "Button", aria: "button", name: "添加到提示", enabled: true },
+    { id: "new", parent: "r", role: "ListItem", aria: "option", name: "ref2.png 图片", enabled: true },
+  ];
+  const snaps = [baseNodes, popupWithOldEnabled, popupStillOld, popupUploading, popupNewReady, baseNodes];
+  let idx = 0;
+  let attachSnap = -1;
+  const driver = createWindowsFlowDriver({
+    sleep: async () => {},
+    withClient: async (fn) => fn({
+      async call(cmd, ...args) {
+        if (cmd === "windows") return { windows: [{ ...ref, front: true, minimized: false }] };
+        if (cmd === "show") return { shown: true };
+        if (cmd === "snapshot") return { nodes: snaps[Math.min(idx++, snaps.length - 1)], documentTitle: "Google Flow - Test" };
+        if (cmd === "uploadFile") return { ok: true };
+        if (cmd === "action") {
+          if (args[4] === "atp") attachSnap = idx;
+          return { ok: true };
+        }
+        throw new Error("Unexpected cmd: " + cmd);
+      },
+    }),
+  });
+  const res = await driver.run({ op: "uploadRef", ref, filePath: "C:\\tmp\\ref2.png" });
+  assert.deepEqual(res, { uploaded: true, attached: true });
+  assert.equal(attachSnap, 5, "must not click 添加到提示 until ref2.png finishes uploading");
+});
+
+test("P0-3: diffSingleNewImage counts duplicates and download allowNewest picks newest matching tile", async () => {
+  assert.equal(
+    diffSingleNewImage(
+      [{ mode: "image", title: "Same Title" }],
+      [{ mode: "image", title: "Same Title" }, { mode: "image", title: "Same Title" }]
+    ),
+    "Same Title"
+  );
+  assert.equal(
+    diffSingleNewImage(
+      [{ mode: "image", title: "Same Title" }],
+      [{ mode: "image", title: "Same Title" }]
+    ),
+    null
+  );
+
+  const url = "https://flow.google.com/u/1/project/01234567-89ab-cdef-0123-456789abcdef";
+  const ref = { pid: 123, window: "456", doc: "1.3", url, title: "Test", layout: "chats" };
+  const baseNodes = [
+    { id: "r", parent: "", role: "Group", aria: "group", name: "", enabled: true },
+    { id: "h1", parent: "r", role: "Text", aria: "heading", name: "Test", heading: true, headingLevel: 1, enabled: true },
+    { id: "h2", parent: "r", role: "Text", aria: "heading", name: "所有媒体", heading: true, headingLevel: 2, enabled: true },
+    { id: "lm", parent: "r", role: "Hyperlink", aria: "link", name: "所有媒体", enabled: true },
+    { id: "lc", parent: "r", role: "Hyperlink", aria: "link", name: "对话", enabled: true },
+    { id: "ed", parent: "r", role: "Edit", aria: "textbox", name: "请描述图片内容", enabled: true },
+    { id: "rm", parent: "r", role: "Button", aria: "button", name: "移除命令", enabled: true },
+    { id: "tr", parent: "r", role: "Button", aria: "button", name: "设置触发器", enabled: true },
+    { id: "go", parent: "r", role: "Button", aria: "button", name: "开始生成", enabled: false },
+    { id: "t_new", parent: "r", role: "Group", aria: "group", name: "Same Title", enabled: true },
+    { id: "i_new", parent: "t_new", role: "Image", aria: "img", name: "显示用户图片的图块", enabled: true },
+    { id: "t_old", parent: "r", role: "Group", aria: "group", name: "Same Title", enabled: true },
+    { id: "i_old", parent: "t_old", role: "Image", aria: "img", name: "显示用户图片的图块", enabled: true },
+  ];
+  const menuNodes = [...baseNodes, { id: "dl", parent: "r", role: "MenuItem", aria: "menuitem", name: "下载", enabled: true }];
+  const fmtNodes = [...baseNodes, { id: "f2k", parent: "r", role: "MenuItem", aria: "menuitem", name: "2K", enabled: true }];
+  let snapIdx = 0;
+  let menuTarget = null;
+  const driver = createWindowsFlowDriver({
+    sleep: async () => {},
+    withClient: async (fn) => fn({
+      async call(cmd, ...args) {
+        if (cmd === "windows") return { windows: [{ pid: 123, window: "456", doc: "1.3", url, front: true, minimized: false }] };
+        if (cmd === "show") return { shown: true };
+        if (cmd === "snapshot") return { nodes: snapIdx++ === 0 ? baseNodes : snapIdx === 2 ? menuNodes : fmtNodes, documentTitle: "Google Flow - Test" };
+        if (cmd === "action") {
+          if (args[5] === "menu") menuTarget = args[4];
+          return { ok: true };
+        }
+        throw new Error("Unexpected cmd: " + cmd);
+      },
+    }),
+  });
+  await assert.rejects(
+    () => driver.run({ op: "download", ref, title: "Same Title", mode: "image", prefer2k: true }),
+    { macCode: "ITEM" }
+  );
+  snapIdx = 0;
+  const res = await driver.run({ op: "download", ref, title: "Same Title", mode: "image", prefer2k: true, allowNewest: true });
+  assert.deepEqual(res, { downloaded: true });
+  assert.equal(menuTarget, "t_new");
+});
+
+test("P1-4/5/6: magic-byte dims, convertToPng, HELPER_TIMEOUT, error messages, and shared lock", async (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cf-p1-"));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  // Minimal JPEG header with SOF0 32x16 stored under .png extension
+  const fakeJpg = Buffer.from([
+    0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00,
+    0xff, 0xc0, 0x00, 0x0b, 0x08, 0x00, 0x10, 0x00, 0x20, 0x01, 0x01, 0x11, 0x00,
+    0xff, 0xd9,
+  ]);
+  const misnamed = path.join(tmp, "actually_jpeg.png");
+  fs.writeFileSync(misnamed, fakeJpg);
+  assert.deepEqual(readImageDimensions(misnamed), { width: 32, height: 16 });
+
+  // Specific error messages for UPLOAD and HELPER_TIMEOUT
+  assert.throws(() => failFlow("UPLOAD"), /参考图上传失败/);
+  assert.throws(() => failFlow("HELPER_TIMEOUT"), /超时/);
+
+  // windowsClient timeout rejects with HELPER_TIMEOUT
+  const { EventEmitter } = await import("node:events");
+  const fakeSpawn = () => {
+    const child = new EventEmitter();
+    child.stdin = new EventEmitter();
+    child.stdin.write = () => true;
+    child.stdin.destroy = () => {};
+    child.stdout = new EventEmitter();
+    child.stdout.setEncoding = () => {};
+    child.exitCode = null;
+    child.kill = () => { child.exitCode = 1; };
+    return child;
+  };
+  await assert.rejects(
+    () => windowsClient({ start: fakeSpawn, timeout: 40 })((c) => c.call("windows")),
+    { macCode: "HELPER_TIMEOUT" }
+  );
+
+  // createFlowAgent uses convertToPng and acquires/releases shared lock
+  let lockAcquired = 0;
+  let lockReleased = 0;
+  let convertCalled = false;
+  const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 32, 0, 0, 0, 16, 8, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0, 0, 0, 0]);
+  const ref = { pid: 123, window: "456", doc: "1.3", url: "https://flow.google.com/u/1/project/01234567-89ab-cdef-0123-456789abcdef", title: "Test", layout: "chats" };
+  const driver = {
+    async open() {},
+    async watch(_title, file) {
+      return { result: Promise.resolve().then(() => fs.writeFileSync(file, fakeJpg)), cancel() {} };
+    },
+    async run(q) {
+      if (q.op === "listAll") return { windows: [{ ...ref, front: true, minimized: false, inChat: false, isProject: true }] };
+      if (q.op === "show") return { shown: true };
+      if (q.op === "connect") return { ref, items: [], pending: 0 };
+      if (q.op === "account") return { ref, account: { email: "u@example.com", credits: 1000 }, items: [] };
+      if (q.op === "quote") return { credits: 0, details: "Nano Banana 3 · 2K · 1:1", settings: ["2K", "1:1"], direct: "image" };
+      if (q.op === "submit") return { submitted: true, items: [] };
+      if (q.op === "wait") return { items: [{ mode: "image", title: "Converted Art" }], pending: 0 };
+      if (q.op === "download") return { downloaded: true };
+      throw new Error("Unexpected op: " + q.op);
+    },
+  };
+  const outPng = path.join(tmp, "out.png");
+  const agent = createFlowAgent({
+    driver,
+    sleep: async () => {},
+    acquireLock: () => {
+      lockAcquired += 1;
+      return () => { lockReleased += 1; };
+    },
+    convertToPng: async (_src, dst) => {
+      convertCalled = true;
+      fs.writeFileSync(dst, pngBytes);
+      return true;
+    },
+  });
+  assert.equal(agent.busy(), false);
+  const res = await agent.runAgentFlowImage({ prompt: "p", aspectRatio: "1:1", resolution: "2K", maxCredits: 0, outputPath: outPng });
+  assert.equal(res.status, "completed");
+  assert.equal(res.mimeType, "image/png");
+  assert.equal(res.convertedFrom, "image/jpeg");
+  assert.equal(convertCalled, true);
+  assert.equal(lockAcquired, 1);
+  assert.equal(lockReleased, 1);
+  assert.equal(agent.busy(), false);
 });

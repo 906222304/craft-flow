@@ -198,7 +198,7 @@ const updatePlugin = createUpdater({
   root: path.resolve(typeof __dirname === "string" ? __dirname : path.dirname(process.argv[1]), ".."),
   current: pluginInfo.version,
   dataDir: DATA_DIR,
-  inUse: () => activeCalls > 0 || mediaMonitor.busy() || musicMonitor.busy(),
+  inUse: () => activeCalls > 0 || mediaMonitor.busy() || musicMonitor.busy() || Boolean(flowAgent?.busy?.()),
 });
 async function checkDesktopDownloads(signal) {
   const dir = windowsFlow ? await windowsFlow.downloadsDirectory(signal)
@@ -239,6 +239,7 @@ const windowsFlow=windowsFolders ? createWindowsFlowDriver({folders:windowsFolde
 const flowAgent = windowsFlow ? createFlowAgent({
   driver: windowsFlow,
   bookmark: macProjectBookmark(DATA_DIR, atomicWriteJson),
+  acquireLock: () => desktopReceipt.lock(),
   importLayer: async ({ projectId, name, imagePath }) => {
     const added = await performAddLayer({ projectId, name, imagePath });
     return { projectId: added.project?.id || projectId, layerId: added.layer?.id || null };
@@ -282,6 +283,9 @@ const desktopDriver = browserBackendStore ? createBrowserMultiplexer({
   },
 }) : chromeDriver;
 const desktopFlow={...desktopDriver,async request(args,options){
+  if(flowAgent?.busy?.()){
+    throw Object.assign(new Error("当前已有 Google Flow 任务正在执行，请稍候。"),{macCode:"BUSY"});
+  }
   try{
     const result=await desktopDriver.request(args,options);
     tasks.note(args,result);
@@ -2165,8 +2169,9 @@ async function performAddLayer({ projectId, name, imagePath, dataUrl, autoCutout
     const abs = path.resolve(expandHome(imagePath));
     if (!fs.existsSync(abs)) throw new Error(`文件不存在：${imagePath}`);
     buf = fs.readFileSync(abs);
-    ext = path.extname(abs).toLowerCase() || ".png";
-    baseName = baseName || path.basename(abs, ext);
+    const sig = detectVerifiedImageSignature(buf);
+    ext = sig ? `.${sig.ext}` : path.extname(abs).toLowerCase() || ".png";
+    baseName = baseName || path.basename(abs, path.extname(abs));
   } else if (dataUrl) {
     const dec = decodeDataUrl(dataUrl);
     if (!dec) throw new Error("无效的图片数据");

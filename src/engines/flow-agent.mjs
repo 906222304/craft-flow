@@ -1,13 +1,38 @@
 // Agent-callable Google Flow membership-credit image generation engine (Windows UIA).
 // Enforces strict maxCredits budget gating (default 0), supports 0-4 local reference
 // images, model/aspect/resolution selection, zero-retry submission, and direct outputPath.
+import { execFile } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
+import { promisify } from "node:util";
 import { flowModels } from "./flow-controls.mjs";
 import { canonicalProject } from "./flow-mac-start.mjs";
 import { readImageDimensions } from "./png-inspect.mjs";
+
+const execFileAsync = promisify(execFile);
+
+function defaultMediaHelper() {
+  return path.join(
+    typeof __dirname === "string" ? __dirname : path.dirname(path.resolve(process.argv[1] || "dist/server.cjs")),
+    "windows",
+    "flow-media.exe"
+  );
+}
+
+async function defaultConvertToPng(src, dst) {
+  const helper = defaultMediaHelper();
+  if (!fs.existsSync(helper)) return false;
+  const { stdout } = await execFileAsync(helper, ["--to-png", src, dst], {
+    windowsHide: true,
+    timeout: 30_000,
+    maxBuffer: 64 * 1024,
+    encoding: "utf8",
+  });
+  const parsed = JSON.parse(stdout || "{}");
+  return parsed?.ok === true;
+}
 
 function detectVerifiedImageSignature(buf) {
   if (!Buffer.isBuffer(buf) || buf.length < 12) return null;
@@ -76,9 +101,22 @@ export function evaluateBudgetGate({ credits, maxCredits = 0, dryRun = false }) 
   return { action: "submit", reason: "within_budget" };
 }
 
-function diffSingleNewImage(beforeItems, afterItems) {
-  const prev = new Set((beforeItems || []).map((it) => `${it.mode}/${it.title}`));
-  const added = (afterItems || []).filter((it) => !prev.has(`${it.mode}/${it.title}`));
+export function diffSingleNewImage(beforeItems, afterItems) {
+  const counts = new Map();
+  for (const it of beforeItems || []) {
+    const key = `${it.mode}/${it.title}`;
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  const added = [];
+  for (const it of afterItems || []) {
+    const key = `${it.mode}/${it.title}`;
+    const left = counts.get(key) || 0;
+    if (left > 0) {
+      counts.set(key, left - 1);
+    } else {
+      added.push(it);
+    }
+  }
   if (!added.length) return null;
   if (added.length !== 1 || added[0].mode !== "image" || !added[0].title) {
     throw Object.assign(new Error("检测到多个或非预期的媒体变更，请手动查看 Flow 项目，切勿重试。"), { code: "FLOW_ITEM" });
@@ -92,6 +130,8 @@ export function createFlowAgent({
   now = Date.now,
   sleep = wait,
   importLayer = null,
+  acquireLock = null,
+  convertToPng = process.platform === "win32" ? defaultConvertToPng : null,
 } = {}) {
   let busy = false;
 
@@ -200,6 +240,14 @@ export function createFlowAgent({
     const refs = validateReferenceImages(params.referenceImages || []);
     const outputPath = params.outputPath ? path.resolve(params.outputPath) : "";
 
+    let releaseLock = null;
+    if (acquireLock) {
+      try {
+        releaseLock = acquireLock();
+      } catch {
+        throw Object.assign(new Error("当前已有 Google Flow 任务正在执行，请等待完成后再调用。"), { macCode: "BUSY" });
+      }
+    }
     busy = true;
     let tempDir = null;
     try {
@@ -277,60 +325,75 @@ export function createFlowAgent({
         };
       }
 
-      // Step 2: Upload 0..4 local reference images (only AFTER budget gate passes!).
-      for (const filePath of refs) {
-        await driver.run({ op: "uploadRef", ref, filePath }, signal);
-      }
-
-      // Refresh media baseline after uploading reference images so submit doesn't
-      // fail with CHANGED and diffSingleNewImage won't mistake a ref for output.
+      // Steps 2 & 3: Upload 0..4 refs (after budget gate!), wait until gallery pending===0,
+      // then submit EXACTLY ONCE. On pre-submit failure after uploading refs, clear our own
+      // newly attached refs so the next call doesn't hit DRAFT.
       let beforeItems = acctRes.items || bound.items || [];
-      if (refs.length > 0) {
-        await sleep(800, undefined, { signal });
-        let prevKey = null;
-        let settled = false;
-        for (let i = 0; i < 6; i++) {
-          const st = await driver.run({ op: "status", ref }, signal);
-          const items = Array.isArray(st?.items) ? st.items : beforeItems;
-          const key = JSON.stringify(items);
-          beforeItems = items;
-          if ((st?.pending || 0) === 0 && key === prevKey) {
-            settled = true;
-            break;
-          }
-          prevKey = key;
-          await sleep(500, undefined, { signal });
+      let submitted;
+      let uploadedAnyRef = false;
+      let submittedOnce = false;
+      try {
+        for (const filePath of refs) {
+          await driver.run({ op: "uploadRef", ref, filePath }, signal);
+          uploadedAnyRef = true;
         }
-        if (!settled) {
-          const st = await driver.run({ op: "status", ref }, signal);
-          if (Array.isArray(st?.items)) beforeItems = st.items;
-        }
-      }
 
-      // Step 3: Submit EXACTLY ONCE (never retry on error/UNCERTAIN).
-      const expectedQuote = {
-        credits: quoted.credits,
-        details: quoted.details,
-        settings: quoted.settings,
-        ...(quoted.direct ? { direct: quoted.direct } : {}),
-      };
-      const submitted = await driver.run(
-        {
-          op: "submit",
-          ref,
-          expectedEmail: account.email,
-          mode: "image",
-          model,
-          aspectRatio: aspectRatio || undefined,
-          resolution,
-          prompt,
-          expected: expectedQuote,
-          expires: now() + 90_000,
-          before: beforeItems,
-          ...(refs.length > 0 ? { allowRefs: true } : {}),
-        },
-        signal
-      );
+        if (refs.length > 0) {
+          await sleep(1000, undefined, { signal });
+          let prevKey = null;
+          let settled = false;
+          let lastPending = 0;
+          for (let i = 0; i < 30; i++) {
+            const st = await driver.run({ op: "status", ref }, signal);
+            const items = Array.isArray(st?.items) ? st.items : beforeItems;
+            const key = JSON.stringify(items);
+            beforeItems = items;
+            lastPending = Number(st?.pending) || 0;
+            if (lastPending === 0 && key === prevKey) {
+              settled = true;
+              break;
+            }
+            prevKey = key;
+            await sleep(750, undefined, { signal });
+          }
+          if (!settled && lastPending > 0) {
+            throw Object.assign(new Error("参考图仍在 Flow 图库上传处理中（超过 25s 未完成），已中止且未提交。"), { macCode: "BUSY" });
+          }
+        }
+
+        // Step 3: Submit EXACTLY ONCE (never retry on error/UNCERTAIN).
+        const expectedQuote = {
+          credits: quoted.credits,
+          details: quoted.details,
+          settings: quoted.settings,
+          ...(quoted.direct ? { direct: quoted.direct } : {}),
+        };
+        submitted = await driver.run(
+          {
+            op: "submit",
+            ref,
+            expectedEmail: account.email,
+            mode: "image",
+            model,
+            aspectRatio: aspectRatio || undefined,
+            resolution,
+            prompt,
+            expected: expectedQuote,
+            expires: now() + 90_000,
+            before: beforeItems,
+            ...(refs.length > 0 ? { allowRefs: true } : {}),
+          },
+          signal
+        );
+        submittedOnce = true;
+      } catch (preErr) {
+        if (uploadedAnyRef && !submittedOnce && preErr?.macCode !== "UNCERTAIN") {
+          try {
+            await driver.run({ op: "clearComposer", ref }, signal);
+          } catch {}
+        }
+        throw preErr;
+      }
       const baselineItems = submitted.items || beforeItems;
 
       // Step 4: Poll until the unique new image tile stabilizes.
@@ -391,6 +454,7 @@ export function createFlowAgent({
       const tempFile = path.join(tempDir, "downloaded.png");
       let sourceFile = tempFile;
       let watcher = null;
+      const titleHadDuplicate = baselineItems.some((it) => it.mode === "image" && it.title === confirmedTitle);
       try {
         watcher = await driver.watch(confirmedTitle, tempFile, {
           mode: "image",
@@ -407,6 +471,7 @@ export function createFlowAgent({
             mode: "image",
             prefer2k: resolution === "2K",
             saveDir: tempDir,
+            ...(titleHadDuplicate ? { allowNewest: true } : {}),
           },
           signal
         );
@@ -457,19 +522,46 @@ export function createFlowAgent({
       }
 
       const buf = fs.readFileSync(sourceFile);
-      const sig = detectVerifiedImageSignature(buf);
+      let sig = detectVerifiedImageSignature(buf);
       if (!sig) {
         throw new Error("下载的文件不是有效的 PNG/JPEG/WebP 图片。");
       }
-      const dims = readImageDimensions(sourceFile);
       let finalPath = outputPath;
+      let convertedFrom = null;
+      let extensionMismatch = false;
       if (finalPath) {
         fs.mkdirSync(path.dirname(finalPath), { recursive: true });
-        fs.copyFileSync(sourceFile, finalPath);
+        if (path.extname(finalPath).toLowerCase() === ".png" && sig.ext !== "png" && convertToPng) {
+          let ok = false;
+          try {
+            ok = await convertToPng(sourceFile, finalPath);
+          } catch {}
+          if (ok && fs.existsSync(finalPath)) {
+            const outBuf = fs.readFileSync(finalPath);
+            const outSig = detectVerifiedImageSignature(outBuf);
+            if (outSig?.ext === "png") {
+              convertedFrom = sig.mimeType;
+              sig = outSig;
+            } else {
+              fs.copyFileSync(sourceFile, finalPath);
+              extensionMismatch = true;
+            }
+          } else {
+            fs.copyFileSync(sourceFile, finalPath);
+            extensionMismatch = true;
+          }
+        } else {
+          fs.copyFileSync(sourceFile, finalPath);
+          if (path.extname(finalPath).toLowerCase() === ".png" && sig.ext !== "png") {
+            extensionMismatch = true;
+          }
+        }
       } else {
         finalPath = path.join(os.tmpdir(), `flow-${Date.now()}.${sig.ext}`);
         fs.copyFileSync(sourceFile, finalPath);
       }
+      const finalSize = fs.statSync(finalPath).size;
+      const dims = readImageDimensions(finalPath);
 
       let imported = null;
       if (params.importToProject && importLayer) {
@@ -485,9 +577,11 @@ export function createFlowAgent({
         outputPath: finalPath,
         title: confirmedTitle,
         mimeType: sig.mimeType,
+        ...(convertedFrom ? { convertedFrom } : {}),
+        ...(extensionMismatch ? { extensionMismatch: true } : {}),
         width: dims?.width || null,
         height: dims?.height || null,
-        bytes: buf.length,
+        bytes: finalSize,
         credits: quoted.credits,
         model,
         aspectRatio: aspectRatio || undefined,
@@ -499,6 +593,9 @@ export function createFlowAgent({
       };
     } finally {
       busy = false;
+      try {
+        releaseLock?.();
+      } catch {}
       if (tempDir) {
         try {
           fs.rmSync(tempDir, { recursive: true, force: true });
@@ -507,5 +604,5 @@ export function createFlowAgent({
     }
   }
 
-  return { runAgentFlowImage };
+  return { runAgentFlowImage, busy: () => busy };
 }

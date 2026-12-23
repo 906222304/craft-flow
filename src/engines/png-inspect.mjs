@@ -253,29 +253,18 @@ export function readImageDimensions(filePath) {
   try {
     const ext = path.extname(filePath).toLowerCase();
     const buf = fs.readFileSync(filePath);
-    if (ext === ".png") {
+    const isPng =
+      buf.length >= 24 &&
+      buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 &&
+      buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a;
+    if (isPng) {
       if (!hasValidPngChunks(buf)) return { width: null, height: null };
       const w = buf.readUInt32BE(16);
       const h = buf.readUInt32BE(20);
       return w > 0 && h > 0 ? { width: w, height: h } : { width: null, height: null };
     }
-    if (ext === ".gif" && buf.length >= 10) {
-      const hdr6 = buf.toString("ascii", 0, 6);
-      if (hdr6 === "GIF87a" || hdr6 === "GIF89a") {
-        const w = buf.readUInt16LE(6);
-        const h = buf.readUInt16LE(8);
-        return w > 0 && h > 0 ? { width: w, height: h } : { width: null, height: null };
-      }
-    }
-    if (ext === ".svg") {
-      const txt = buf.toString("utf8", 0, Math.min(buf.length, 4096));
-      const vb = txt.match(/viewBox=["'][\d.\-]+\s+[\d.\-]+\s+([\d.]+)\s+([\d.]+)["']/i);
-      if (vb) return { width: Math.round(Number(vb[1])), height: Math.round(Number(vb[2])) };
-      const w = txt.match(/\bwidth=["']([\d.]+)/i);
-      const h = txt.match(/\bheight=["']([\d.]+)/i);
-      if (w && h) return { width: Math.round(Number(w[1])), height: Math.round(Number(h[1])) };
-    }
-    if (ext === ".jpg" || ext === ".jpeg") {
+    const isJpeg = buf.length >= 11 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+    if (isJpeg) {
       let i = 2;
       while (i + 9 < buf.length) {
         if (buf[i] !== 0xff) break;
@@ -292,8 +281,10 @@ export function readImageDimensions(filePath) {
         if (size < 2) break;
         i += 2 + size;
       }
+      return { width: null, height: null };
     }
-    if (ext === ".webp" && buf.length >= 30 && buf.toString("ascii", 0, 4) === "RIFF") {
+    const isWebp = buf.length >= 30 && buf.toString("ascii", 0, 4) === "RIFF" && buf.toString("ascii", 8, 12) === "WEBP";
+    if (isWebp) {
       const chunk = buf.toString("ascii", 12, 16);
       if (chunk === "VP8X") {
         return { width: 1 + buf.readUIntLE(24, 3), height: 1 + buf.readUIntLE(27, 3) };
@@ -305,6 +296,23 @@ export function readImageDimensions(filePath) {
         const b = buf.readUInt32LE(21);
         return { width: (b & 0x3fff) + 1, height: ((b >> 14) & 0x3fff) + 1 };
       }
+      return { width: null, height: null };
+    }
+    if (buf.length >= 10) {
+      const hdr6 = buf.toString("ascii", 0, 6);
+      if (hdr6 === "GIF87a" || hdr6 === "GIF89a") {
+        const w = buf.readUInt16LE(6);
+        const h = buf.readUInt16LE(8);
+        return w > 0 && h > 0 ? { width: w, height: h } : { width: null, height: null };
+      }
+    }
+    if (ext === ".svg") {
+      const txt = buf.toString("utf8", 0, Math.min(buf.length, 4096));
+      const vb = txt.match(/viewBox=["'][\d.\-]+\s+[\d.\-]+\s+([\d.]+)\s+([\d.]+)["']/i);
+      if (vb) return { width: Math.round(Number(vb[1])), height: Math.round(Number(vb[2])) };
+      const w = txt.match(/\bwidth=["']([\d.]+)/i);
+      const h = txt.match(/\bheight=["']([\d.]+)/i);
+      if (w && h) return { width: Math.round(Number(w[1])), height: Math.round(Number(h[1])) };
     }
   } catch {
     // ignore

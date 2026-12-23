@@ -28,7 +28,7 @@ fs.mkdirSync(output,{recursive:true});
 const temp=fs.mkdtempSync(path.join(output,".build-"));
 const helpers=[
   ["flow-ui","flow-ui.cpp",[],["ole32","oleaut32","shell32","user32"]],
-  ["flow-media","media.cpp",["-municode","-fno-exceptions","-fno-rtti","-nostdlib++","-Wall","-Wextra"],["mfplat","mfreadwrite","ole32"]]
+  ["flow-media","media.cpp",["-municode","-fno-exceptions","-fno-rtti","-nostdlib++","-Wall","-Wextra"],["mfplat","mfreadwrite","ole32","windowscodecs"]]
 ];
 try{
   for(const [name,source,flags,libs] of helpers){

@@ -9,6 +9,7 @@
 #include <mfidl.h>
 #include <mfreadwrite.h>
 #include <mferror.h>
+#include <wincodec.h>
 #include <stdio.h>
 #include <wchar.h>
 
@@ -24,6 +25,93 @@ public:
     T** GetAddressOf() { return &pointer; }
 };
 static constexpr ULONGLONG maxFile = 128ull * 1024 * 1024;
+static constexpr ULONGLONG maxImageFile = 32ull * 1024 * 1024;
+
+static bool wicAvailable() {
+    ComPtr<IWICImagingFactory> factory;
+    return SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
+                                      IID_PPV_ARGS(factory.GetAddressOf())));
+}
+
+static bool hasLocalDrive(const wchar_t* path) {
+    const size_t n = wcslen(path);
+    if (n < 8 || !((path[0] >= 'A' && path[0] <= 'Z') || (path[0] >= 'a' && path[0] <= 'z')) ||
+        path[1] != ':' || path[2] != L'\\' || wcschr(path + 2, L':')) return false;
+    const wchar_t drive[] = {path[0], L':', L'\\', 0};
+    const UINT type = GetDriveTypeW(drive);
+    return type == DRIVE_FIXED || type == DRIVE_REMOVABLE || type == DRIVE_RAMDISK;
+}
+
+static bool endsWith(const wchar_t* path, const wchar_t* ext) {
+    const size_t n = wcslen(path), m = wcslen(ext);
+    return n > m && _wcsicmp(path + n - m, ext) == 0;
+}
+
+static bool localImagePath(const wchar_t* path, bool* isJpeg) {
+    if (!hasLocalDrive(path)) return false;
+    const bool jpg = endsWith(path, L".jpg") || endsWith(path, L".jpeg");
+    if (!jpg && !endsWith(path, L".png") && !endsWith(path, L".webp")) return false;
+    WIN32_FILE_ATTRIBUTE_DATA file{};
+    if (!GetFileAttributesExW(path, GetFileExInfoStandard, &file) ||
+        (file.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) ||
+        file.nFileSizeHigh || !file.nFileSizeLow || file.nFileSizeLow > maxImageFile) return false;
+    if (isJpeg) *isJpeg = jpg;
+    return true;
+}
+
+static bool validPngOutput(const wchar_t* path) {
+    if (!hasLocalDrive(path) || !endsWith(path, L".png")) return false;
+    const wchar_t* sep = wcsrchr(path, L'\\');
+    if (!sep || sep <= path + 2) return false;
+    wchar_t dir[MAX_PATH * 2]{};
+    const size_t len = (size_t)(sep - path);
+    if (len >= MAX_PATH * 2) return false;
+    wcsncpy(dir, path, len);
+    dir[len] = 0;
+    WIN32_FILE_ATTRIBUTE_DATA d{};
+    if (!GetFileAttributesExW(dir, GetFileExInfoStandard, &d) ||
+        !(d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
+        (d.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) return false;
+    return true;
+}
+
+static bool convertToPng(const wchar_t* src, const wchar_t* dst) {
+    bool isJpeg = false;
+    if (!localImagePath(src, &isJpeg) || !validPngOutput(dst)) return false;
+    ComPtr<IWICImagingFactory> factory;
+    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
+                                IID_PPV_ARGS(factory.GetAddressOf())))) return false;
+    ComPtr<IWICBitmapDecoder> decoder;
+    if (FAILED(factory->CreateDecoderFromFilename(src, nullptr, GENERIC_READ,
+                                                  WICDecodeMetadataCacheOnDemand,
+                                                  decoder.GetAddressOf()))) return false;
+    ComPtr<IWICBitmapFrameDecode> frame;
+    if (FAILED(decoder->GetFrame(0, frame.GetAddressOf()))) return false;
+    UINT width = 0, height = 0;
+    if (FAILED(frame->GetSize(&width, &height)) || !width || !height) return false;
+    ComPtr<IWICFormatConverter> converter;
+    if (FAILED(factory->CreateFormatConverter(converter.GetAddressOf()))) return false;
+    const WICPixelFormatGUID targetFmt = isJpeg ? GUID_WICPixelFormat24bppBGR : GUID_WICPixelFormat32bppBGRA;
+    if (FAILED(converter->Initialize(frame.Get(), targetFmt, WICBitmapDitherTypeNone,
+                                     nullptr, 0.0, WICBitmapPaletteTypeCustom))) return false;
+    ComPtr<IWICStream> stream;
+    if (FAILED(factory->CreateStream(stream.GetAddressOf())) ||
+        FAILED(stream->InitializeFromFilename(dst, GENERIC_WRITE))) return false;
+    ComPtr<IWICBitmapEncoder> encoder;
+    if (FAILED(factory->CreateEncoder(GUID_ContainerFormatPng, nullptr, encoder.GetAddressOf())) ||
+        FAILED(encoder->Initialize(stream.Get(), WICBitmapEncoderNoCache))) return false;
+    ComPtr<IWICBitmapFrameEncode> outFrame;
+    if (FAILED(encoder->CreateNewFrame(outFrame.GetAddressOf(), nullptr)) ||
+        FAILED(outFrame->Initialize(nullptr)) ||
+        FAILED(outFrame->SetSize(width, height))) return false;
+    WICPixelFormatGUID outFmt = targetFmt;
+    if (FAILED(outFrame->SetPixelFormat(&outFmt)) ||
+        FAILED(outFrame->WriteSource(converter.Get(), nullptr)) ||
+        FAILED(outFrame->Commit()) ||
+        FAILED(encoder->Commit())) return false;
+    printf("{\"ok\":true,\"width\":%u,\"height\":%u}\n", width, height);
+    return true;
+}
 
 static bool decoderAvailable() {
     MFT_REGISTER_TYPE_INFO input{MFMediaType_Video, MFVideoFormat_H264};
@@ -114,13 +202,15 @@ static bool probe(const wchar_t* path) {
 }
 
 int wmain(int argc, wchar_t** argv) {
-    if (argc != 2) return 2;
+    if (argc != 2 && argc != 4) return 2;
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
     if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) return 1;
     bool ok = false;
-    if (SUCCEEDED(MFStartup(MF_VERSION))) {
+    if (argc == 4 && wcscmp(argv[1], L"--to-png") == 0) {
+        ok = convertToPng(argv[2], argv[3]);
+    } else if (argc == 2 && SUCCEEDED(MFStartup(MF_VERSION))) {
         if (wcscmp(argv[1], L"--self-test") == 0) {
-            ok = decoderAvailable();
+            ok = decoderAvailable() && wicAvailable();
             if (ok) puts("{\"ok\":true,\"decoder\":\"Media Foundation\"}");
         } else {
             ok = probe(argv[1]);

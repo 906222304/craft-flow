@@ -36,26 +36,33 @@ export async function pickWindowsDownloads(signal){
 }
 
 export function windowsClient({helper=helperPath(), start=spawn, timeout=35_000}={}) {
-  return async function withClient(operation,signal) {
+  return async function withClient(operation,signal,options={}) {
     signal?.throwIfAborted();
     const env=helperEnv();
     const child=start(helper,["--stdio"],{windowsHide:true,stdio:["pipe","pipe","ignore"],env});
+    const opTimeout=Number.isFinite(options?.timeout)
+      ? Math.min(120_000,Math.max(5_000,options.timeout))
+      : timeout;
     let buffer="",pending,ended=false;
-    function finish() {
+    function finish(customError) {
       if(ended)return;
       ended=true;
       const task=pending;
       pending=undefined;
-      task?.reject(signal?.reason || new Error("Windows Flow helper unavailable"));
+      task?.reject(customError || signal?.reason || new Error("Windows Flow helper unavailable"));
       child.stdin.destroy();
       if(child.exitCode===null)child.kill();
     }
-    const timer=setTimeout(finish,timeout);
-    signal?.addEventListener("abort",finish,{once:true});
-    child.on("error",finish);
-    child.once("close",finish);
-    child.stdin.on("error",finish);
-    child.stdout.on("error",finish);
+    const timer=setTimeout(()=>{
+      finish(Object.assign(new Error("Windows Flow helper timed out"),{macCode:"HELPER_TIMEOUT"}));
+    },opTimeout);
+    const onAbort=()=>finish();
+    signal?.addEventListener("abort",onAbort,{once:true});
+    const onEnd=()=>finish();
+    child.on("error",onEnd);
+    child.once("close",onEnd);
+    child.stdin.on("error",onEnd);
+    child.stdout.on("error",onEnd);
     child.stdout.setEncoding("utf8");
     child.stdout.on("data",part=>{
       buffer+=part;
@@ -84,7 +91,7 @@ export function windowsClient({helper=helperPath(), start=spawn, timeout=35_000}
     try{return await operation({call});}
     finally{
       clearTimeout(timer);
-      signal?.removeEventListener("abort",finish);
+      signal?.removeEventListener("abort",onAbort);
       finish();
     }
   };

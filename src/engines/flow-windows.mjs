@@ -27,6 +27,7 @@ const validateUrl=url=>{
 export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,now=Date.now,folders,watchOriginal=watchFlowOriginal}={}){
   async function run(q,signal){
     signal?.throwIfAborted();
+    const clientOptions=q.op==="uploadRef" ? {timeout:75_000} : q.op==="download" ? {timeout:50_000} : undefined;
     try{return await withClient(async client=>{
       async function call(command,...args){
         signal?.throwIfAborted();
@@ -88,6 +89,29 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
         }
         fail("CHANGED");
       }
+      if(q.op==="clearComposer"){
+        if(!ref)fail("CHANGED");
+        const matchWin=unique(valid.filter(v=>matches(v,ref)),fail,"CHANGED");
+        if(matchWin.minimized || matchWin.doc!==ref.doc || matchWin.url!==ref.url)fail("CHANGED");
+        const addr=[matchWin.pid,matchWin.window,matchWin.doc,matchWin.url];
+        const snapNow=async()=>{
+          const res=await call("snapshot",...addr);
+          return windowsPage(res.nodes,fail);
+        };
+        const pg=await snapNow();
+        const clearBtn=pg.find("Button",labels.clear);
+        if(!clearBtn.length)return {cleared:false};
+        const edit=pg.find("Edit",labels.direct)[0] || pg.find("Edit",labels.prompt)[0];
+        if(clean(edit?.value || ""))return {cleared:false,reason:"has_text_draft"};
+        if(clearBtn.length!==1 || clearBtn[0].enabled!==true)fail("CONTROL");
+        if((await call("action",...addr,clearBtn[0].id,"press","")).ok!==true)fail("CONTROL");
+        for(let i=0;i<8;i++){
+          await delay(300);
+          const after=await snapNow();
+          if(!after.find("Button",labels.clear).length)return {cleared:true};
+        }
+        return {cleared:false};
+      }
       if(q.op==="uploadRef"){
         if(!ref || !q.filePath || typeof q.filePath!=="string")fail("INPUT");
         const matchWin=unique(valid.filter(v=>matches(v,ref)),fail,"CHANGED");
@@ -109,15 +133,19 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
           if(popup.find("Button",labels.uploadMedia).length===1)break;
         }
         const upBtn=popup?.get("Button",labels.uploadMedia,"CONTROL");
+        const hadAddBefore=popup.find("Button",labels.addToPrompt).some(b=>b.enabled===true);
+        const targetBase=path.win32.basename(q.filePath).toLowerCase();
         const upRes=await call("uploadFile",...addr,upBtn.id,q.filePath);
         if(upRes?.ok!==true)fail("UPLOAD");
         await delay(1000);
         // Handle Google Flow's rights consent dialog, wait for upload completion,
-        // click "添加到提示" / "Add to prompt" when the picker stays open, and wait
-        // for the popup to close after attaching the file.
+        // verify target file readiness when a prior image already enabled "添加到提示",
+        // click "添加到提示" / "Add to prompt", and wait for the popup to close.
         let agreed=false;
         let sawConsent=false;
+        let sawUploading=false;
         let addedToPrompt=false;
+        const uploadingPrefix=/^(?:正在上传|正在上傳|Uploading(?:\s|$))/i;
         for(let i=0;i<60;i++){
           const after=await snapNow();
           const rights=after.find("Dialog",labels.uploadRights);
@@ -138,8 +166,12 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
           if(!after.find("Button",labels.uploadMedia).length){
             return {uploaded:true,...(agreed?{consented:true}:{}),...(addedToPrompt?{attached:true}:{})};
           }
+          const isUploading=after.find(["Text","ListItem"]).some(n=>labels.uploading.test(n.name) || uploadingPrefix.test(n.name));
+          if(isUploading)sawUploading=true;
+          const targetReady=after.find(["Image","ListItem","Text"]).some(n=>n.name.toLowerCase().includes(targetBase) && !uploadingPrefix.test(n.name));
           const addToPrompt=after.find("Button",labels.addToPrompt);
-          if(addToPrompt.length===1 && addToPrompt[0].enabled===true && !addedToPrompt){
+          const readyToAttach=!isUploading && (!hadAddBefore || targetReady || sawUploading);
+          if(readyToAttach && addToPrompt.length===1 && addToPrompt[0].enabled===true && !addedToPrompt){
             if((await call("action",...addr,addToPrompt[0].id,"press","")).ok!==true)fail("UPLOAD");
             addedToPrompt=true;
             await delay(600);
@@ -264,7 +296,12 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
         clearMenus(page);
         const tile=s=>{
           if(s.pending.length || (q.expectedItems && !same(s.media,q.expectedItems)))fail("ITEM");
-          return unique(s.items.filter(t=>t.title===q.title && t.mode===q.mode),fail,"ITEM").node;
+          const matches=s.items.filter(t=>t.title===q.title && t.mode===q.mode);
+          if(matches.length===1)return matches[0].node;
+          if(q.allowNewest && matches.length>1 && s.items[0]?.title===q.title && s.items[0]?.mode===q.mode){
+            return s.items[0].node;
+          }
+          fail("ITEM");
         };
         const original=tile(page);
         if(typeof q.saveDir==="string" && q.saveDir){
@@ -272,7 +309,13 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
           await delay(200);
         }
         await action(original,"menu");
-        const menu=await until(s=>s.find("MenuItem",labels.download).length);
+        let menu=await until(s=>s.find("MenuItem",labels.download).length);
+        if(!menu.find("MenuItem",labels.download).length && !menu.menu){
+          await call("show",w.pid,w.window);
+          await delay(250);
+          await action(original,"menu");
+          menu=await until(s=>s.find("MenuItem",labels.download).length,350);
+        }
         if(tile(menu).id!==original.id)fail("ITEM");
         await action(menu.get("MenuItem",labels.download,"ORIGINAL"));
         const formats=await until(s=>s.find("MenuItem",labels.original).length || (q.prefer2k && s.find("MenuItem",/^2K$/i).length),400);
@@ -469,11 +512,11 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
       // even a lost native acknowledgement must never trigger another press.
       try{await action(ready.submit);}catch{fail("UNCERTAIN");}
       return {submitted:true,items:after.media};
-    },signal);}catch(error){
+    },signal,clientOptions);}catch(error){
       if(error.macCode)throw error;
       signal?.throwIfAborted();
       if(q.op==="support")return {mac:"unavailable"};
-      fail(q.op==="submit"?"PRECHECK":"PAGE");
+      fail(q.op==="submit"?"PRECHECK":q.op==="uploadRef"?"UPLOAD":"PAGE");
     }
   }
   async function open(settings,url=home){

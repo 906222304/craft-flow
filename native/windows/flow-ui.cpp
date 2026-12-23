@@ -722,6 +722,9 @@ bool uploadButton(const wstring &name) {
 bool addToPromptButton(const wstring &name) {
   return equalAny(name, {L"Add to prompt",L"添加到提示",L"添加到提示词",L"新增至提示",L"新增至提示詞",L"加入提示",L"加入提示詞"});
 }
+bool clearPromptButton(const wstring &name) {
+  return equalAny(name, {L"Clear prompt",L"清空提示词",L"清除提示词",L"清除提示",L"清空提示詞",L"清除提示詞"});
+}
 bool uploadRightsDialog(const wstring &name) {
   return equalAny(name, {L"此图片的使用权",L"此圖片的使用權",L"图片使用权",L"圖片使用權",
     L"此图像的使用权",L"此圖像的使用權",L"Rights to this image",L"Rights to use this image",L"Image rights"});
@@ -916,7 +919,7 @@ bool permittedPress(const Node &node, Route scope) {
   if (scope == Route::Home) return button && createButton(name);
   if (scope == Route::ProjectChat) return link && allMediaLink(name);
   if (scope != Route::Project) return false;
-  if (button && (generateButton(name) || addMediaButton(name) || uploadButton(name) || addToPromptButton(name))) return true;
+  if (button && (generateButton(name) || addMediaButton(name) || uploadButton(name) || addToPromptButton(name) || clearPromptButton(name))) return true;
   if ((button || type == UIA_ComboBoxControlTypeId || role == L"combobox") &&
       (equalAny(name, {L"Account details",L"账号详情",L"帳號詳細資料",L"帳戶詳細資料",
         L"Close account panel",L"关闭账号面板",L"關閉帳號面板",L"關閉帳戶面板",L"選擇帳戶面板",
@@ -1386,7 +1389,7 @@ int main(int argc, char **argv) {
               route(L"https://flow.google.com/project/" + id + L"/chat/" + id) == Route::ProjectChat &&
               route(L"https://flow.google.com/project/" + id + L"/chat/invalid") == Route::Other, "PAGE");
       require(allMediaLink(L"所有媒体") && addMediaButton(L"在提示框中添加素材") && uploadButton(L"上传媒体") &&
-              addToPromptButton(L"添加到提示") &&
+              addToPromptButton(L"添加到提示") && clearPromptButton(L"清除提示") &&
               uploadRightsDialog(L"此图片的使用权") && !uploadRightsDialog(L"其他对话框") &&
               uploadAgreeButton(L"我同意") && !uploadAgreeButton(L"取消") &&
               aspectTrigger(L"宽高比：16:9") && aspectChoice(L"1:1 头像") && aspectChoice(L"16:9 宽屏") &&
