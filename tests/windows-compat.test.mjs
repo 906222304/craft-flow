@@ -405,3 +405,134 @@ test("createWindowsFlowDriver connect with explicit target succeeds when front i
   assert.equal(res.ref.window, "456");
   assert.equal(res.ref.layout, "chats");
 });
+
+test("createFlowAgent awaits async driver.watch and handles both savedPath and watcher downloads", async (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cf-dl-agent-"));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 8, 0, 0, 0, 8, 0, 8, 2, 0, 0, 0]);
+  const ref = { pid: 123, window: "456", doc: "1.3", url: "https://flow.google.com/u/1/project/01234567-89ab-cdef-0123-456789abcdef", title: "Test", layout: "chats" };
+
+  // Case A: Save As dialog returns savedPath directly -> watcher is awaited and cancelled
+  let watchAwaited = false;
+  let watchCancelled = false;
+  let savedFile = null;
+  const driverSaveAs = {
+    async open() {},
+    async watch() {
+      await Promise.resolve();
+      watchAwaited = true;
+      return {
+        result: new Promise(() => {}),
+        cancel() {
+          watchCancelled = true;
+        },
+      };
+    },
+    async run(q) {
+      if (q.op === "listAll") return { windows: [{ ...ref, front: true, minimized: false, inChat: false, isProject: true }] };
+      if (q.op === "show") return { shown: true };
+      if (q.op === "connect") return { ref, items: [], pending: 0 };
+      if (q.op === "account") return { ref, account: { email: "u@example.com", credits: 1000 }, items: [] };
+      if (q.op === "quote") return { credits: 0, details: "Nano Banana 3 · 2K · 1:1", settings: ["2K", "1:1"], direct: "image" };
+      if (q.op === "submit") return { submitted: true, items: [] };
+      if (q.op === "wait") return { items: [{ mode: "image", title: "Art One" }], pending: 0 };
+      if (q.op === "download") {
+        assert.ok(watchAwaited, "driver.watch must be awaited before op:download");
+        assert.ok(typeof q.saveDir === "string" && fs.existsSync(q.saveDir));
+        savedFile = path.join(q.saveDir, "flow_download.png");
+        fs.writeFileSync(savedFile, pngBytes);
+        return { downloaded: true, savedPath: savedFile };
+      }
+      throw new Error("Unexpected op: " + q.op);
+    },
+  };
+  const outA = path.join(tmp, "out_a.png");
+  const resA = await createFlowAgent({ driver: driverSaveAs, sleep: async () => {} }).runAgentFlowImage({
+    prompt: "p",
+    aspectRatio: "1:1",
+    resolution: "2K",
+    maxCredits: 0,
+    outputPath: outA,
+  });
+  assert.equal(resA.status, "completed");
+  assert.equal(watchCancelled, true);
+  assert.ok(fs.existsSync(outA));
+
+  // Case B: No Save As dialog -> falls back to awaited watcher.result
+  const driverDirect = {
+    async open() {},
+    async watch(_title, file) {
+      await Promise.resolve();
+      return {
+        result: Promise.resolve().then(() => fs.writeFileSync(file, pngBytes)),
+        cancel() {},
+      };
+    },
+    async run(q) {
+      if (q.op === "listAll") return { windows: [{ ...ref, front: true, minimized: false, inChat: false, isProject: true }] };
+      if (q.op === "show") return { shown: true };
+      if (q.op === "connect") return { ref, items: [], pending: 0 };
+      if (q.op === "account") return { ref, account: { email: "u@example.com", credits: 1000 }, items: [] };
+      if (q.op === "quote") return { credits: 0, details: "Nano Banana 3 · 2K · 1:1", settings: ["2K", "1:1"], direct: "image" };
+      if (q.op === "submit") return { submitted: true, items: [] };
+      if (q.op === "wait") return { items: [{ mode: "image", title: "Art Two" }], pending: 0 };
+      if (q.op === "download") return { downloaded: true };
+      throw new Error("Unexpected op: " + q.op);
+    },
+  };
+  const outB = path.join(tmp, "out_b.png");
+  const resB = await createFlowAgent({ driver: driverDirect, sleep: async () => {} }).runAgentFlowImage({
+    prompt: "p",
+    aspectRatio: "1:1",
+    resolution: "2K",
+    maxCredits: 0,
+    outputPath: outB,
+  });
+  assert.equal(resB.status, "completed");
+  assert.ok(fs.existsSync(outB));
+});
+
+test("createWindowsFlowDriver download with saveDir invokes saveDownload and returns savedPath", async () => {
+  const url = "https://flow.google.com/u/1/project/01234567-89ab-cdef-0123-456789abcdef";
+  const ref = { pid: 123, window: "456", doc: "1.3", url, title: "Test", layout: "chats" };
+  const baseNodes = [
+    { id: "r", parent: "", role: "Group", aria: "group", name: "", enabled: true },
+    { id: "h1", parent: "r", role: "Text", aria: "heading", name: "Test", heading: true, headingLevel: 1, enabled: true },
+    { id: "h2", parent: "r", role: "Text", aria: "heading", name: "所有媒体", heading: true, headingLevel: 2, enabled: true },
+    { id: "lm", parent: "r", role: "Hyperlink", aria: "link", name: "所有媒体", enabled: true },
+    { id: "lc", parent: "r", role: "Hyperlink", aria: "link", name: "对话", enabled: true },
+    { id: "ed", parent: "r", role: "Edit", aria: "textbox", name: "请描述图片内容", enabled: true },
+    { id: "rm", parent: "r", role: "Button", aria: "button", name: "移除命令", enabled: true },
+    { id: "tr", parent: "r", role: "Button", aria: "button", name: "设置触发器", enabled: true },
+    { id: "go", parent: "r", role: "Button", aria: "button", name: "开始生成", enabled: false },
+    { id: "tile", parent: "r", role: "Group", aria: "group", name: "RPG town", enabled: true },
+    { id: "img", parent: "tile", role: "Image", aria: "img", name: "显示用户图片的图块", enabled: true },
+  ];
+  const menuNodes = [...baseNodes, { id: "dl", parent: "r", role: "MenuItem", aria: "menuitem", name: "下载", enabled: true }];
+  const fmtNodes = [...baseNodes, { id: "f2k", parent: "r", role: "MenuItem", aria: "menuitem", name: "2K", enabled: true }];
+  let snapIdx = 0;
+  let saveArgs = null;
+  const driver = createWindowsFlowDriver({
+    sleep: async () => {},
+    withClient: async (fn) => fn({
+      async call(cmd, ...args) {
+        if (cmd === "windows") return { windows: [{ pid: 123, window: "456", doc: "1.3", url, front: true, minimized: false }] };
+        if (cmd === "show") return { shown: true };
+        if (cmd === "snapshot") {
+          const nodes = snapIdx === 0 ? baseNodes : snapIdx === 1 ? menuNodes : fmtNodes;
+          snapIdx += 1;
+          return { nodes, documentTitle: "Google Flow - Test" };
+        }
+        if (cmd === "action") return { ok: true };
+        if (cmd === "saveDownload") {
+          saveArgs = args;
+          return { saved: true, dialog: true, path: "C:\\tmp\\flow_download.jpg" };
+        }
+        throw new Error("Unexpected cmd: " + cmd);
+      },
+    }),
+  });
+  const res = await driver.run({ op: "download", ref, title: "RPG town", mode: "image", prefer2k: true, saveDir: "C:\\tmp" });
+  assert.deepEqual(res, { downloaded: true, savedPath: "C:\\tmp\\flow_download.jpg" });
+  assert.deepEqual(saveArgs, [123, "456", "C:\\tmp", 12000]);
+});

@@ -97,11 +97,11 @@ export function copyNamedFlowDownload({ title, filename, mode, started }, output
 
 // Arm immediately before one explicitly requested original-size download.
 // Never enumerate Downloads, inspect browser history, or fall back to the newest MP4.
-export function watchFlowOriginal(title, output, {signal, mode = "video", tile = false, directory = path.join(os.homedir(), "Downloads"), timeout = 60_000} = {}) {
+export function watchFlowOriginal(title, output, {signal, mode = "video", tile = false, directory = path.join(os.homedir(), "Downloads"), timeout = 60_000, maxBytes} = {}) {
   signal?.throwIfAborted();
   if (mode !== "image" && mode !== "video") throw new Error(unavailable);
   const matches = flowDownloadName(title, mode, tile);
-  return watchOriginal(matches, output, {signal, mode, directory, timeout});
+  return watchOriginal(matches, output, {signal, mode, directory, timeout, maxBytes});
 }
 
 // Only arm this when the caller can identify one exact, untruncated track title
@@ -120,9 +120,10 @@ export function watchMusicOriginal(title, output, {signal, format = "mp3", direc
   return watchOriginal(matches, output, {signal, mode:"music", directory, timeout});
 }
 
-function watchOriginal(matches, output, {signal, mode, directory, timeout}) {
+function watchOriginal(matches, output, {signal, mode, directory, timeout, maxBytes: customMaxBytes}) {
   const music = mode === "music";
-  const maxBytes = music ? MUSIC_LIMIT : mode === "image" ? 6 * 1024 * 1024 : LIMIT;
+  const defaultMax = music ? MUSIC_LIMIT : mode === "image" ? 6 * 1024 * 1024 : LIMIT;
+  const maxBytes = Number.isFinite(customMaxBytes) && customMaxBytes > 0 ? Math.min(LIMIT, customMaxBytes) : defaultMax;
   const start = Date.now();
   const limit = Math.min(timeout, 60_000);
   let watcher, deadline, settle, candidate, stopped = false;

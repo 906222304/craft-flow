@@ -30511,7 +30511,7 @@ function windowsClient({ helper = helperPath(), start = import_node_child_proces
     });
     function call(command, ...args) {
       signal?.throwIfAborted();
-      if (ended || pending || !["support", "windows", "musicFront", "openMusic", "open", "show", "exists", "snapshot", "action", "uploadFile"].includes(command)) throw new Error("Invalid Windows Flow request");
+      if (ended || pending || !["support", "windows", "musicFront", "openMusic", "open", "show", "exists", "snapshot", "action", "uploadFile", "saveDownload"].includes(command)) throw new Error("Invalid Windows Flow request");
       const line = [command, ...args.map((v) => Buffer.from(String(v), "utf8").toString("hex"))].join("	");
       if (line.length > 65536) throw new Error("Windows Flow request too large");
       return new Promise((resolve, reject2) => {
@@ -34739,11 +34739,11 @@ function copyNamedFlowDownload({ title, filename, mode, started }, output, direc
     throw new Error("\u672A\u627E\u5230\u8FD9\u6B21\u4E0B\u8F7D\u7684\u4F5C\u54C1\u3002\u8BF7\u5C06\u4E0B\u8F7D\u7684\u539F\u56FE\u6216 MP4 \u62D6\u5165\u63D2\u4EF6\uFF0C\u65E0\u9700\u91CD\u65B0\u751F\u6210\u3002");
   }
 }
-function watchFlowOriginal(title, output, { signal, mode = "video", tile = false, directory = import_node_path13.default.join(import_node_os8.default.homedir(), "Downloads"), timeout = 6e4 } = {}) {
+function watchFlowOriginal(title, output, { signal, mode = "video", tile = false, directory = import_node_path13.default.join(import_node_os8.default.homedir(), "Downloads"), timeout = 6e4, maxBytes } = {}) {
   signal?.throwIfAborted();
   if (mode !== "image" && mode !== "video") throw new Error(unavailable);
   const matches2 = flowDownloadName(title, mode, tile);
-  return watchOriginal(matches2, output, { signal, mode, directory, timeout });
+  return watchOriginal(matches2, output, { signal, mode, directory, timeout, maxBytes });
 }
 function watchMusicOriginal(title, output, { signal, format = "mp3", directory = import_node_path13.default.join(import_node_os8.default.homedir(), "Downloads"), timeout = 6e4 } = {}) {
   signal?.throwIfAborted();
@@ -34758,9 +34758,10 @@ function watchMusicOriginal(title, output, { signal, format = "mp3", directory =
   }
   return watchOriginal(matches2, output, { signal, mode: "music", directory, timeout });
 }
-function watchOriginal(matches2, output, { signal, mode, directory, timeout }) {
+function watchOriginal(matches2, output, { signal, mode, directory, timeout, maxBytes: customMaxBytes }) {
   const music = mode === "music";
-  const maxBytes = music ? MUSIC_LIMIT : mode === "image" ? 6 * 1024 * 1024 : LIMIT;
+  const defaultMax = music ? MUSIC_LIMIT : mode === "image" ? 6 * 1024 * 1024 : LIMIT;
+  const maxBytes = Number.isFinite(customMaxBytes) && customMaxBytes > 0 ? Math.min(LIMIT, customMaxBytes) : defaultMax;
   const start = Date.now();
   const limit2 = Math.min(timeout, 6e4);
   let watcher, deadline, settle2, candidate, stopped = false;
@@ -38306,14 +38307,24 @@ function createWindowsFlowDriver({ withClient = windowsClient(), sleep: sleep2 =
             return unique(s.items.filter((t) => t.title === q.title && t.mode === q.mode), fail2, "ITEM").node;
           };
           const original = tile(page);
+          if (typeof q.saveDir === "string" && q.saveDir) {
+            await call("show", w.pid, w.window);
+            await delay(200);
+          }
           await action(original, "menu");
           const menu = await until((s) => s.find("MenuItem", labels.download).length);
           if (tile(menu).id !== original.id) fail2("ITEM");
           await action(menu.get("MenuItem", labels.download, "ORIGINAL"));
-          const formats = await until((s) => s.find("MenuItem", labels.original).length || q.prefer2k && s.find("MenuItem", /^2K$/i).length);
+          const formats = await until((s) => s.find("MenuItem", labels.original).length || q.prefer2k && s.find("MenuItem", /^2K$/i).length, 400);
           if (tile(formats).id !== original.id) fail2("ITEM");
           const pick2 = q.prefer2k && formats.find("MenuItem", /^2K$/i).length === 1 ? formats.get("MenuItem", /^2K$/i, "ORIGINAL") : formats.get("MenuItem", labels.original, "ORIGINAL");
           await action(pick2);
+          if (typeof q.saveDir === "string" && q.saveDir) {
+            const saved = await call("saveDownload", w.pid, w.window, q.saveDir, 12e3);
+            if (saved?.saved === true && typeof saved.path === "string") {
+              return { downloaded: true, savedPath: saved.path };
+            }
+          }
           return { downloaded: true };
         }
         if (!["account", "quote", "submit"].includes(q.op)) fail2("CONTROL");
@@ -38498,15 +38509,86 @@ function createWindowsFlowDriver({ withClient = windowsClient(), sleep: sleep2 =
     if (settings) fail2("CONTROL");
     await run({ op: "window", url: validateUrl(url) });
   }
+  const validAbsDir = (dir) => typeof dir === "string" && /^[A-Z]:[\\/]/i.test(dir) && import_node_path21.default.win32.isAbsolute(dir) && import_node_path21.default.win32.parse(dir).root !== dir;
   async function downloadsDirectory(signal) {
     const downloads = folders?.resolve() ?? (await withClient((client) => client.call("support"), signal)).downloads;
-    if (typeof downloads !== "string" || !/^[A-Z]:[\\/]/i.test(downloads) || !import_node_path21.default.win32.isAbsolute(downloads) || import_node_path21.default.win32.parse(downloads).root === downloads) fail2("ORIGINAL");
+    if (!validAbsDir(downloads)) fail2("ORIGINAL");
     return downloads;
   }
-  async function watch(title, file, options2) {
-    return watchOriginal2(title, file, { ...options2, directory: await downloadsDirectory(options2.signal) });
+  async function downloadsDirectories(signal) {
+    const candidates = [];
+    const seen = /* @__PURE__ */ new Set();
+    const add = (dir) => {
+      if (!validAbsDir(dir)) return;
+      const key2 = import_node_path21.default.win32.resolve(dir).toLowerCase();
+      if (seen.has(key2)) return;
+      seen.add(key2);
+      candidates.push(dir);
+    };
+    add(folders?.resolve());
+    try {
+      add((await withClient((client) => client.call("support"), signal)).downloads);
+    } catch {
+    }
+    if (!candidates.length) fail2("ORIGINAL");
+    return candidates;
   }
-  return { run, open: open2, watch, downloadsDirectory };
+  async function watch(title, file, options2) {
+    const dirs = await downloadsDirectories(options2?.signal);
+    const active = [];
+    for (const directory of dirs) {
+      try {
+        active.push(watchOriginal2(title, file, { ...options2, directory }));
+      } catch {
+      }
+    }
+    if (!active.length) fail2("ORIGINAL");
+    if (active.length === 1) return active[0];
+    let settled = false;
+    let remaining = active.length;
+    let lastError;
+    const cancel = () => {
+      if (settled) return;
+      settled = true;
+      for (const w of active) {
+        try {
+          w.cancel();
+        } catch {
+        }
+      }
+    };
+    const result = new Promise((resolve, reject2) => {
+      for (const w of active) {
+        w.result.then(
+          (val) => {
+            if (settled) return;
+            settled = true;
+            for (const other of active) {
+              if (other !== w) {
+                try {
+                  other.cancel();
+                } catch {
+                }
+              }
+            }
+            resolve(val);
+          },
+          (err) => {
+            lastError = err;
+            remaining -= 1;
+            if (!settled && remaining === 0) {
+              settled = true;
+              reject2(lastError);
+            }
+          }
+        );
+      }
+    });
+    result.catch(() => {
+    });
+    return { result, cancel };
+  }
+  return { run, open: open2, watch, downloadsDirectory, downloadsDirectories };
 }
 
 // src/engines/flow-agent.mjs
@@ -38859,21 +38941,66 @@ function createFlowAgent({
       }
       tempDir = import_node_fs21.default.mkdtempSync(import_node_path22.default.join(import_node_os12.default.tmpdir(), "cf-agent-flow-"));
       const tempFile = import_node_path22.default.join(tempDir, "downloaded.png");
-      const watcher = driver.watch(confirmedTitle, tempFile, { mode: "image", tile: true, signal, timeout: 6e4 });
+      let sourceFile = tempFile;
+      let watcher = null;
       try {
-        await driver.run(
+        watcher = await driver.watch(confirmedTitle, tempFile, {
+          mode: "image",
+          tile: true,
+          signal,
+          timeout: 6e4,
+          maxBytes: MAX_REF_BYTES
+        });
+        const dlRes = await driver.run(
           {
             op: "download",
             ref,
             title: confirmedTitle,
             mode: "image",
-            prefer2k: resolution === "2K"
+            prefer2k: resolution === "2K",
+            saveDir: tempDir
           },
           signal
         );
-        await watcher.result;
+        if (dlRes?.savedPath) {
+          try {
+            watcher?.cancel?.();
+          } catch {
+          }
+          sourceFile = dlRes.savedPath;
+          const dlDeadline = now() + 3e4;
+          let prevSig = null;
+          let ready = false;
+          while (now() < dlDeadline) {
+            signal?.throwIfAborted();
+            try {
+              const st = import_node_fs21.default.statSync(sourceFile);
+              if (st.isFile() && st.size > 0) {
+                const curSig = `${st.size}:${st.mtimeMs}`;
+                if (curSig === prevSig) {
+                  ready = true;
+                  break;
+                }
+                prevSig = curSig;
+                await sleep2(450, void 0, { signal });
+                continue;
+              }
+            } catch {
+            }
+            prevSig = null;
+            await sleep2(350, void 0, { signal });
+          }
+          if (!ready) {
+            throw new Error(`\u53E6\u5B58\u4E3A\u6587\u4EF6\u672A\u5728 30s \u5185\u5B8C\u6210\u5199\u5165\uFF1A${sourceFile}`);
+          }
+        } else {
+          await watcher.result;
+        }
       } catch (dlErr) {
-        watcher.cancel();
+        try {
+          watcher?.cancel?.();
+        } catch {
+        }
         return {
           status: "downloaded_failed",
           projectUrl: projectCanonical,
@@ -38883,19 +39010,19 @@ function createFlowAgent({
           message: `\u4F5C\u54C1\u300C${confirmedTitle}\u300D\u5DF2\u751F\u6210\u6210\u529F\uFF0C\u4F46\u81EA\u52A8\u4E0B\u8F7D\u53D6\u56DE\u5931\u8D25\uFF08${dlErr?.message || dlErr}\uFF09\u3002\u8BF7\u52FF\u91CD\u590D\u751F\u6210\uFF0C\u76F4\u63A5\u4ECE\u539F Flow \u9879\u76EE\u624B\u52A8\u4E0B\u8F7D\u539F\u56FE\u3002`
         };
       }
-      const buf = import_node_fs21.default.readFileSync(tempFile);
+      const buf = import_node_fs21.default.readFileSync(sourceFile);
       const sig2 = detectVerifiedImageSignature(buf);
       if (!sig2) {
         throw new Error("\u4E0B\u8F7D\u7684\u6587\u4EF6\u4E0D\u662F\u6709\u6548\u7684 PNG/JPEG/WebP \u56FE\u7247\u3002");
       }
-      const dims = readImageDimensions(tempFile);
+      const dims = readImageDimensions(sourceFile);
       let finalPath = outputPath;
       if (finalPath) {
         import_node_fs21.default.mkdirSync(import_node_path22.default.dirname(finalPath), { recursive: true });
-        import_node_fs21.default.copyFileSync(tempFile, finalPath);
+        import_node_fs21.default.copyFileSync(sourceFile, finalPath);
       } else {
         finalPath = import_node_path22.default.join(import_node_os12.default.tmpdir(), `flow-${Date.now()}.${sig2.ext}`);
-        import_node_fs21.default.copyFileSync(tempFile, finalPath);
+        import_node_fs21.default.copyFileSync(sourceFile, finalPath);
       }
       let imported = null;
       if (params.importToProject && importLayer) {

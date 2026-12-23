@@ -385,24 +385,67 @@ export function createFlowAgent({
         };
       }
 
-      // Step 5: Trigger Download (Original size / 2K) and capture from Downloads folder.
+      // Step 5: Trigger Download (Original size / 2K), handling both Chrome Save As dialog
+      // and direct Downloads folder watching (configured dir + system Downloads).
       tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "cf-agent-flow-"));
       const tempFile = path.join(tempDir, "downloaded.png");
-      const watcher = driver.watch(confirmedTitle, tempFile, { mode: "image", tile: true, signal, timeout: 60_000 });
+      let sourceFile = tempFile;
+      let watcher = null;
       try {
-        await driver.run(
+        watcher = await driver.watch(confirmedTitle, tempFile, {
+          mode: "image",
+          tile: true,
+          signal,
+          timeout: 60_000,
+          maxBytes: MAX_REF_BYTES,
+        });
+        const dlRes = await driver.run(
           {
             op: "download",
             ref,
             title: confirmedTitle,
             mode: "image",
             prefer2k: resolution === "2K",
+            saveDir: tempDir,
           },
           signal
         );
-        await watcher.result;
+        if (dlRes?.savedPath) {
+          try {
+            watcher?.cancel?.();
+          } catch {}
+          sourceFile = dlRes.savedPath;
+          const dlDeadline = now() + 30_000;
+          let prevSig = null;
+          let ready = false;
+          while (now() < dlDeadline) {
+            signal?.throwIfAborted();
+            try {
+              const st = fs.statSync(sourceFile);
+              if (st.isFile() && st.size > 0) {
+                const curSig = `${st.size}:${st.mtimeMs}`;
+                if (curSig === prevSig) {
+                  ready = true;
+                  break;
+                }
+                prevSig = curSig;
+                await sleep(450, undefined, { signal });
+                continue;
+              }
+            } catch {}
+            prevSig = null;
+            await sleep(350, undefined, { signal });
+          }
+          if (!ready) {
+            throw new Error(`另存为文件未在 30s 内完成写入：${sourceFile}`);
+          }
+        } else {
+          await watcher.result;
+        }
       } catch (dlErr) {
-        watcher.cancel();
+        try {
+          watcher?.cancel?.();
+        } catch {}
         return {
           status: "downloaded_failed",
           projectUrl: projectCanonical,
@@ -413,19 +456,19 @@ export function createFlowAgent({
         };
       }
 
-      const buf = fs.readFileSync(tempFile);
+      const buf = fs.readFileSync(sourceFile);
       const sig = detectVerifiedImageSignature(buf);
       if (!sig) {
         throw new Error("下载的文件不是有效的 PNG/JPEG/WebP 图片。");
       }
-      const dims = readImageDimensions(tempFile);
+      const dims = readImageDimensions(sourceFile);
       let finalPath = outputPath;
       if (finalPath) {
         fs.mkdirSync(path.dirname(finalPath), { recursive: true });
-        fs.copyFileSync(tempFile, finalPath);
+        fs.copyFileSync(sourceFile, finalPath);
       } else {
         finalPath = path.join(os.tmpdir(), `flow-${Date.now()}.${sig.ext}`);
-        fs.copyFileSync(tempFile, finalPath);
+        fs.copyFileSync(sourceFile, finalPath);
       }
 
       let imported = null;

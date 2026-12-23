@@ -786,6 +786,98 @@ HWND findFileDialog(HWND ownerHwnd, DWORD pid) {
   }, reinterpret_cast<LPARAM>(&state));
   return state.found;
 }
+bool allowedSaveDir(const wstring &dirPath) {
+  if (dirPath.size() < 3 || dirPath.size() > 460) return false;
+  const bool drive = ((dirPath[0] >= L'A' && dirPath[0] <= L'Z') || (dirPath[0] >= L'a' && dirPath[0] <= L'z')) &&
+    dirPath[1] == L':' && dirPath[2] == L'\\';
+  if (!drive || dirPath.find(L':', 2) != wstring::npos) return false;
+  if (dirPath.find_first_of(L"*?\"<>|") != wstring::npos) return false;
+  const wchar_t root[] = {dirPath[0], L':', L'\\', 0};
+  const UINT driveType = GetDriveTypeW(root);
+  if (driveType != DRIVE_FIXED && driveType != DRIVE_REMOVABLE) return false;
+  WIN32_FILE_ATTRIBUTE_DATA data{};
+  if (!GetFileAttributesExW(dirPath.c_str(), GetFileExInfoStandard, &data)) return false;
+  if (!(data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) return false;
+  if (data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) return false;
+  return true;
+}
+HWND findSaveFilenameEdit(HWND dlg) {
+  HWND found = nullptr;
+  EnumChildWindows(dlg, [](HWND ch, LPARAM ctx) -> BOOL {
+    if (GetDlgCtrlID(ch) != 1001) return TRUE;
+    wchar_t klass[64]{};
+    if (GetClassNameW(ch, klass, 64) && wcscmp(klass, L"Edit") == 0) {
+      *reinterpret_cast<HWND *>(ctx) = ch;
+      return FALSE;
+    }
+    return TRUE;
+  }, reinterpret_cast<LPARAM>(&found));
+  return found;
+}
+HWND findSaveDialog(HWND ownerHwnd, DWORD pid) {
+  struct State { HWND owner; DWORD pid; HWND found; } state{ownerHwnd, pid, nullptr};
+  EnumWindows([](HWND hwnd, LPARAM ctx) -> BOOL {
+    auto &s = *reinterpret_cast<State *>(ctx);
+    if (!IsWindowVisible(hwnd)) return TRUE;
+    DWORD wp = 0;
+    GetWindowThreadProcessId(hwnd, &wp);
+    const HWND owner = GetWindow(hwnd, GW_OWNER);
+    if (owner != s.owner && wp != s.pid) return TRUE;
+    wchar_t klass[64]{};
+    if (!GetClassNameW(hwnd, klass, 64) || wcscmp(klass, L"#32770") != 0) return TRUE;
+    if (GetDlgItem(hwnd, IDOK) && findSaveFilenameEdit(hwnd)) {
+      s.found = hwnd;
+      return FALSE;
+    }
+    return TRUE;
+  }, reinterpret_cast<LPARAM>(&state));
+  return state.found;
+}
+bool focusWindow(HWND hwnd) {
+  if (!hwnd || !IsWindow(hwnd)) return false;
+  if (IsIconic(hwnd)) ShowWindow(hwnd, SW_RESTORE);
+  if (GetForegroundWindow() == hwnd) return true;
+  if (SetForegroundWindow(hwnd)) return true;
+  const HWND fg = GetForegroundWindow();
+  const DWORD curTid = GetCurrentThreadId();
+  const DWORD fgTid = fg ? GetWindowThreadProcessId(fg, nullptr) : 0;
+  if (fgTid && fgTid != curTid) {
+    AttachThreadInput(curTid, fgTid, TRUE);
+    BringWindowToTop(hwnd);
+    SetForegroundWindow(hwnd);
+    AttachThreadInput(curTid, fgTid, FALSE);
+  }
+  return GetForegroundWindow() == hwnd;
+}
+bool submitSaveDialog(HWND dlg, const wstring &saveDir, wstring &outPath) {
+  HWND edit = findSaveFilenameEdit(dlg);
+  HWND okBtn = GetDlgItem(dlg, IDOK);
+  if (!edit || !okBtn) return false;
+  wchar_t current[512]{};
+  SendMessageW(edit, WM_GETTEXT, 512, reinterpret_cast<LPARAM>(current));
+  wstring ext = L".png";
+  const wstring curName(current);
+  const auto dot = curName.rfind(L'.');
+  if (dot != wstring::npos) {
+    wstring candidate = curName.substr(dot);
+    for (auto &ch : candidate) ch = towlower(ch);
+    if (equalAny(candidate, {L".jpg", L".jpeg", L".png", L".webp"})) ext = candidate;
+  }
+  wstring base = saveDir;
+  if (!base.empty() && base.back() != L'\\') base += L'\\';
+  outPath = base + L"flow_download" + ext;
+  focusWindow(dlg);
+  Sleep(120);
+  SendMessageW(edit, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(outPath.c_str()));
+  Sleep(180);
+  SendMessageW(dlg, WM_COMMAND, MAKEWPARAM(IDOK, BN_CLICKED), reinterpret_cast<LPARAM>(okBtn));
+  for (int i = 0; i < 45; ++i) {
+    Sleep(150);
+    if (!IsWindow(dlg) || !IsWindowVisible(dlg)) return true;
+  }
+  SendMessageW(dlg, WM_COMMAND, MAKEWPARAM(IDCANCEL, BN_CLICKED), 0);
+  return false;
+}
 bool submitFileDialog(HWND dlg, const wstring &filePath) {
   HWND comboEx = GetDlgItem(dlg, 1148);
   if (!comboEx) comboEx = FindWindowExW(dlg, nullptr, L"ComboBoxEx32", nullptr);
@@ -795,7 +887,7 @@ bool submitFileDialog(HWND dlg, const wstring &filePath) {
   HWND edit = FindWindowExW(combo, nullptr, L"Edit", nullptr);
   HWND okBtn = GetDlgItem(dlg, IDOK);
   if (!edit || !okBtn) return false;
-  SetForegroundWindow(dlg);
+  focusWindow(dlg);
   Sleep(120);
   SendMessageW(edit, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(filePath.c_str()));
   Sleep(180);
@@ -806,6 +898,15 @@ bool submitFileDialog(HWND dlg, const wstring &filePath) {
   }
   SendMessageW(dlg, WM_COMMAND, MAKEWPARAM(IDCANCEL, BN_CLICKED), 0);
   return false;
+}
+bool originalFormatChoice(const wstring &name) {
+  for (auto *label : {L"Original size",L"原始尺寸",L"原始大小",L"原始分辨率",L"原始解析度"}) {
+    auto at = name.find(label);
+    if (at == wstring::npos) continue;
+    const wstring rest = name.substr(0,at) + name.substr(at + wcslen(label));
+    if (rest.find_first_not_of(L"0123456789kKpP()（） ") == wstring::npos) return true;
+  }
+  return equalAny(name, {L"2K", L"1K", L"4K"});
 }
 bool permittedPress(const Node &node, Route scope) {
   const auto type = node.type;
@@ -836,13 +937,7 @@ bool permittedPress(const Node &node, Route scope) {
       L"Omni 1.2 Flash",L"Omni 1.2",L"Veo 3.1",L"Veo 3.1 Fast",L"Veo 3.1 Quality",
       L"Veo 3.1 - Fast",L"Veo 3.1 - Quality",L"Veo 3.1 Lite"}) || equalAny(name, {L"Download",L"下载",L"下載"})) return true;
     // The JS side additionally verifies the exact resolution/label grammar.
-    for (auto *label : {L"Original size",L"原始尺寸",L"原始大小",L"原始分辨率",L"原始解析度"}) {
-      auto at = name.find(label);
-      if (at == wstring::npos) continue;
-      const wstring rest = name.substr(0,at) + name.substr(at + wcslen(label));
-      if (rest.find_first_not_of(L"0123456789kKpP()（） ") == wstring::npos) return true;
-    }
-    if (equalAny(name, {L"2K", L"1K", L"4K"}) || aspectChoice(name)) return true;
+    if (originalFormatChoice(name) || aspectChoice(name)) return true;
   }
   return false;
 }
@@ -1167,8 +1262,7 @@ struct Provider {
     require(route(fresh.doc.url) == Route::Project && prior.doc.same(fresh.doc) && fresh.nodes.count(id), "CHANGED");
     const auto &node = fresh.nodes.at(id);
     require(node.same(prior.nodes.at(id)) && node.enabled && uploadButton(node.name), "CHANGED");
-    if (IsIconic(fresh.doc.window.hwnd)) ShowWindowAsync(fresh.doc.window.hwnd, SW_RESTORE);
-    SetForegroundWindow(fresh.doc.window.hwnd);
+    focusWindow(fresh.doc.window.hwnd);
     Sleep(150);
     verifyControl(node);
     invoke(node);
@@ -1180,6 +1274,28 @@ struct Provider {
     }
     require(dlg != nullptr, "UPLOAD");
     require(submitFileDialog(dlg, filePath), "UPLOAD");
+  }
+  string saveDownload(const vector<wstring> &args) {
+    const Window win = desktop.match(args[0], args[1]);
+    require(win.hwnd, "WINDOW");
+    const wstring &saveDir = args[2];
+    require(allowedSaveDir(saveDir), "INPUT");
+    DWORD waitMs = 4500;
+    if (args.size() >= 4 && !args[3].empty()) {
+      const long parsed = std::wcstol(args[3].c_str(), nullptr, 10);
+      if (parsed >= 500 && parsed <= 15000) waitMs = DWORD(parsed);
+    }
+    HWND dlg = nullptr;
+    const DWORD steps = (waitMs + 149) / 150;
+    for (DWORD i = 0; i < steps; ++i) {
+      dlg = findSaveDialog(win.hwnd, win.pid);
+      if (dlg) break;
+      Sleep(150);
+    }
+    if (!dlg) return "{\"saved\":false,\"dialog\":false}";
+    wstring outPath;
+    require(submitSaveDialog(dlg, saveDir, outPath), "ORIGINAL");
+    return "{\"saved\":true,\"dialog\":true,\"path\":" + quote(outPath) + "}";
   }
   string request(const string &name, const vector<wstring> &args) {
     const auto n = args.size();
@@ -1205,8 +1321,7 @@ struct Provider {
       // The server marks only a newly opened user-selected window as
       // "opened". It can be shown during sign-in without reading its page.
       if (n < 3 || args[2] != L"opened") uia.document(window);
-      if (IsIconic(window.hwnd)) ShowWindowAsync(window.hwnd, SW_RESTORE);
-      const bool shown = GetForegroundWindow() == window.hwnd || SetForegroundWindow(window.hwnd);
+      const bool shown = focusWindow(window.hwnd);
       return string("{\"shown\":") + boolean(shown) + "}";
     }
     if (name == "snapshot" && n == 4) {
@@ -1224,6 +1339,9 @@ struct Provider {
     if (name == "uploadFile" && n == 6) {
       uploadFile(args);
       return "{\"ok\":true}";
+    }
+    if (name == "saveDownload" && (n == 3 || n == 4)) {
+      return saveDownload(args);
     }
     fail("INPUT");
   }
@@ -1304,6 +1422,10 @@ int main(int argc, char **argv) {
               internalBrowserUrl(L"EDGE-UNTRUSTED://copilot/") && internalBrowserUrl(L"chrome://newtab-footer/") &&
               !internalBrowserUrl(L"https://example.org/edge://") && !internalBrowserUrl(L"https://flow.google.com/") &&
               directLabel(L"请描述图片内容") && directLabel(L"请描述视频内容") && !directLabel(L"请描述图片内容示例"), "CONTROL");
+      wchar_t tmpDir[MAX_PATH]{};
+      const DWORD tmpLen = GetTempPathW(MAX_PATH, tmpDir);
+      require(tmpLen > 0 && tmpLen < MAX_PATH && allowedSaveDir(wstring(tmpDir, tmpLen)) &&
+              !allowedSaveDir(L"C:\\__craft_flow_missing_dir__") && !allowedSaveDir(L"relative\\path"), "INPUT");
       Automation automation;
       reply("{\"ok\":true}");
       return 0;

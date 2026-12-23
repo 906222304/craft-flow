@@ -267,16 +267,26 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
           return unique(s.items.filter(t=>t.title===q.title && t.mode===q.mode),fail,"ITEM").node;
         };
         const original=tile(page);
+        if(typeof q.saveDir==="string" && q.saveDir){
+          await call("show",w.pid,w.window);
+          await delay(200);
+        }
         await action(original,"menu");
         const menu=await until(s=>s.find("MenuItem",labels.download).length);
         if(tile(menu).id!==original.id)fail("ITEM");
         await action(menu.get("MenuItem",labels.download,"ORIGINAL"));
-        const formats=await until(s=>s.find("MenuItem",labels.original).length || (q.prefer2k && s.find("MenuItem",/^2K$/i).length));
+        const formats=await until(s=>s.find("MenuItem",labels.original).length || (q.prefer2k && s.find("MenuItem",/^2K$/i).length),400);
         if(tile(formats).id!==original.id)fail("ITEM");
         const pick=q.prefer2k && formats.find("MenuItem",/^2K$/i).length===1
           ? formats.get("MenuItem",/^2K$/i,"ORIGINAL")
           : formats.get("MenuItem",labels.original,"ORIGINAL");
         await action(pick);
+        if(typeof q.saveDir==="string" && q.saveDir){
+          const saved=await call("saveDownload",w.pid,w.window,q.saveDir,12000);
+          if(saved?.saved===true && typeof saved.path==="string"){
+            return {downloaded:true,savedPath:saved.path};
+          }
+        }
         return {downloaded:true};
       }
       if(!["account","quote","submit"].includes(q.op))fail("CONTROL");
@@ -470,14 +480,74 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
     if(settings)fail("CONTROL");
     await run({op:"window",url:validateUrl(url)});
   }
+  const validAbsDir=dir=>typeof dir==="string" && /^[A-Z]:[\\/]/i.test(dir) &&
+    path.win32.isAbsolute(dir) && path.win32.parse(dir).root!==dir;
   async function downloadsDirectory(signal){
     const downloads=folders?.resolve() ?? (await withClient(client=>client.call("support"),signal)).downloads;
-    if(typeof downloads!=="string" || !/^[A-Z]:[\\/]/i.test(downloads) ||
-       !path.win32.isAbsolute(downloads) || path.win32.parse(downloads).root===downloads)fail("ORIGINAL");
+    if(!validAbsDir(downloads))fail("ORIGINAL");
     return downloads;
   }
-  async function watch(title,file,options){
-    return watchOriginal(title,file,{...options,directory:await downloadsDirectory(options.signal)});
+  async function downloadsDirectories(signal){
+    const candidates=[];
+    const seen=new Set();
+    const add=dir=>{
+      if(!validAbsDir(dir))return;
+      const key=path.win32.resolve(dir).toLowerCase();
+      if(seen.has(key))return;
+      seen.add(key);
+      candidates.push(dir);
+    };
+    add(folders?.resolve());
+    try{
+      add((await withClient(client=>client.call("support"),signal)).downloads);
+    }catch{}
+    if(!candidates.length)fail("ORIGINAL");
+    return candidates;
   }
-  return {run,open,watch,downloadsDirectory};
+  async function watch(title,file,options){
+    const dirs=await downloadsDirectories(options?.signal);
+    const active=[];
+    for(const directory of dirs){
+      try{
+        active.push(watchOriginal(title,file,{...options,directory}));
+      }catch{}
+    }
+    if(!active.length)fail("ORIGINAL");
+    if(active.length===1)return active[0];
+    let settled=false;
+    let remaining=active.length;
+    let lastError;
+    const cancel=()=>{
+      if(settled)return;
+      settled=true;
+      for(const w of active){
+        try{w.cancel();}catch{}
+      }
+    };
+    const result=new Promise((resolve,reject)=>{
+      for(const w of active){
+        w.result.then(
+          val=>{
+            if(settled)return;
+            settled=true;
+            for(const other of active){
+              if(other!==w){try{other.cancel();}catch{}}
+            }
+            resolve(val);
+          },
+          err=>{
+            lastError=err;
+            remaining-=1;
+            if(!settled && remaining===0){
+              settled=true;
+              reject(lastError);
+            }
+          }
+        );
+      }
+    });
+    result.catch(()=>{});
+    return {result,cancel};
+  }
+  return {run,open,watch,downloadsDirectory,downloadsDirectories};
 }
