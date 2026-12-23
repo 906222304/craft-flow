@@ -159,7 +159,11 @@ export function createWindowsFlowDriver({withClient=windowsClient(),sleep=wait,n
         if(!list.length)return {missing:true};
         w=unique(list,fail,"MULTIPLE");
       }else if(q.op==="connect" || q.op==="useWindow"){
-        w=unique(valid.filter(v=>v.front===true && !v.minimized),fail,q.op==="connect"?"CONNECT":"HOME");
+        if(q.op==="connect" && validTarget(q.target)){
+          w=unique(valid.filter(v=>matches(v,q.target) && !v.minimized),fail,"CONNECT");
+        }else{
+          w=unique(valid.filter(v=>v.front===true && !v.minimized),fail,q.op==="connect"?"CONNECT":"HOME");
+        }
         if(q.op==="useWindow")return {target:{pid:w.pid,window:w.window}};
       }else{
         if(!validTarget(target))fail("WINDOW");

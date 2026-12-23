@@ -331,3 +331,77 @@ test("createWindowsFlowDriver uploadRef consents to rights dialog, clicks 添加
   });
   await assert.rejects(() => stuckDriver.run({ op: "uploadRef", ref, filePath: "C:\\tmp\\ref.png" }), { macCode: "UPLOAD" });
 });
+
+test("createFlowAgent restores minimized Flow window without calling open and retries connect during SPA load", async () => {
+  const url = "https://flow.google.com/u/1/project/01234567-89ab-cdef-0123-456789abcdef";
+  const ref = { pid: 123, window: "456", doc: "1.3", url, title: "Test", layout: "chats" };
+  let minimized = true;
+  let connectAttempts = 0;
+  let openCalled = false;
+  const ops = [];
+  const fakeDriver = {
+    async open() {
+      openCalled = true;
+    },
+    async run(q) {
+      ops.push(q.op);
+      if (q.op === "listAll") {
+        return { windows: [{ ...ref, front: !minimized, minimized, inChat: false, isProject: true }] };
+      }
+      if (q.op === "show") {
+        minimized = false;
+        return { shown: true };
+      }
+      if (q.op === "connect") {
+        connectAttempts += 1;
+        if (connectAttempts < 3) {
+          throw Object.assign(new Error("PAGE"), { macCode: "PAGE" });
+        }
+        return { ref, items: [], pending: 0 };
+      }
+      if (q.op === "account") {
+        return { ref, account: { email: "u@example.com", credits: 1000 }, items: [] };
+      }
+      if (q.op === "quote") {
+        return { credits: 0, details: "Nano Banana 3 · 2K · 1:1", settings: ["2K", "1:1"], direct: "image" };
+      }
+      throw new Error("Unexpected op: " + q.op);
+    },
+  };
+  const agent = createFlowAgent({ driver: fakeDriver, sleep: async () => {} });
+  const res = await agent.runAgentFlowImage({ prompt: "test", aspectRatio: "1:1", resolution: "2K", dryRun: true, maxCredits: 0 });
+  assert.equal(res.status, "quoted");
+  assert.equal(openCalled, false);
+  assert.equal(connectAttempts, 3);
+  assert.ok(ops.indexOf("show") < ops.indexOf("connect"));
+});
+
+test("createWindowsFlowDriver connect with explicit target succeeds when front is false", async () => {
+  const url = "https://flow.google.com/u/1/project/01234567-89ab-cdef-0123-456789abcdef";
+  const target = { pid: 123, window: "456" };
+  const nodes = [
+    { id: "r", parent: "", role: "Group", aria: "group", name: "", enabled: true },
+    { id: "h1", parent: "r", role: "Text", aria: "heading", name: "Test", heading: true, headingLevel: 1, enabled: true },
+    { id: "h2", parent: "r", role: "Text", aria: "heading", name: "所有媒体", heading: true, headingLevel: 2, enabled: true },
+    { id: "lm", parent: "r", role: "Hyperlink", aria: "link", name: "所有媒体", enabled: true },
+    { id: "lc", parent: "r", role: "Hyperlink", aria: "link", name: "对话", enabled: true },
+    { id: "ed", parent: "r", role: "Edit", aria: "textbox", name: "请描述图片内容", enabled: true },
+    { id: "rm", parent: "r", role: "Button", aria: "button", name: "移除命令", enabled: true },
+    { id: "tr", parent: "r", role: "Button", aria: "button", name: "设置触发器", enabled: true },
+    { id: "go", parent: "r", role: "Button", aria: "button", name: "开始生成", enabled: false },
+  ];
+  const driver = createWindowsFlowDriver({
+    sleep: async () => {},
+    withClient: async (fn) => fn({
+      async call(cmd) {
+        if (cmd === "windows") return { windows: [{ ...target, doc: "1.3", url, front: false, minimized: false }] };
+        if (cmd === "snapshot") return { nodes, documentTitle: "Google Flow - Test" };
+        throw new Error("Unexpected cmd: " + cmd);
+      },
+    }),
+  });
+  const res = await driver.run({ op: "connect", target });
+  assert.equal(res.ref.pid, 123);
+  assert.equal(res.ref.window, "456");
+  assert.equal(res.ref.layout, "chats");
+});

@@ -38200,7 +38200,11 @@ function createWindowsFlowDriver({ withClient = windowsClient(), sleep: sleep2 =
           if (!list.length) return { missing: true };
           w = unique(list, fail2, "MULTIPLE");
         } else if (q.op === "connect" || q.op === "useWindow") {
-          w = unique(valid.filter((v) => v.front === true && !v.minimized), fail2, q.op === "connect" ? "CONNECT" : "HOME");
+          if (q.op === "connect" && validTarget(q.target)) {
+            w = unique(valid.filter((v) => matches(v, q.target) && !v.minimized), fail2, "CONNECT");
+          } else {
+            w = unique(valid.filter((v) => v.front === true && !v.minimized), fail2, q.op === "connect" ? "CONNECT" : "HOME");
+          }
           if (q.op === "useWindow") return { target: { pid: w.pid, window: w.window } };
         } else {
           if (!validTarget(target)) fail2("WINDOW");
@@ -38596,17 +38600,31 @@ function createFlowAgent({
       throw new Error("projectUrl \u5FC5\u987B\u662F\u5408\u6CD5\u7684 https://flow.google.com/project/<uuid> \u94FE\u63A5\u3002");
     }
     const targetUrl = wanted || bookmark?.read?.() || "";
+    const pickWindow = (list, allowMinimized) => {
+      const usable = list.filter((w) => (allowMinimized || !w.minimized) && (w.isProject || w.inChat));
+      return wanted ? usable.find((w) => canonicalProject(w.url.replace(/\/chat\/.*$/, "")) === wanted) : usable.find((w) => w.front) || usable[0];
+    };
+    const restoreIfMinimized = async (win) => {
+      if (!win?.minimized) return win;
+      await driver.run({ op: "show", target: { pid: win.pid, window: win.window } }, signal);
+      for (let i = 0; i < 12; i++) {
+        await sleep2(350, void 0, { signal });
+        const polled = await driver.run({ op: "listAll" }, signal);
+        const refreshed = (polled?.windows || []).find((w) => w.pid === win.pid && w.window === win.window);
+        if (refreshed && !refreshed.minimized) return refreshed;
+      }
+      return win;
+    };
     const listRes = await driver.run({ op: "listAll" }, signal);
     const wins = Array.isArray(listRes?.windows) ? listRes.windows : [];
-    const usable = wins.filter((w) => !w.minimized && (w.isProject || w.inChat));
-    let chosen = wanted ? usable.find((w) => canonicalProject(w.url.replace(/\/chat\/.*$/, "")) === wanted) : usable.find((w) => w.front) || usable[0];
+    let chosen = pickWindow(wins, false) || pickWindow(wins, true);
     if (!chosen && targetUrl) {
       await driver.open(false, targetUrl);
       for (let i = 0; i < 20; i++) {
         await sleep2(500, void 0, { signal });
         const retry = await driver.run({ op: "listAll" }, signal);
-        const found = (retry?.windows || []).filter((w) => !w.minimized && (w.isProject || w.inChat));
-        chosen = found.find((w) => canonicalProject(w.url.replace(/\/chat\/.*$/, "")) === canonicalProject(targetUrl)) || found[0];
+        const list = Array.isArray(retry?.windows) ? retry.windows : [];
+        chosen = pickWindow(list, false) || pickWindow(list, true);
         if (chosen) break;
       }
     }
@@ -38617,13 +38635,23 @@ function createFlowAgent({
         message: "\u672A\u68C0\u6D4B\u5230\u5DF2\u767B\u5F55\u4E14\u6253\u5F00\u7684 Google Flow \u9879\u76EE\u7A97\u53E3\u3002\u8BF7\u5728\u666E\u901A Chrome \u6216 Edge \u7A97\u53E3\u4E2D\u767B\u5F55\u5E76\u6253\u5F00\u76EE\u6807\u9879\u76EE\uFF0C\u7136\u540E\u91CD\u8BD5\u3002"
       };
     }
+    chosen = await restoreIfMinimized(chosen);
     if (chosen.inChat) {
       const switched = await driver.run({ op: "exitChat", target: { pid: chosen.pid, window: chosen.window } }, signal);
       chosen = switched.window;
     }
     await driver.run({ op: "show", target: { pid: chosen.pid, window: chosen.window } }, signal);
     await sleep2(250, void 0, { signal });
-    const connected = await driver.run({ op: "connect", target: { pid: chosen.pid, window: chosen.window } }, signal);
+    let connected;
+    for (let i = 0; i < 12; i++) {
+      try {
+        connected = await driver.run({ op: "connect", target: { pid: chosen.pid, window: chosen.window } }, signal);
+        break;
+      } catch (err) {
+        if (!["PAGE", "CONTROL", "CONNECT"].includes(err?.macCode) || i === 11) throw err;
+        await sleep2(750, void 0, { signal });
+      }
+    }
     return { needsUserAction: false, ref: connected.ref, items: connected.items || [], pending: connected.pending || 0 };
   }
   async function runAgentFlowImage(params = {}, signal) {

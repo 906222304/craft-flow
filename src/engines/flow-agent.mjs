@@ -101,20 +101,35 @@ export function createFlowAgent({
       throw new Error("projectUrl 必须是合法的 https://flow.google.com/project/<uuid> 链接。");
     }
     const targetUrl = wanted || bookmark?.read?.() || "";
+    const pickWindow = (list, allowMinimized) => {
+      const usable = list.filter((w) => (allowMinimized || !w.minimized) && (w.isProject || w.inChat));
+      return wanted
+        ? usable.find((w) => canonicalProject(w.url.replace(/\/chat\/.*$/, "")) === wanted)
+        : usable.find((w) => w.front) || usable[0];
+    };
+    const restoreIfMinimized = async (win) => {
+      if (!win?.minimized) return win;
+      await driver.run({ op: "show", target: { pid: win.pid, window: win.window } }, signal);
+      for (let i = 0; i < 12; i++) {
+        await sleep(350, undefined, { signal });
+        const polled = await driver.run({ op: "listAll" }, signal);
+        const refreshed = (polled?.windows || []).find((w) => w.pid === win.pid && w.window === win.window);
+        if (refreshed && !refreshed.minimized) return refreshed;
+      }
+      return win;
+    };
+
     const listRes = await driver.run({ op: "listAll" }, signal);
     const wins = Array.isArray(listRes?.windows) ? listRes.windows : [];
-    const usable = wins.filter((w) => !w.minimized && (w.isProject || w.inChat));
-    let chosen = wanted
-      ? usable.find((w) => canonicalProject(w.url.replace(/\/chat\/.*$/, "")) === wanted)
-      : usable.find((w) => w.front) || usable[0];
+    let chosen = pickWindow(wins, false) || pickWindow(wins, true);
 
     if (!chosen && targetUrl) {
       await driver.open(false, targetUrl);
       for (let i = 0; i < 20; i++) {
         await sleep(500, undefined, { signal });
         const retry = await driver.run({ op: "listAll" }, signal);
-        const found = (retry?.windows || []).filter((w) => !w.minimized && (w.isProject || w.inChat));
-        chosen = found.find((w) => canonicalProject(w.url.replace(/\/chat\/.*$/, "")) === canonicalProject(targetUrl)) || found[0];
+        const list = Array.isArray(retry?.windows) ? retry.windows : [];
+        chosen = pickWindow(list, false) || pickWindow(list, true);
         if (chosen) break;
       }
     }
@@ -127,6 +142,8 @@ export function createFlowAgent({
       };
     }
 
+    chosen = await restoreIfMinimized(chosen);
+
     if (chosen.inChat) {
       const switched = await driver.run({ op: "exitChat", target: { pid: chosen.pid, window: chosen.window } }, signal);
       chosen = switched.window;
@@ -134,7 +151,16 @@ export function createFlowAgent({
 
     await driver.run({ op: "show", target: { pid: chosen.pid, window: chosen.window } }, signal);
     await sleep(250, undefined, { signal });
-    const connected = await driver.run({ op: "connect", target: { pid: chosen.pid, window: chosen.window } }, signal);
+    let connected;
+    for (let i = 0; i < 12; i++) {
+      try {
+        connected = await driver.run({ op: "connect", target: { pid: chosen.pid, window: chosen.window } }, signal);
+        break;
+      } catch (err) {
+        if (!["PAGE", "CONTROL", "CONNECT"].includes(err?.macCode) || i === 11) throw err;
+        await sleep(750, undefined, { signal });
+      }
+    }
     return { needsUserAction: false, ref: connected.ref, items: connected.items || [], pending: connected.pending || 0 };
   }
 
